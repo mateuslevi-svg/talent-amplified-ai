@@ -51,7 +51,6 @@ const HeroSection = ({ onSearch, totalJobs }: HeroSectionProps) => {
 
           <p className="mx-auto mt-5 max-w-lg text-base text-primary-foreground/70">
             Sua próxima grande conquista profissional começa aqui.
-            Nossa IA analisa seu perfil e encontra a vaga ideal para você.
           </p>
         </motion.div>
 

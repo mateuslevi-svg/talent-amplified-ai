@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import type { AppRole } from "@/integrations/supabase/types";
+
+export type AppRole = 'admin' | 'empresa' | 'candidato';
 
 interface AuthContextType {
   session: Session | null;
@@ -28,12 +29,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   const fetchRoles = async (userId: string) => {
-    const { data } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId);
-    if (data) {
-      setRoles(data.map((r: { role: AppRole }) => r.role));
+    try {
+      const { data } = await supabase
+        .from("user_roles" as any)
+        .select("role")
+        .eq("user_id", userId);
+      if (data) {
+        setRoles((data as any[]).map((r) => r.role as AppRole));
+      }
+    } catch {
+      // Table may not exist yet
     }
   };
 

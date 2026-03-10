@@ -30,12 +30,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const fetchRoles = async (userId: string) => {
     try {
-      const { data } = await supabase
-        .from("user_roles" as any)
+      const { data } = await (supabase as any)
+        .from("user_roles")
         .select("role")
         .eq("user_id", userId);
       if (data) {
-        setRoles((data as any[]).map((r) => r.role as AppRole));
+        setRoles((data as { role: AppRole }[]).map((r) => r.role));
       }
     } catch {
       // Table may not exist yet

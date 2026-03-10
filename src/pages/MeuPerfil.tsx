@@ -1,0 +1,501 @@
+import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
+import { User, GraduationCap, Briefcase, Wrench, Upload, ChevronRight, ChevronLeft, Check } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import PortalHeader from "@/components/portal/PortalHeader";
+
+const STEPS = [
+  { id: "pessoal", label: "Dados Pessoais", icon: User },
+  { id: "formacao", label: "Formação", icon: GraduationCap },
+  { id: "experiencia", label: "Experiência", icon: Briefcase },
+  { id: "habilidades", label: "Habilidades", icon: Wrench },
+  { id: "curriculo", label: "Currículo", icon: Upload },
+];
+
+interface Education {
+  institution: string;
+  degree: string;
+  field_of_study: string;
+  start_date: string;
+  end_date: string;
+}
+
+interface Experience {
+  company_name: string;
+  title: string;
+  location: string;
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
+  description: string;
+}
+
+const MeuPerfil = () => {
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  // Personal
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("");
+  const [linkedinUrl, setLinkedinUrl] = useState("");
+  const [portfolioUrl, setPortfolioUrl] = useState("");
+  const [bio, setBio] = useState("");
+
+  // Education
+  const [educations, setEducations] = useState<Education[]>([]);
+
+  // Experience
+  const [experiences, setExperiences] = useState<Experience[]>([]);
+
+  // Skills
+  const [skills, setSkills] = useState<string[]>([]);
+  const [newSkill, setNewSkill] = useState("");
+
+  // Languages
+  const [languages, setLanguages] = useState<{ language: string; proficiency: string }[]>([]);
+
+  // Resume
+  const [resumeUrl, setResumeUrl] = useState<string | null>(null);
+  const [resumeFileName, setResumeFileName] = useState("");
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate("/login");
+    }
+  }, [authLoading, user, navigate]);
+
+  useEffect(() => {
+    if (user) loadProfile();
+  }, [user]);
+
+  const loadProfile = async () => {
+    if (!user) return;
+    try {
+      const sb = supabase as any;
+
+      const { data: profile } = await sb.from("profiles").select("*").eq("id", user.id).single();
+      if (profile) {
+        setFullName(profile.full_name || "");
+        setPhone(profile.phone || "");
+        setCity(profile.city || "");
+        setLinkedinUrl(profile.linkedin_url || "");
+        setPortfolioUrl(profile.portfolio_url || "");
+        setBio(profile.bio || "");
+        setResumeUrl(profile.resume_url || null);
+      }
+
+      const { data: eduData } = await sb.from("candidate_education").select("*").eq("user_id", user.id);
+      if (eduData?.length) setEducations(eduData);
+
+      const { data: expData } = await sb.from("candidate_experience").select("*").eq("user_id", user.id);
+      if (expData?.length) setExperiences(expData);
+
+      const { data: skillData } = await sb.from("candidate_skills").select("skill_name").eq("user_id", user.id);
+      if (skillData?.length) setSkills(skillData.map((s: any) => s.skill_name));
+
+      const { data: langData } = await sb.from("candidate_languages").select("*").eq("user_id", user.id);
+      if (langData?.length) setLanguages(langData);
+    } catch {
+      // Tables may not exist yet
+    }
+  };
+
+  const saveProfile = async () => {
+    if (!user) return;
+    setSaving(true);
+    try {
+      const sb = supabase as any;
+
+      // Save personal data
+      await sb.from("profiles").update({
+        full_name: fullName,
+        phone,
+        city,
+        linkedin_url: linkedinUrl,
+        portfolio_url: portfolioUrl,
+        bio,
+        resume_url: resumeUrl,
+        updated_at: new Date().toISOString(),
+      }).eq("id", user.id);
+
+      // Save education - delete and re-insert
+      await sb.from("candidate_education").delete().eq("user_id", user.id);
+      if (educations.length > 0) {
+        await sb.from("candidate_education").insert(
+          educations.map((e) => ({ ...e, user_id: user.id }))
+        );
+      }
+
+      // Save experience
+      await sb.from("candidate_experience").delete().eq("user_id", user.id);
+      if (experiences.length > 0) {
+        await sb.from("candidate_experience").insert(
+          experiences.map((e) => ({ ...e, user_id: user.id }))
+        );
+      }
+
+      // Save skills
+      await sb.from("candidate_skills").delete().eq("user_id", user.id);
+      if (skills.length > 0) {
+        await sb.from("candidate_skills").insert(
+          skills.map((s) => ({ user_id: user.id, skill_name: s }))
+        );
+      }
+
+      // Save languages
+      await sb.from("candidate_languages").delete().eq("user_id", user.id);
+      if (languages.length > 0) {
+        await sb.from("candidate_languages").insert(
+          languages.map((l) => ({ ...l, user_id: user.id }))
+        );
+      }
+
+      toast.success("Perfil salvo com sucesso!");
+    } catch (err) {
+      toast.error("Erro ao salvar perfil");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Arquivo deve ter no máximo 10MB");
+      return;
+    }
+    if (file.type !== "application/pdf") {
+      toast.error("Apenas arquivos PDF são aceitos");
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const filePath = `${user.id}/${Date.now()}_${file.name}`;
+      const { error } = await supabase.storage.from("resumes").upload(filePath, file);
+      if (error) throw error;
+
+      const { data: urlData } = supabase.storage.from("resumes").getPublicUrl(filePath);
+      setResumeUrl(urlData.publicUrl);
+      setResumeFileName(file.name);
+      toast.success("Currículo enviado!");
+    } catch {
+      toast.error("Erro ao enviar currículo");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const addEducation = () => {
+    setEducations([...educations, { institution: "", degree: "", field_of_study: "", start_date: "", end_date: "" }]);
+  };
+
+  const updateEducation = (i: number, field: keyof Education, value: string) => {
+    const updated = [...educations];
+    updated[i] = { ...updated[i], [field]: value };
+    setEducations(updated);
+  };
+
+  const removeEducation = (i: number) => setEducations(educations.filter((_, idx) => idx !== i));
+
+  const addExperience = () => {
+    setExperiences([...experiences, { company_name: "", title: "", location: "", start_date: "", end_date: "", is_current: false, description: "" }]);
+  };
+
+  const updateExperience = (i: number, field: keyof Experience, value: any) => {
+    const updated = [...experiences];
+    updated[i] = { ...updated[i], [field]: value };
+    setExperiences(updated);
+  };
+
+  const removeExperience = (i: number) => setExperiences(experiences.filter((_, idx) => idx !== i));
+
+  const addSkill = () => {
+    if (newSkill.trim() && !skills.includes(newSkill.trim())) {
+      setSkills([...skills, newSkill.trim()]);
+      setNewSkill("");
+    }
+  };
+
+  const removeSkill = (s: string) => setSkills(skills.filter((sk) => sk !== s));
+
+  const addLanguage = () => setLanguages([...languages, { language: "", proficiency: "" }]);
+  const updateLanguage = (i: number, field: string, value: string) => {
+    const updated = [...languages];
+    updated[i] = { ...updated[i], [field]: value };
+    setLanguages(updated);
+  };
+  const removeLanguage = (i: number) => setLanguages(languages.filter((_, idx) => idx !== i));
+
+  if (authLoading) return null;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <PortalHeader />
+      <main className="container py-8">
+        <div className="mb-8">
+          <h1 className="font-heading text-2xl font-bold text-foreground">Meu Perfil</h1>
+          <p className="text-sm text-muted-foreground">Complete seu cadastro para se candidatar às vagas</p>
+        </div>
+
+        {/* Steps indicator */}
+        <div className="mb-8 flex items-center gap-2 overflow-x-auto pb-2">
+          {STEPS.map((s, i) => (
+            <button
+              key={s.id}
+              onClick={() => setStep(i)}
+              className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
+                i === step
+                  ? "bg-primary text-primary-foreground"
+                  : i < step
+                  ? "bg-accent/10 text-accent"
+                  : "bg-secondary text-muted-foreground"
+              }`}
+            >
+              <s.icon className="h-4 w-4" />
+              <span className="hidden sm:inline">{s.label}</span>
+              {i < step && <Check className="h-3.5 w-3.5" />}
+            </button>
+          ))}
+        </div>
+
+        <motion.div
+          key={step}
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.3 }}
+          className="rounded-xl border border-border bg-card p-6 shadow-card"
+        >
+          {/* Step 0: Personal Data */}
+          {step === 0 && (
+            <div className="space-y-5">
+              <h2 className="font-heading text-lg font-semibold text-foreground">Dados Pessoais</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Nome completo</Label>
+                  <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Seu nome" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Telefone</Label>
+                  <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(11) 99999-9999" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Cidade</Label>
+                  <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="São Paulo, SP" />
+                </div>
+                <div className="space-y-2">
+                  <Label>LinkedIn</Label>
+                  <Input value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} placeholder="https://linkedin.com/in/..." />
+                </div>
+                <div className="space-y-2">
+                  <Label>Portfólio</Label>
+                  <Input value={portfolioUrl} onChange={(e) => setPortfolioUrl(e.target.value)} placeholder="https://..." />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Sobre você</Label>
+                <Textarea value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Conte um pouco sobre sua trajetória profissional..." rows={4} />
+              </div>
+            </div>
+          )}
+
+          {/* Step 1: Education */}
+          {step === 1 && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-heading text-lg font-semibold text-foreground">Formação Acadêmica</h2>
+                <Button variant="outline" size="sm" onClick={addEducation}>+ Adicionar</Button>
+              </div>
+              {educations.length === 0 && (
+                <p className="text-sm text-muted-foreground">Nenhuma formação adicionada. Clique em "+ Adicionar" para começar.</p>
+              )}
+              {educations.map((edu, i) => (
+                <div key={i} className="space-y-3 rounded-lg border border-border/50 bg-background p-4">
+                  <div className="flex justify-between">
+                    <span className="text-sm font-medium text-muted-foreground">Formação {i + 1}</span>
+                    <Button variant="ghost" size="sm" className="text-destructive" onClick={() => removeEducation(i)}>Remover</Button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Instituição</Label>
+                      <Input value={edu.institution} onChange={(e) => updateEducation(i, "institution", e.target.value)} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Grau</Label>
+                      <Input value={edu.degree} onChange={(e) => updateEducation(i, "degree", e.target.value)} placeholder="Bacharelado, Mestrado..." />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Área de estudo</Label>
+                      <Input value={edu.field_of_study} onChange={(e) => updateEducation(i, "field_of_study", e.target.value)} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Início</Label>
+                        <Input type="date" value={edu.start_date} onChange={(e) => updateEducation(i, "start_date", e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Término</Label>
+                        <Input type="date" value={edu.end_date} onChange={(e) => updateEducation(i, "end_date", e.target.value)} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Step 2: Experience */}
+          {step === 2 && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-heading text-lg font-semibold text-foreground">Experiência Profissional</h2>
+                <Button variant="outline" size="sm" onClick={addExperience}>+ Adicionar</Button>
+              </div>
+              {experiences.length === 0 && (
+                <p className="text-sm text-muted-foreground">Nenhuma experiência adicionada.</p>
+              )}
+              {experiences.map((exp, i) => (
+                <div key={i} className="space-y-3 rounded-lg border border-border/50 bg-background p-4">
+                  <div className="flex justify-between">
+                    <span className="text-sm font-medium text-muted-foreground">Experiência {i + 1}</span>
+                    <Button variant="ghost" size="sm" className="text-destructive" onClick={() => removeExperience(i)}>Remover</Button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Empresa</Label>
+                      <Input value={exp.company_name} onChange={(e) => updateExperience(i, "company_name", e.target.value)} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Cargo</Label>
+                      <Input value={exp.title} onChange={(e) => updateExperience(i, "title", e.target.value)} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Localização</Label>
+                      <Input value={exp.location} onChange={(e) => updateExperience(i, "location", e.target.value)} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Início</Label>
+                        <Input type="date" value={exp.start_date} onChange={(e) => updateExperience(i, "start_date", e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Término</Label>
+                        <Input type="date" value={exp.end_date} onChange={(e) => updateExperience(i, "end_date", e.target.value)} disabled={exp.is_current} />
+                      </div>
+                    </div>
+                  </div>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={exp.is_current} onChange={(e) => updateExperience(i, "is_current", e.target.checked)} className="rounded" />
+                    Trabalho atual
+                  </label>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Descrição</Label>
+                    <Textarea value={exp.description} onChange={(e) => updateExperience(i, "description", e.target.value)} rows={3} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Step 3: Skills & Languages */}
+          {step === 3 && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="font-heading text-lg font-semibold text-foreground">Habilidades</h2>
+                <div className="mt-3 flex gap-2">
+                  <Input
+                    value={newSkill}
+                    onChange={(e) => setNewSkill(e.target.value)}
+                    placeholder="Ex: React, Excel, Gestão de Projetos"
+                    onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addSkill())}
+                  />
+                  <Button variant="outline" onClick={addSkill}>Adicionar</Button>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {skills.map((s) => (
+                    <Badge key={s} variant="secondary" className="cursor-pointer gap-1 pr-1" onClick={() => removeSkill(s)}>
+                      {s} <span className="text-destructive">×</span>
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <h2 className="font-heading text-lg font-semibold text-foreground">Idiomas</h2>
+                  <Button variant="outline" size="sm" onClick={addLanguage}>+ Adicionar</Button>
+                </div>
+                {languages.map((lang, i) => (
+                  <div key={i} className="mt-3 flex items-center gap-3">
+                    <Input value={lang.language} onChange={(e) => updateLanguage(i, "language", e.target.value)} placeholder="Idioma" className="flex-1" />
+                    <Input value={lang.proficiency} onChange={(e) => updateLanguage(i, "proficiency", e.target.value)} placeholder="Nível (Básico, Intermediário, Avançado, Fluente)" className="flex-1" />
+                    <Button variant="ghost" size="sm" className="text-destructive" onClick={() => removeLanguage(i)}>×</Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Step 4: Resume Upload */}
+          {step === 4 && (
+            <div className="space-y-5">
+              <h2 className="font-heading text-lg font-semibold text-foreground">Currículo</h2>
+              <p className="text-sm text-muted-foreground">Envie seu currículo em PDF (máximo 10MB)</p>
+
+              <div className="flex flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-border py-12">
+                <Upload className="h-10 w-10 text-muted-foreground" />
+                {resumeUrl ? (
+                  <div className="text-center">
+                    <p className="text-sm font-medium text-accent">✓ Currículo enviado</p>
+                    <p className="text-xs text-muted-foreground">{resumeFileName || "curriculo.pdf"}</p>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Arraste ou clique para enviar</p>
+                )}
+                <label>
+                  <input type="file" accept=".pdf" onChange={handleResumeUpload} className="hidden" />
+                  <span className="cursor-pointer rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+                    {uploading ? "Enviando..." : resumeUrl ? "Trocar arquivo" : "Selecionar PDF"}
+                  </span>
+                </label>
+              </div>
+            </div>
+          )}
+        </motion.div>
+
+        {/* Navigation */}
+        <div className="mt-6 flex items-center justify-between">
+          <Button variant="outline" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>
+            <ChevronLeft className="mr-1 h-4 w-4" /> Anterior
+          </Button>
+          <div className="flex gap-3">
+            {step < STEPS.length - 1 ? (
+              <Button onClick={() => setStep(step + 1)}>
+                Próximo <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            ) : (
+              <Button onClick={saveProfile} disabled={saving} className="bg-accent text-accent-foreground hover:bg-accent/90">
+                {saving ? "Salvando..." : "Salvar Perfil"}
+              </Button>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default MeuPerfil;

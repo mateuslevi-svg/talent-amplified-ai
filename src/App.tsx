@@ -9,6 +9,7 @@ import JobDetail from "./pages/JobDetail.tsx";
 import DashboardRH from "./pages/DashboardRH.tsx";
 import Login from "./pages/Login.tsx";
 import MeuPerfil from "./pages/MeuPerfil.tsx";
+import ATSPipeline from "./pages/ATSPipeline.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -27,6 +28,7 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/cadastro" element={<Login />} />
             <Route path="/meu-perfil" element={<MeuPerfil />} />
+            <Route path="/ats" element={<ATSPipeline />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

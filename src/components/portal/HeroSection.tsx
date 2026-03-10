@@ -50,8 +50,8 @@ const HeroSection = ({ onSearch, totalJobs }: HeroSectionProps) => {
           </h1>
 
           <p className="mx-auto mt-5 max-w-lg text-base text-primary-foreground/70">
-            {totalJobs} vagas abertas em empresas que valorizam pessoas.
-            Nossa IA conecta você à posição ideal.
+            Explore {totalJobs} oportunidades em empresas que colocam pessoas em primeiro lugar.
+            Com inteligência artificial, encontramos a vaga perfeita para o seu próximo passo.
           </p>
         </motion.div>
 

@@ -50,8 +50,8 @@ const HeroSection = ({ onSearch, totalJobs }: HeroSectionProps) => {
           </h1>
 
           <p className="mx-auto mt-5 max-w-lg text-base text-primary-foreground/70">
-            Explore {totalJobs} oportunidades em empresas que colocam pessoas em primeiro lugar.
-            Com inteligência artificial, encontramos a vaga perfeita para o seu próximo passo.
+            Sua próxima grande conquista profissional começa aqui.
+            Nossa IA analisa seu perfil e encontra a vaga ideal para você.
           </p>
         </motion.div>
 

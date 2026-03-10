@@ -26,6 +26,7 @@ const App = () => (
             <Route path="/dashboard" element={<DashboardRH />} />
             <Route path="/login" element={<Login />} />
             <Route path="/cadastro" element={<Login />} />
+            <Route path="/meu-perfil" element={<MeuPerfil />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

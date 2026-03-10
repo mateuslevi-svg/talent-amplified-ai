@@ -9,6 +9,7 @@ import JobDetail from "./pages/JobDetail.tsx";
 import DashboardRH from "./pages/DashboardRH.tsx";
 import Login from "./pages/Login.tsx";
 import MeuPerfil from "./pages/MeuPerfil.tsx";
+import ATSPipeline from "./pages/ATSPipeline.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();

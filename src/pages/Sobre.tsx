@@ -29,11 +29,6 @@ const values = [
   },
 ];
 
-const stats = [
-  { value: "500+", label: "Vagas publicadas" },
-  { value: "2.000+", label: "Candidatos ativos" },
-  { value: "98%", label: "Satisfação das empresas" },
-];
 
 const Sobre = () => {
   const { data: jobCount = 0 } = useQuery({

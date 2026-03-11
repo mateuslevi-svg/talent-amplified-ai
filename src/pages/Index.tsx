@@ -149,11 +149,8 @@ const Index = () => {
 
         <JobFilters
           selectedArea={selectedArea}
-          selectedCity={selectedCity}
           onAreaChange={setSelectedArea}
-          onCityChange={setSelectedCity}
           areas={areas as string[]}
-          cities={cities as string[]}
         />
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

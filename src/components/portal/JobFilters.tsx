@@ -1,13 +1,13 @@
-import { AREAS, CITIES } from "@/lib/mock-data";
-
 interface JobFiltersProps {
   selectedArea: string;
   selectedCity: string;
   onAreaChange: (area: string) => void;
   onCityChange: (city: string) => void;
+  areas?: string[];
+  cities?: string[];
 }
 
-const JobFilters = ({ selectedArea, selectedCity, onAreaChange, onCityChange }: JobFiltersProps) => {
+const JobFilters = ({ selectedArea, selectedCity, onAreaChange, onCityChange, areas = [], cities = [] }: JobFiltersProps) => {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -21,7 +21,7 @@ const JobFilters = ({ selectedArea, selectedCity, onAreaChange, onCityChange }: 
         >
           Todas as áreas
         </button>
-        {AREAS.map((area) => (
+        {areas.map((area) => (
           <button
             key={area}
             onClick={() => onAreaChange(area === selectedArea ? "" : area)}
@@ -36,20 +36,21 @@ const JobFilters = ({ selectedArea, selectedCity, onAreaChange, onCityChange }: 
         ))}
       </div>
 
-      <div className="h-6 w-px bg-border" />
-
-      <select
-        value={selectedCity}
-        onChange={(e) => onCityChange(e.target.value)}
-        className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-      >
-        <option value="">Todas as cidades</option>
-        {CITIES.map((city) => (
-          <option key={city} value={city}>
-            {city}
-          </option>
-        ))}
-      </select>
+      {cities.length > 0 && (
+        <>
+          <div className="h-6 w-px bg-border" />
+          <select
+            value={selectedCity}
+            onChange={(e) => onCityChange(e.target.value)}
+            className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            <option value="">Todas as cidades</option>
+            {cities.map((city) => (
+              <option key={city} value={city}>{city}</option>
+            ))}
+          </select>
+        </>
+      )}
     </div>
   );
 };

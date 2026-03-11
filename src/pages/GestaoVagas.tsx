@@ -1,0 +1,326 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
+import { Plus, Pencil, Trash2, Eye, EyeOff } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useCompanyJobs } from "@/hooks/useJobs";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import PortalHeader from "@/components/portal/PortalHeader";
+import type { Tables } from "@/integrations/supabase/types";
+import { Constants } from "@/integrations/supabase/types";
+
+type Job = Tables<"jobs">;
+
+const GestaoVagas = () => {
+  const { user, roles } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { data: jobs = [], isLoading } = useCompanyJobs();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingJob, setEditingJob] = useState<Job | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Form state
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [area, setArea] = useState("");
+  const [location, setLocation] = useState("");
+  const [isRemote, setIsRemote] = useState(false);
+  const [contractType, setContractType] = useState<string>("");
+  const [experienceLevel, setExperienceLevel] = useState<string>("");
+  const [salaryMin, setSalaryMin] = useState("");
+  const [salaryMax, setSalaryMax] = useState("");
+  const [skillsText, setSkillsText] = useState("");
+  const [requirementsText, setRequirementsText] = useState("");
+  const [responsibilitiesText, setResponsibilitiesText] = useState("");
+
+  const isEmpresa = roles.includes("empresa") || roles.includes("admin");
+
+  if (!isEmpresa) {
+    return (
+      <div className="min-h-screen bg-background">
+        <PortalHeader />
+        <div className="container py-16 text-center">
+          <h1 className="font-heading text-2xl font-bold text-foreground">Acesso Restrito</h1>
+          <p className="mt-2 text-muted-foreground">Esta página é exclusiva para empresas.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const openCreateDialog = () => {
+    setEditingJob(null);
+    setTitle(""); setDescription(""); setArea(""); setLocation("");
+    setIsRemote(false); setContractType(""); setExperienceLevel("");
+    setSalaryMin(""); setSalaryMax(""); setSkillsText("");
+    setRequirementsText(""); setResponsibilitiesText("");
+    setDialogOpen(true);
+  };
+
+  const openEditDialog = (job: Job) => {
+    setEditingJob(job);
+    setTitle(job.title);
+    setDescription(job.description || "");
+    setArea(job.area || "");
+    setLocation(job.location || "");
+    setIsRemote(job.is_remote || false);
+    setContractType(job.contract_type || "");
+    setExperienceLevel(job.experience_level || "");
+    setSalaryMin(job.salary_min?.toString() || "");
+    setSalaryMax(job.salary_max?.toString() || "");
+    setSkillsText(job.skills?.join(", ") || "");
+    setRequirementsText(job.requirements?.join("\n") || "");
+    setResponsibilitiesText(job.responsibilities?.join("\n") || "");
+    setDialogOpen(true);
+  };
+
+  const handleSave = async () => {
+    if (!title.trim()) { toast.error("Título é obrigatório"); return; }
+    setSaving(true);
+
+    try {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("company_id")
+        .eq("id", user!.id)
+        .single();
+
+      if (!profile?.company_id) {
+        toast.error("Seu perfil não está vinculado a uma empresa.");
+        setSaving(false);
+        return;
+      }
+
+      const jobData = {
+        title: title.trim(),
+        description: description.trim() || null,
+        area: area.trim() || null,
+        location: location.trim() || null,
+        is_remote: isRemote,
+        contract_type: (contractType || null) as any,
+        experience_level: (experienceLevel || null) as any,
+        salary_min: salaryMin ? Number(salaryMin) : null,
+        salary_max: salaryMax ? Number(salaryMax) : null,
+        skills: skillsText ? skillsText.split(",").map(s => s.trim()).filter(Boolean) : null,
+        requirements: requirementsText ? requirementsText.split("\n").map(s => s.trim()).filter(Boolean) : null,
+        responsibilities: responsibilitiesText ? responsibilitiesText.split("\n").map(s => s.trim()).filter(Boolean) : null,
+      };
+
+      if (editingJob) {
+        const { error } = await supabase
+          .from("jobs")
+          .update({ ...jobData, updated_at: new Date().toISOString() })
+          .eq("id", editingJob.id);
+        if (error) throw error;
+        toast.success("Vaga atualizada!");
+      } else {
+        const { error } = await supabase
+          .from("jobs")
+          .insert({
+            ...jobData,
+            company_id: profile.company_id,
+            created_by: user!.id,
+            status: "rascunho",
+          });
+        if (error) throw error;
+        toast.success("Vaga criada!");
+      }
+
+      queryClient.invalidateQueries({ queryKey: ["company-jobs"] });
+      setDialogOpen(false);
+    } catch (err: any) {
+      toast.error(err.message || "Erro ao salvar vaga");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const togglePublish = async (job: Job) => {
+    const newStatus = job.status === "publicada" ? "pausada" : "publicada";
+    const { error } = await supabase
+      .from("jobs")
+      .update({
+        status: newStatus,
+        published_at: newStatus === "publicada" ? new Date().toISOString() : job.published_at,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", job.id);
+    if (error) { toast.error("Erro ao atualizar status"); return; }
+    toast.success(newStatus === "publicada" ? "Vaga publicada!" : "Vaga pausada");
+    queryClient.invalidateQueries({ queryKey: ["company-jobs"] });
+    queryClient.invalidateQueries({ queryKey: ["published-jobs"] });
+  };
+
+  const deleteJob = async (id: string) => {
+    if (!confirm("Tem certeza que deseja excluir esta vaga?")) return;
+    const { error } = await supabase.from("jobs").delete().eq("id", id);
+    if (error) { toast.error("Erro ao excluir"); return; }
+    toast.success("Vaga excluída");
+    queryClient.invalidateQueries({ queryKey: ["company-jobs"] });
+  };
+
+  const statusLabel: Record<string, string> = {
+    rascunho: "Rascunho",
+    publicada: "Publicada",
+    pausada: "Pausada",
+    fechada: "Fechada",
+  };
+
+  const statusVariant = (s: string) => {
+    if (s === "publicada") return "default" as const;
+    if (s === "pausada") return "secondary" as const;
+    return "outline" as const;
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <PortalHeader />
+      <main className="container py-8">
+        <div className="mb-8 flex items-center justify-between">
+          <div>
+            <h1 className="font-heading text-2xl font-bold text-foreground">Gestão de Vagas</h1>
+            <p className="text-sm text-muted-foreground">{jobs.length} vagas cadastradas</p>
+          </div>
+          <Button onClick={openCreateDialog}>
+            <Plus className="mr-2 h-4 w-4" />
+            Nova Vaga
+          </Button>
+        </div>
+
+        {isLoading ? (
+          <p className="text-muted-foreground">Carregando...</p>
+        ) : jobs.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border py-16 text-center">
+            <p className="font-heading text-base font-medium text-muted-foreground">Nenhuma vaga cadastrada</p>
+            <p className="mt-1 text-sm text-muted-foreground">Crie sua primeira vaga clicando no botão acima.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {jobs.map((job, i) => (
+              <motion.div
+                key={job.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.03 }}
+                className="flex items-center justify-between rounded-xl border border-border bg-card p-5 shadow-card"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-heading text-base font-semibold text-foreground">{job.title}</h3>
+                    <Badge variant={statusVariant(job.status)}>{statusLabel[job.status]}</Badge>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {job.area && `${job.area} · `}{job.location || "Sem localização"}{job.is_remote ? " · Remoto" : ""}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="icon" onClick={() => togglePublish(job)} title={job.status === "publicada" ? "Pausar" : "Publicar"}>
+                    {job.status === "publicada" ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                  <Button variant="ghost" size="icon" onClick={() => openEditDialog(job)}>
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon" onClick={() => deleteJob(job.id)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* Create/Edit Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingJob ? "Editar Vaga" : "Nova Vaga"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Título *</Label>
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Desenvolvedor Full Stack" />
+            </div>
+            <div className="space-y-2">
+              <Label>Descrição</Label>
+              <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} placeholder="Descreva a vaga..." />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Área</Label>
+                <Input value={area} onChange={(e) => setArea(e.target.value)} placeholder="Tecnologia, Marketing..." />
+              </div>
+              <div className="space-y-2">
+                <Label>Localização</Label>
+                <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="São Paulo, SP" />
+              </div>
+              <div className="space-y-2">
+                <Label>Tipo de Contrato</Label>
+                <Select value={contractType} onValueChange={setContractType}>
+                  <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectContent>
+                    {Constants.public.Enums.contract_type.map((t) => (
+                      <SelectItem key={t} value={t}>{t}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Nível</Label>
+                <Select value={experienceLevel} onValueChange={setExperienceLevel}>
+                  <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectContent>
+                    {Constants.public.Enums.experience_level.map((l) => (
+                      <SelectItem key={l} value={l}>{l}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Salário Mínimo (R$)</Label>
+                <Input type="number" value={salaryMin} onChange={(e) => setSalaryMin(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>Salário Máximo (R$)</Label>
+                <Input type="number" value={salaryMax} onChange={(e) => setSalaryMax(e.target.value)} />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={isRemote} onChange={(e) => setIsRemote(e.target.checked)} className="rounded" />
+              Vaga remota
+            </label>
+            <div className="space-y-2">
+              <Label>Habilidades (separadas por vírgula)</Label>
+              <Input value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="React, Node.js, TypeScript" />
+            </div>
+            <div className="space-y-2">
+              <Label>Requisitos (um por linha)</Label>
+              <Textarea value={requirementsText} onChange={(e) => setRequirementsText(e.target.value)} rows={3} placeholder="5+ anos de experiência..." />
+            </div>
+            <div className="space-y-2">
+              <Label>Responsabilidades (uma por linha)</Label>
+              <Textarea value={responsibilitiesText} onChange={(e) => setResponsibilitiesText(e.target.value)} rows={3} placeholder="Desenvolver e manter aplicações..." />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button>
+              <Button onClick={handleSave} disabled={saving}>
+                {saving ? "Salvando..." : editingJob ? "Salvar Alterações" : "Criar Vaga"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default GestaoVagas;

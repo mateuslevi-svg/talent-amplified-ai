@@ -31,10 +31,6 @@ const HeroSection = ({ onSearch, totalJobs }: HeroSectionProps) => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-1.5 text-xs font-medium text-primary-foreground/80">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-accent" />
-            Potencializado por IA
-          </p>
 
           <h1 className="font-heading text-3xl font-extrabold leading-tight tracking-tight text-primary-foreground md:text-5xl">
             Encontre a oportunidade

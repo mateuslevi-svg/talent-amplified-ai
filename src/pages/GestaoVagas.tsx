@@ -135,8 +135,10 @@ const GestaoVagas = () => {
         toast.success("Vaga criada!");
       }
 
-      queryClient.invalidateQueries({ queryKey: ["company-jobs"] });
-      setDialogOpen(false);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["company-jobs"] }),
+        queryClient.invalidateQueries({ queryKey: ["published-jobs"] }),
+      ]);
     } catch (err: any) {
       toast.error(err.message || "Erro ao salvar vaga");
     } finally {
@@ -162,10 +164,14 @@ const GestaoVagas = () => {
 
   const deleteJob = async (id: string) => {
     if (!confirm("Tem certeza que deseja excluir esta vaga?")) return;
-    const { error } = await supabase.from("jobs").delete().eq("id", id);
-    if (error) { toast.error("Erro ao excluir"); return; }
+    const { error, count } = await supabase.from("jobs").delete({ count: "exact" }).eq("id", id);
+    if (error) { toast.error("Erro ao excluir: " + error.message); return; }
+    if (count === 0) { toast.error("Não foi possível excluir a vaga. Verifique suas permissões."); return; }
     toast.success("Vaga excluída");
-    queryClient.invalidateQueries({ queryKey: ["company-jobs"] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["company-jobs"] }),
+      queryClient.invalidateQueries({ queryKey: ["published-jobs"] }),
+    ]);
   };
 
   const statusLabel: Record<string, string> = {

@@ -58,8 +58,26 @@ const Index = () => {
       Operações: "bg-emerald-50 text-emerald-700 border-emerald-200",
       "Recursos Humanos": "bg-pink-50 text-pink-700 border-pink-200",
       Administrativo: "bg-slate-50 text-slate-700 border-slate-200",
+      Logística: "bg-teal-50 text-teal-700 border-teal-200",
+      Compras: "bg-orange-50 text-orange-700 border-orange-200",
+      "Frente de Loja": "bg-indigo-50 text-indigo-700 border-indigo-200",
     };
     return colors[area || ""] || "bg-secondary text-muted-foreground border-border";
+  };
+
+  const getAreaImage = (area: string | null) => {
+    const images: Record<string, string> = {
+      Operações: areaOperacoes,
+      Logística: areaLogistica,
+      Comercial: areaComercial,
+      "Frente de Loja": areaFrenteLoja,
+      Marketing: areaMarketing,
+      Compras: areaCompras,
+      Tecnologia: areaTecnologia,
+      Administrativo: areaOperacoes,
+      "Recursos Humanos": areaComercial,
+    };
+    return images[area || ""] || areaComercial;
   };
 
   return (

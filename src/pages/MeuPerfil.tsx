@@ -490,16 +490,16 @@ const MeuPerfil = () => {
 
         {/* Navigation */}
         <div className="mt-6 flex items-center justify-between">
-          <Button variant="outline" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>
+          <Button variant="outline" onClick={() => changeStep(Math.max(0, step - 1))} disabled={step === 0}>
             <ChevronLeft className="mr-1 h-4 w-4" /> Anterior
           </Button>
           <div className="flex gap-3">
             {step < STEPS.length - 1 ? (
-              <Button onClick={() => setStep(step + 1)}>
+              <Button onClick={() => changeStep(step + 1)}>
                 Próximo <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             ) : (
-              <Button onClick={saveProfile} disabled={saving} className="bg-accent text-accent-foreground hover:bg-accent/90">
+              <Button onClick={() => saveProfile(false)} disabled={saving} className="bg-accent text-accent-foreground hover:bg-accent/90">
                 {saving ? "Salvando..." : "Salvar Perfil"}
               </Button>
             )}

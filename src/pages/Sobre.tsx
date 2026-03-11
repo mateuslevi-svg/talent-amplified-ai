@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
 import { Users, Target, Shield, Heart, Building2, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import PortalHeader from "@/components/portal/PortalHeader";
 import PortalFooter from "@/components/portal/PortalFooter";
 
@@ -27,13 +29,38 @@ const values = [
   },
 ];
 
-const stats = [
-  { value: "500+", label: "Vagas publicadas" },
-  { value: "2.000+", label: "Candidatos ativos" },
-  { value: "98%", label: "Satisfação das empresas" },
-];
 
 const Sobre = () => {
+  const { data: jobCount = 0 } = useQuery({
+    queryKey: ["stats-jobs"],
+    queryFn: async () => {
+      const { count } = await supabase.from("jobs").select("*", { count: "exact", head: true }).eq("status", "publicada");
+      return count ?? 0;
+    },
+  });
+
+  const { data: candidateCount = 0 } = useQuery({
+    queryKey: ["stats-candidates"],
+    queryFn: async () => {
+      const { count } = await supabase.from("profiles").select("*", { count: "exact", head: true });
+      return count ?? 0;
+    },
+  });
+
+  const { data: companyCount = 0 } = useQuery({
+    queryKey: ["stats-companies"],
+    queryFn: async () => {
+      const { count } = await supabase.from("companies").select("*", { count: "exact", head: true });
+      return count ?? 0;
+    },
+  });
+
+  const stats = [
+    { value: jobCount.toString(), label: "Vagas publicadas" },
+    { value: candidateCount.toString(), label: "Candidatos cadastrados" },
+    { value: companyCount.toString(), label: "Empresas parceiras" },
+  ];
+
   return (
     <div className="min-h-screen bg-background">
       <PortalHeader />

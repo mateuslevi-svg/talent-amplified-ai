@@ -1,8 +1,9 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useState } from "react";
-import { Menu, X, LayoutDashboard, Briefcase, User, LogOut, KanbanSquare } from "lucide-react";
+import { Menu, X, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import NotificationBell from "@/components/NotificationBell";
 
 const PortalHeader = () => {
   const { user, roles, loading, signOut } = useAuth();
@@ -36,53 +37,32 @@ const PortalHeader = () => {
 
         {/* Desktop Nav */}
         <nav className="hidden items-center gap-6 md:flex">
-          <Link to="/" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-            Vagas
-          </Link>
-          <Link to="/sobre" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-            Sobre
-          </Link>
+          <Link to="/" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Vagas</Link>
+          <Link to="/sobre" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Sobre</Link>
           {isEmpresa && (
             <>
-              <Link to="/dashboard" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-                Dashboard
-              </Link>
-              <Link to="/gestao-vagas" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-                Gestão de Vagas
-              </Link>
-              <Link to="/ats" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-                Pipeline ATS
-              </Link>
+              <Link to="/dashboard" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Dashboard</Link>
+              <Link to="/gestao-vagas" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Gestão de Vagas</Link>
+              <Link to="/ats" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Pipeline ATS</Link>
             </>
           )}
           {isCandidato && (
-            <Link to="/meu-perfil" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-              Meu Perfil
-            </Link>
+            <Link to="/meu-perfil" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Meu Perfil</Link>
           )}
         </nav>
 
         {/* Desktop Auth */}
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-2 md:flex">
+          {!loading && isLoggedIn && <NotificationBell />}
           {!loading && !isLoggedIn && (
             <>
-              <Link
-                to="/login"
-                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Entrar
-              </Link>
-              <Link
-                to="/cadastro"
-                className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-              >
-                Criar Conta
-              </Link>
+              <Link to="/login" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Entrar</Link>
+              <Link to="/cadastro" className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">Criar Conta</Link>
             </>
           )}
           {!loading && isLoggedIn && (
             <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">{user?.email}</span>
+              <span className="max-w-[150px] truncate text-sm text-muted-foreground">{user?.email}</span>
               <Button variant="ghost" size="sm" onClick={handleSignOut}>
                 <LogOut className="mr-1 h-4 w-4" />
                 Sair
@@ -92,9 +72,12 @@ const PortalHeader = () => {
         </div>
 
         {/* Mobile toggle */}
-        <button className="md:hidden" onClick={() => setMobileOpen(!mobileOpen)}>
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          {!loading && isLoggedIn && <NotificationBell />}
+          <button onClick={() => setMobileOpen(!mobileOpen)}>
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile menu */}
@@ -119,9 +102,7 @@ const PortalHeader = () => {
                 <Link to="/cadastro" className="text-sm font-medium text-primary" onClick={() => setMobileOpen(false)}>Criar Conta</Link>
               </>
             ) : (
-              <button className="text-left text-sm font-medium text-destructive" onClick={() => { handleSignOut(); setMobileOpen(false); }}>
-                Sair
-              </button>
+              <button className="text-left text-sm font-medium text-destructive" onClick={() => { handleSignOut(); setMobileOpen(false); }}>Sair</button>
             )}
           </nav>
         </div>

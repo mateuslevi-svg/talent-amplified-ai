@@ -1,8 +1,67 @@
 import { motion } from "framer-motion";
-import { PIPELINE_STATUS } from "@/lib/mock-dashboard-data";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+
+const STAGE_LABELS: Record<string, string> = {
+  candidatura_recebida: "Candidatura",
+  triagem_automatica: "Triagem",
+  analise_rh: "Análise RH",
+  teste_tecnico: "Teste Técnico",
+  entrevista: "Entrevista",
+  proposta: "Proposta",
+  contratado: "Contratado",
+};
+
+const STAGE_ORDER = [
+  "candidatura_recebida",
+  "triagem_automatica",
+  "analise_rh",
+  "teste_tecnico",
+  "entrevista",
+  "proposta",
+  "contratado",
+];
 
 const PipelineFunnel = () => {
-  const max = PIPELINE_STATUS[0].count;
+  const { user } = useAuth();
+
+  const { data: pipelineData = [] } = useQuery({
+    queryKey: ["dashboard-pipeline", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("company_id")
+        .eq("id", user!.id)
+        .single();
+      if (!profile?.company_id) return [];
+
+      const { data: jobs } = await supabase
+        .from("jobs")
+        .select("id")
+        .eq("company_id", profile.company_id);
+      if (!jobs?.length) return [];
+
+      const jobIds = jobs.map((j) => j.id);
+      const { data: apps } = await supabase
+        .from("applications")
+        .select("stage")
+        .in("job_id", jobIds);
+
+      const counts: Record<string, number> = {};
+      (apps || []).forEach((a) => {
+        counts[a.stage] = (counts[a.stage] || 0) + 1;
+      });
+
+      return STAGE_ORDER.map((stage) => ({
+        etapa: STAGE_LABELS[stage] || stage,
+        count: counts[stage] || 0,
+      }));
+    },
+  });
+
+  const max = Math.max(...pipelineData.map((d) => d.count), 1);
 
   return (
     <motion.div
@@ -14,7 +73,7 @@ const PipelineFunnel = () => {
       <h3 className="font-heading text-sm font-semibold text-foreground">Pipeline de Seleção</h3>
       <p className="mb-4 text-xs text-muted-foreground">Funil de conversão atual</p>
       <div className="space-y-2.5">
-        {PIPELINE_STATUS.map((item, i) => {
+        {pipelineData.map((item, i) => {
           const pct = (item.count / max) * 100;
           return (
             <div key={item.etapa} className="flex items-center gap-3">
@@ -36,6 +95,9 @@ const PipelineFunnel = () => {
             </div>
           );
         })}
+        {pipelineData.length === 0 && (
+          <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma candidatura no pipeline</p>
+        )}
       </div>
     </motion.div>
   );

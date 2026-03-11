@@ -135,8 +135,10 @@ const GestaoVagas = () => {
         toast.success("Vaga criada!");
       }
 
-      queryClient.invalidateQueries({ queryKey: ["company-jobs"] });
-      setDialogOpen(false);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["company-jobs"] }),
+        queryClient.invalidateQueries({ queryKey: ["published-jobs"] }),
+      ]);
     } catch (err: any) {
       toast.error(err.message || "Erro ao salvar vaga");
     } finally {

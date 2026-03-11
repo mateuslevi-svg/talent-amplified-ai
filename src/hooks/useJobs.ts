@@ -41,7 +41,7 @@ export const useCompanyJobs = () => {
   return useQuery({
     queryKey: ["company-jobs"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await (supabase.auth as any).getUser();
       if (!user) throw new Error("Not authenticated");
       
       const { data: profile } = await supabase

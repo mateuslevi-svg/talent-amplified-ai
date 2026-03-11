@@ -32,6 +32,7 @@ import jobInteligencia from "@/assets/job-inteligencia.jpg";
 import jobConsultorVarejo from "@/assets/job-consultor-varejo.jpg";
 import jobAdministrativo from "@/assets/job-administrativo.jpg";
 import jobConsultorVendas from "@/assets/job-consultor-vendas.jpg";
+import jobRecrutamento from "@/assets/job-recrutamento.jpg";
 
 // Map job titles to unique images
 const titleImageMap: Record<string, string> = {

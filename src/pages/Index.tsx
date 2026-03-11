@@ -9,6 +9,14 @@ import { Link } from "react-router-dom";
 import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import areaOperacoes from "@/assets/area-operacoes.jpg";
+import areaLogistica from "@/assets/area-logistica.jpg";
+import areaComercial from "@/assets/area-comercial.jpg";
+import areaFrenteLoja from "@/assets/area-frente-loja.jpg";
+import areaMarketing from "@/assets/area-marketing.jpg";
+import areaCompras from "@/assets/area-compras.jpg";
+import areaTecnologia from "@/assets/area-tecnologia.jpg";
+
 const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArea, setSelectedArea] = useState("");

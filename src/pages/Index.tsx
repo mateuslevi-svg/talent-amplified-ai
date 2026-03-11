@@ -190,8 +190,8 @@ const Index = () => {
                     {/* Image */}
                     <div className="relative h-36 w-full overflow-hidden">
                       <img
-                        src={getAreaImage(job.area)}
-                        alt={job.area || "Vaga"}
+                        src={getJobImage(job.title, job.area)}
+                        alt={job.title}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         loading="lazy"
                       />

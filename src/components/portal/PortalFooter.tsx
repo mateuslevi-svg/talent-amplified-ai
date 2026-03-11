@@ -15,7 +15,7 @@ const PortalFooter = () => {
           </div>
 
           <p className="text-xs text-muted-foreground">
-            © 2026 Amplify Talentos. Potencializando talentos com inteligência artificial.
+            © 2026 Amplify Talentos. Potencializando talentos.
           </p>
         </div>
       </div>

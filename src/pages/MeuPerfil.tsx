@@ -268,7 +268,7 @@ const MeuPerfil = () => {
           {STEPS.map((s, i) => (
             <button
               key={s.id}
-              onClick={() => setStep(i)}
+              onClick={() => changeStep(i)}
               className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
                 i === step
                   ? "bg-primary text-primary-foreground"

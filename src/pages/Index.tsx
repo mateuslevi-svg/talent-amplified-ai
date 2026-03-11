@@ -6,7 +6,8 @@ import JobFilters from "@/components/portal/JobFilters";
 import PortalFooter from "@/components/portal/PortalFooter";
 import { usePublishedJobs } from "@/hooks/useJobs";
 import { Link } from "react-router-dom";
-import { MapPin, Clock, ArrowRight } from "lucide-react";
+import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -30,7 +31,6 @@ const Index = () => {
     });
   }, [searchQuery, selectedArea, selectedCity, jobs]);
 
-  // Extract unique areas and cities from real data
   const areas = useMemo(() => [...new Set(jobs.map(j => j.area).filter(Boolean))], [jobs]);
   const cities = useMemo(() => [...new Set(jobs.map(j => j.location).filter(Boolean))], [jobs]);
 
@@ -42,18 +42,36 @@ const Index = () => {
     return `Até ${fmt(max!)}`;
   };
 
+  const getAreaColor = (area: string | null) => {
+    const colors: Record<string, string> = {
+      Tecnologia: "bg-blue-50 text-blue-700 border-blue-200",
+      Comercial: "bg-amber-50 text-amber-700 border-amber-200",
+      Marketing: "bg-purple-50 text-purple-700 border-purple-200",
+      Operações: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      "Recursos Humanos": "bg-pink-50 text-pink-700 border-pink-200",
+      Administrativo: "bg-slate-50 text-slate-700 border-slate-200",
+    };
+    return colors[area || ""] || "bg-secondary text-muted-foreground border-border";
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <PortalHeader />
       <HeroSection onSearch={setSearchQuery} totalJobs={jobs.length} />
 
-      <main className="container py-8">
-        <div className="mb-6 flex items-center justify-between">
+      <main className="container py-10">
+        <div className="mb-8 flex items-end justify-between">
           <div>
-            <h2 className="font-heading text-lg font-semibold text-foreground">Vagas Abertas</h2>
-            <p className="text-sm text-muted-foreground">
-              {filteredJobs.length} {filteredJobs.length === 1 ? "vaga encontrada" : "vagas encontradas"}
+            <h2 className="font-heading text-xl font-bold text-foreground">
+              Vagas Abertas
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {filteredJobs.length} {filteredJobs.length === 1 ? "oportunidade disponível" : "oportunidades disponíveis"}
             </p>
+          </div>
+          <div className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">
+            <Sparkles className="h-3.5 w-3.5 text-accent" />
+            Atualizado em tempo real
           </div>
         </div>
 
@@ -66,9 +84,20 @@ const Index = () => {
           cities={cities as string[]}
         />
 
-        <div className="mt-6 space-y-3">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {isLoading ? (
-            <p className="py-16 text-center text-muted-foreground">Carregando vagas...</p>
+            Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="rounded-xl border border-border bg-card p-5">
+                <Skeleton className="mb-3 h-5 w-24" />
+                <Skeleton className="mb-2 h-6 w-3/4" />
+                <Skeleton className="mb-4 h-4 w-1/2" />
+                <Skeleton className="mb-3 h-4 w-full" />
+                <div className="flex gap-2">
+                  <Skeleton className="h-6 w-16 rounded-md" />
+                  <Skeleton className="h-6 w-16 rounded-md" />
+                </div>
+              </div>
+            ))
           ) : filteredJobs.length > 0 ? (
             filteredJobs.map((job, i) => {
               const daysAgo = job.published_at
@@ -79,52 +108,98 @@ const Index = () => {
               return (
                 <motion.div
                   key={job.id}
-                  initial={{ opacity: 0, y: 12 }}
+                  initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: i * 0.05 }}
+                  transition={{ duration: 0.35, delay: i * 0.04 }}
                 >
                   <Link
                     to={`/vaga/${job.id}`}
-                    className="group block rounded-xl border border-border bg-card p-5 shadow-card transition-all hover:border-primary/20 hover:shadow-elevated"
+                    className="group flex h-full flex-col rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] transition-all duration-300 hover:border-primary/30 hover:shadow-[var(--shadow-elevated)] hover:-translate-y-0.5"
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0 flex-1">
-                        <div className="mb-2 flex items-center gap-2">
-                          {job.area && <span className="rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{job.area}</span>}
-                          {job.contract_type && <span className="rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{job.contract_type}</span>}
-                          {job.experience_level && <span className="rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{job.experience_level}</span>}
-                        </div>
-                        <h3 className="font-heading text-base font-semibold text-foreground group-hover:text-primary transition-colors">{job.title}</h3>
-                        <p className="mt-0.5 text-sm text-muted-foreground">{job.companies?.name}</p>
-                        <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-                          {job.location && (
-                            <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{job.location}</span>
-                          )}
-                          <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{daysAgo === 0 ? "Hoje" : `${daysAgo}d atrás`}</span>
-                        </div>
-                        {job.skills && job.skills.length > 0 && (
-                          <div className="mt-3 flex flex-wrap gap-1.5">
-                            {job.skills.slice(0, 4).map((skill) => (
-                              <span key={skill} className="rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground">{skill}</span>
-                            ))}
-                            {job.skills.length > 4 && <span className="rounded-md border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground">+{job.skills.length - 4}</span>}
-                          </div>
+                    {/* Top: area badge + time */}
+                    <div className="mb-3 flex items-center justify-between">
+                      {job.area && (
+                        <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${getAreaColor(job.area)}`}>
+                          {job.area}
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                        <Clock className="h-3 w-3" />
+                        {daysAgo === 0 ? "Hoje" : `${daysAgo}d`}
+                      </span>
+                    </div>
+
+                    {/* Title & Company */}
+                    <h3 className="font-heading text-[15px] font-bold leading-snug text-foreground transition-colors group-hover:text-primary">
+                      {job.title}
+                    </h3>
+                    <div className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+                      <Building2 className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{job.companies?.name}</span>
+                    </div>
+
+                    {/* Meta row */}
+                    <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                      {job.location && (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5" />
+                          {job.location}
+                        </span>
+                      )}
+                      {job.contract_type && (
+                        <span className="inline-flex items-center gap-1">
+                          <Briefcase className="h-3.5 w-3.5" />
+                          {job.contract_type}
+                        </span>
+                      )}
+                      {job.experience_level && (
+                        <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium">
+                          {job.experience_level}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Salary */}
+                    {salary && (
+                      <p className="mt-3 text-sm font-bold text-primary">{salary}</p>
+                    )}
+
+                    {/* Skills */}
+                    {job.skills && job.skills.length > 0 && (
+                      <div className="mt-auto pt-4 flex flex-wrap gap-1.5">
+                        {job.skills.slice(0, 3).map((skill) => (
+                          <span
+                            key={skill}
+                            className="rounded-md border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-foreground"
+                          >
+                            {skill}
+                          </span>
+                        ))}
+                        {job.skills.length > 3 && (
+                          <span className="rounded-md bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">
+                            +{job.skills.length - 3}
+                          </span>
                         )}
                       </div>
-                      <div className="hidden flex-col items-end justify-between self-stretch sm:flex">
-                        {salary && <p className="text-sm font-semibold text-foreground">{salary}</p>}
-                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                          <ArrowRight className="h-4 w-4" />
-                        </div>
-                      </div>
+                    )}
+
+                    {/* CTA */}
+                    <div className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-primary opacity-0 transition-opacity group-hover:opacity-100">
+                      Ver detalhes
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </div>
                   </Link>
                 </motion.div>
               );
             })
           ) : (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl border border-dashed border-border py-16 text-center">
-              <p className="font-heading text-base font-medium text-muted-foreground">Nenhuma vaga encontrada</p>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="col-span-full rounded-xl border border-dashed border-border py-20 text-center"
+            >
+              <Briefcase className="mx-auto h-10 w-10 text-muted-foreground/40" />
+              <p className="mt-4 font-heading text-base font-semibold text-muted-foreground">Nenhuma vaga encontrada</p>
               <p className="mt-1 text-sm text-muted-foreground">Tente ajustar seus filtros ou termos de busca.</p>
             </motion.div>
           )}

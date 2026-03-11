@@ -112,13 +112,12 @@ const MeuPerfil = () => {
     }
   };
 
-  const saveProfile = async () => {
+  const saveProfile = useCallback(async (silent = false) => {
     if (!user) return;
-    setSaving(true);
+    if (!silent) setSaving(true);
     try {
       const sb = supabase as any;
 
-      // Save personal data
       await sb.from("profiles").update({
         full_name: fullName,
         phone,
@@ -130,7 +129,6 @@ const MeuPerfil = () => {
         updated_at: new Date().toISOString(),
       }).eq("id", user.id);
 
-      // Save education - delete and re-insert
       await sb.from("candidate_education").delete().eq("user_id", user.id);
       if (educations.length > 0) {
         await sb.from("candidate_education").insert(
@@ -138,7 +136,6 @@ const MeuPerfil = () => {
         );
       }
 
-      // Save experience
       await sb.from("candidate_experience").delete().eq("user_id", user.id);
       if (experiences.length > 0) {
         await sb.from("candidate_experience").insert(
@@ -146,7 +143,6 @@ const MeuPerfil = () => {
         );
       }
 
-      // Save skills
       await sb.from("candidate_skills").delete().eq("user_id", user.id);
       if (skills.length > 0) {
         await sb.from("candidate_skills").insert(
@@ -154,7 +150,6 @@ const MeuPerfil = () => {
         );
       }
 
-      // Save languages
       await sb.from("candidate_languages").delete().eq("user_id", user.id);
       if (languages.length > 0) {
         await sb.from("candidate_languages").insert(
@@ -162,12 +157,29 @@ const MeuPerfil = () => {
         );
       }
 
-      toast.success("Perfil salvo com sucesso!");
+      if (!silent) toast.success("Perfil salvo com sucesso!");
     } catch (err) {
-      toast.error("Erro ao salvar perfil");
+      if (!silent) toast.error("Erro ao salvar perfil");
     } finally {
-      setSaving(false);
+      if (!silent) setSaving(false);
     }
+  }, [user, fullName, phone, city, linkedinUrl, portfolioUrl, bio, resumeUrl, educations, experiences, skills, languages]);
+
+  // Auto-save when navigating away from the page
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      saveProfile(true);
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [saveProfile]);
+
+  // Auto-save when changing steps
+  const changeStep = (newStep: number) => {
+    saveProfile(true);
+    setStep(newStep);
   };
 
   const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -256,7 +268,7 @@ const MeuPerfil = () => {
           {STEPS.map((s, i) => (
             <button
               key={s.id}
-              onClick={() => setStep(i)}
+              onClick={() => changeStep(i)}
               className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
                 i === step
                   ? "bg-primary text-primary-foreground"
@@ -478,16 +490,16 @@ const MeuPerfil = () => {
 
         {/* Navigation */}
         <div className="mt-6 flex items-center justify-between">
-          <Button variant="outline" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>
+          <Button variant="outline" onClick={() => changeStep(Math.max(0, step - 1))} disabled={step === 0}>
             <ChevronLeft className="mr-1 h-4 w-4" /> Anterior
           </Button>
           <div className="flex gap-3">
             {step < STEPS.length - 1 ? (
-              <Button onClick={() => setStep(step + 1)}>
+              <Button onClick={() => changeStep(step + 1)}>
                 Próximo <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             ) : (
-              <Button onClick={saveProfile} disabled={saving} className="bg-accent text-accent-foreground hover:bg-accent/90">
+              <Button onClick={() => saveProfile(false)} disabled={saving} className="bg-accent text-accent-foreground hover:bg-accent/90">
                 {saving ? "Salvando..." : "Salvar Perfil"}
               </Button>
             )}

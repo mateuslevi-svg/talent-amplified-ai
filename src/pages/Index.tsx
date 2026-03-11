@@ -78,7 +78,7 @@ const areaImageMap: Record<string, string> = {
 const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArea, setSelectedArea] = useState("");
-  const [selectedCity, setSelectedCity] = useState("");
+  
   const { data: jobs = [], isLoading } = usePublishedJobs();
 
   const filteredJobs = useMemo(() => {

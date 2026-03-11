@@ -97,7 +97,7 @@ const Index = () => {
   }, [searchQuery, selectedArea, jobs]);
 
   const areas = useMemo(() => [...new Set(jobs.map(j => j.area).filter(Boolean))], [jobs]);
-  const cities = useMemo(() => [...new Set(jobs.map(j => j.location).filter(Boolean))], [jobs]);
+  
 
   const formatSalary = (min: number | null, max: number | null) => {
     if (!min && !max) return null;

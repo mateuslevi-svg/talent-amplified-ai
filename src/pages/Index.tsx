@@ -61,6 +61,7 @@ const titleImageMap: Record<string, string> = {
   "Videomaker": jobVideomaker,
   "Técnico em Informática": jobTecnico,
   "Estrategista de Marketing": jobEstrategista,
+  "Analista de Recrutamento e Seleção": jobRecrutamento,
 };
 
 // Fallback by area

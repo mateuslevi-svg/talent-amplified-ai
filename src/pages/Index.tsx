@@ -78,7 +78,7 @@ const areaImageMap: Record<string, string> = {
 const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArea, setSelectedArea] = useState("");
-  const [selectedCity, setSelectedCity] = useState("");
+  
   const { data: jobs = [], isLoading } = usePublishedJobs();
 
   const filteredJobs = useMemo(() => {
@@ -91,14 +91,13 @@ const Index = () => {
         (job.skills || []).some((s) => s.toLowerCase().includes(q));
 
       const matchesArea = !selectedArea || job.area === selectedArea;
-      const matchesCity = !selectedCity || job.location === selectedCity;
 
-      return matchesSearch && matchesArea && matchesCity;
+      return matchesSearch && matchesArea;
     });
-  }, [searchQuery, selectedArea, selectedCity, jobs]);
+  }, [searchQuery, selectedArea, jobs]);
 
   const areas = useMemo(() => [...new Set(jobs.map(j => j.area).filter(Boolean))], [jobs]);
-  const cities = useMemo(() => [...new Set(jobs.map(j => j.location).filter(Boolean))], [jobs]);
+  
 
   const formatSalary = (min: number | null, max: number | null) => {
     if (!min && !max) return null;
@@ -150,11 +149,8 @@ const Index = () => {
 
         <JobFilters
           selectedArea={selectedArea}
-          selectedCity={selectedCity}
           onAreaChange={setSelectedArea}
-          onCityChange={setSelectedCity}
           areas={areas as string[]}
-          cities={cities as string[]}
         />
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -112,9 +112,9 @@ const MeuPerfil = () => {
     }
   };
 
-  const saveProfile = async () => {
+  const saveProfileRef = useCallback(async (silent = false) => {
     if (!user) return;
-    setSaving(true);
+    if (!silent) setSaving(true);
     try {
       const sb = supabase as any;
 

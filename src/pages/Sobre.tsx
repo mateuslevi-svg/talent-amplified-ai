@@ -36,6 +36,36 @@ const stats = [
 ];
 
 const Sobre = () => {
+  const { data: jobCount = 0 } = useQuery({
+    queryKey: ["stats-jobs"],
+    queryFn: async () => {
+      const { count } = await supabase.from("jobs").select("*", { count: "exact", head: true }).eq("status", "publicada");
+      return count ?? 0;
+    },
+  });
+
+  const { data: candidateCount = 0 } = useQuery({
+    queryKey: ["stats-candidates"],
+    queryFn: async () => {
+      const { count } = await supabase.from("profiles").select("*", { count: "exact", head: true });
+      return count ?? 0;
+    },
+  });
+
+  const { data: companyCount = 0 } = useQuery({
+    queryKey: ["stats-companies"],
+    queryFn: async () => {
+      const { count } = await supabase.from("companies").select("*", { count: "exact", head: true });
+      return count ?? 0;
+    },
+  });
+
+  const stats = [
+    { value: jobCount.toString(), label: "Vagas publicadas" },
+    { value: candidateCount.toString(), label: "Candidatos cadastrados" },
+    { value: companyCount.toString(), label: "Empresas parceiras" },
+  ];
+
   return (
     <div className="min-h-screen bg-background">
       <PortalHeader />

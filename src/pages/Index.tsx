@@ -16,6 +16,62 @@ import areaFrenteLoja from "@/assets/area-frente-loja.jpg";
 import areaMarketing from "@/assets/area-marketing.jpg";
 import areaCompras from "@/assets/area-compras.jpg";
 import areaTecnologia from "@/assets/area-tecnologia.jpg";
+import jobRepositor from "@/assets/job-repositor.jpg";
+import jobCaixa from "@/assets/job-caixa.jpg";
+import jobAtendente from "@/assets/job-atendente.jpg";
+import jobDesigner from "@/assets/job-designer.jpg";
+import jobVideomaker from "@/assets/job-videomaker.jpg";
+import jobDados from "@/assets/job-dados.jpg";
+import jobRh from "@/assets/job-rh.jpg";
+import jobPromotor from "@/assets/job-promotor.jpg";
+import jobConferente from "@/assets/job-conferente.jpg";
+import jobSeparador from "@/assets/job-separador.jpg";
+import jobTecnico from "@/assets/job-tecnico.jpg";
+import jobEstrategista from "@/assets/job-estrategista.jpg";
+import jobInteligencia from "@/assets/job-inteligencia.jpg";
+import jobConsultorVarejo from "@/assets/job-consultor-varejo.jpg";
+import jobAdministrativo from "@/assets/job-administrativo.jpg";
+import jobConsultorVendas from "@/assets/job-consultor-vendas.jpg";
+
+// Map job titles to unique images
+const titleImageMap: Record<string, string> = {
+  "Repositor de Mercadorias": jobRepositor,
+  "Supervisor de Logística": areaLogistica,
+  "Promotor de Vendas": jobPromotor,
+  "Operador de Caixa": jobCaixa,
+  "Conferente de Mercadorias": jobConferente,
+  "Auxiliar de Logística": jobSeparador,
+  "Separador de Pedidos": areaLogistica,
+  "Atendente de Loja": jobAtendente,
+  "Analista de Marketing": areaMarketing,
+  "Supervisor Operacional": areaOperacoes,
+  "Comprador": areaCompras,
+  "Coordenador Comercial": areaComercial,
+  "Gestor Comercial": jobConsultorVendas,
+  "Coordenador de Marketing": jobEstrategista,
+  "Designer Gráfico": jobDesigner,
+  "Analista de Dados": jobDados,
+  "Gerente Operacional": areaOperacoes,
+  "Consultor de Vendedor": jobConsultorVendas,
+  "Especialista em Inteligência de Mercado": jobInteligencia,
+  "Consultor de Varejo": jobConsultorVarejo,
+  "Analista Administrativo": jobAdministrativo,
+  "Analista de RH": jobRh,
+  "Videomaker": jobVideomaker,
+  "Técnico em Informática": jobTecnico,
+  "Estrategista de Marketing": jobEstrategista,
+};
+
+// Fallback by area
+const areaImageMap: Record<string, string> = {
+  Operações: areaOperacoes,
+  Logística: areaLogistica,
+  Comercial: areaComercial,
+  "Frente de Loja": areaFrenteLoja,
+  Marketing: areaMarketing,
+  Compras: areaCompras,
+  Tecnologia: areaTecnologia,
+};
 
 const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -65,19 +121,8 @@ const Index = () => {
     return colors[area || ""] || "bg-secondary text-muted-foreground border-border";
   };
 
-  const getAreaImage = (area: string | null) => {
-    const images: Record<string, string> = {
-      Operações: areaOperacoes,
-      Logística: areaLogistica,
-      Comercial: areaComercial,
-      "Frente de Loja": areaFrenteLoja,
-      Marketing: areaMarketing,
-      Compras: areaCompras,
-      Tecnologia: areaTecnologia,
-      Administrativo: areaOperacoes,
-      "Recursos Humanos": areaComercial,
-    };
-    return images[area || ""] || areaComercial;
+  const getJobImage = (title: string, area: string | null) => {
+    return titleImageMap[title] || areaImageMap[area || ""] || areaComercial;
   };
 
   return (

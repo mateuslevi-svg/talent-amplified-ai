@@ -1,17 +1,17 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { MessageSquare, GripVertical, Search } from "lucide-react";
+import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import PortalHeader from "@/components/portal/PortalHeader";
-import type { Tables } from "@/integrations/supabase/types";
 
 const STAGES = [
   { id: "candidatura_recebida", label: "Candidatura", color: "bg-muted-foreground" },
@@ -23,7 +23,15 @@ const STAGES = [
   { id: "contratado", label: "Contratado", color: "bg-[hsl(142,71%,45%)]" },
 ] as const;
 
-type StageId = typeof STAGES[number]["id"];
+type StageId = (typeof STAGES)[number]["id"];
+
+interface AiAnalysis {
+  score: number;
+  summary: string;
+  strengths: string[];
+  gaps: string[];
+  recommendation: "fortemente_recomendado" | "recomendado" | "considerar" | "nao_recomendado";
+}
 
 interface AppWithDetails {
   id: string;
@@ -31,6 +39,7 @@ interface AppWithDetails {
   job_id: string;
   stage: StageId;
   ai_score: number | null;
+  ai_analysis: AiAnalysis | null;
   cover_letter: string | null;
   created_at: string;
   candidate_name: string;
@@ -40,6 +49,13 @@ interface AppWithDetails {
   notes: { id: string; content: string; created_at: string }[];
 }
 
+const RECOMMENDATION_MAP: Record<string, { label: string; color: string; icon: typeof CheckCircle2 }> = {
+  fortemente_recomendado: { label: "Fortemente Recomendado", color: "text-[hsl(142,71%,45%)]", icon: CheckCircle2 },
+  recomendado: { label: "Recomendado", color: "text-primary", icon: TrendingUp },
+  considerar: { label: "Considerar", color: "text-[hsl(38,92%,50%)]", icon: AlertTriangle },
+  nao_recomendado: { label: "Não Recomendado", color: "text-destructive", icon: XCircle },
+};
+
 const ATSPipeline = () => {
   const { user, roles } = useAuth();
   const queryClient = useQueryClient();
@@ -47,6 +63,7 @@ const ATSPipeline = () => {
   const [selectedApp, setSelectedApp] = useState<AppWithDetails | null>(null);
   const [noteText, setNoteText] = useState("");
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
 
   const isEmpresa = roles.includes("empresa") || roles.includes("admin");
 
@@ -54,7 +71,6 @@ const ATSPipeline = () => {
     queryKey: ["ats-applications"],
     enabled: isEmpresa,
     queryFn: async () => {
-      // Get company jobs
       const { data: profile } = await supabase
         .from("profiles")
         .select("company_id")
@@ -81,7 +97,6 @@ const ATSPipeline = () => {
 
       if (error || !apps?.length) return [];
 
-      // Get candidate profiles
       const candidateIds = [...new Set(apps.map((a) => a.candidate_id))];
       const { data: profiles } = await supabase
         .from("profiles")
@@ -90,7 +105,6 @@ const ATSPipeline = () => {
 
       const profileMap = new Map(profiles?.map((p) => [p.id, p]) || []);
 
-      // Get notes
       const appIds = apps.map((a) => a.id);
       const { data: notes } = await supabase
         .from("application_notes")
@@ -106,7 +120,7 @@ const ATSPipeline = () => {
       });
 
       return apps.map((app): AppWithDetails => {
-        const profile = profileMap.get(app.candidate_id);
+        const p = profileMap.get(app.candidate_id);
         const job = jobMap.get(app.job_id);
         return {
           id: app.id,
@@ -114,10 +128,11 @@ const ATSPipeline = () => {
           job_id: app.job_id,
           stage: app.stage as StageId,
           ai_score: app.ai_score,
+          ai_analysis: app.ai_analysis as AiAnalysis | null,
           cover_letter: app.cover_letter,
           created_at: app.created_at,
-          candidate_name: profile?.full_name || profile?.email || "Candidato",
-          candidate_email: profile?.email || "",
+          candidate_name: p?.full_name || p?.email || "Candidato",
+          candidate_email: p?.email || "",
           job_title: job?.title || "Vaga",
           skills: job?.skills || [],
           notes: (notesByApp.get(app.id) || []).map((n) => ({
@@ -171,7 +186,6 @@ const ATSPipeline = () => {
     setNoteText("");
     toast.success("Nota adicionada");
     queryClient.invalidateQueries({ queryKey: ["ats-applications"] });
-    // Update selected app locally
     setSelectedApp((prev) =>
       prev
         ? {
@@ -182,8 +196,31 @@ const ATSPipeline = () => {
     );
   };
 
-  const handleDragStart = (appId: string) => setDraggedId(appId);
+  const runAiAnalysis = async () => {
+    if (!selectedApp) return;
+    setAnalyzing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("analyze-candidate", {
+        body: { application_id: selectedApp.id },
+      });
 
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      const analysis = data.analysis as AiAnalysis;
+      setSelectedApp((prev) =>
+        prev ? { ...prev, ai_score: analysis.score, ai_analysis: analysis } : null
+      );
+      queryClient.invalidateQueries({ queryKey: ["ats-applications"] });
+      toast.success("Análise IA concluída!");
+    } catch (err: any) {
+      toast.error(err.message || "Erro na análise IA");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleDragStart = (appId: string) => setDraggedId(appId);
   const handleDrop = (stageId: StageId) => {
     if (draggedId) {
       moveCandidate(draggedId, stageId);
@@ -192,17 +229,12 @@ const ATSPipeline = () => {
   };
 
   const getInitials = (name: string) =>
-    name
-      .split(" ")
-      .slice(0, 2)
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase();
+    name.split(" ").slice(0, 2).map((n) => n[0]).join("").toUpperCase();
 
   const getScoreColor = (score: number | null) => {
     if (!score) return "text-muted-foreground";
     if (score >= 90) return "text-[hsl(142,71%,45%)]";
-    if (score >= 80) return "text-accent";
+    if (score >= 80) return "text-primary";
     if (score >= 70) return "text-[hsl(38,92%,50%)]";
     return "text-muted-foreground";
   };
@@ -223,6 +255,7 @@ const ATSPipeline = () => {
     <div className="min-h-screen bg-background">
       <PortalHeader />
       <main className="px-4 py-6 lg:px-8">
+        {/* Header */}
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="font-heading text-2xl font-bold text-foreground">Pipeline de Seleção</h1>
@@ -230,19 +263,31 @@ const ATSPipeline = () => {
               {applications.length} candidatura{applications.length !== 1 ? "s" : ""} no total
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar candidato, vaga ou habilidade..."
-                className="w-72 pl-9"
-              />
-            </div>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar candidato, vaga ou habilidade..."
+              className="w-72 pl-9"
+            />
           </div>
         </div>
 
+        {/* Stats bar */}
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          {STAGES.map((stage) => (
+            <div key={stage.id} className="rounded-lg border border-border bg-card p-3">
+              <div className="flex items-center gap-1.5">
+                <div className={`h-2 w-2 rounded-full ${stage.color}`} />
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{stage.label}</span>
+              </div>
+              <p className="mt-1 font-heading text-xl font-bold text-foreground">{getStageCount(stage.id)}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Kanban */}
         {isLoading ? (
           <p className="py-16 text-center text-muted-foreground">Carregando pipeline...</p>
         ) : (
@@ -252,21 +297,19 @@ const ATSPipeline = () => {
               return (
                 <div
                   key={stage.id}
-                  className="min-w-[260px] flex-shrink-0 rounded-xl bg-secondary/50 lg:min-w-[220px] lg:flex-1"
+                  className="min-w-[260px] flex-shrink-0 rounded-xl border border-border/50 bg-secondary/30 lg:min-w-[200px] lg:flex-1"
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => handleDrop(stage.id)}
                 >
-                  <div className="flex items-center gap-2 p-3">
+                  <div className="flex items-center gap-2 border-b border-border/30 p-3">
                     <div className={`h-2.5 w-2.5 rounded-full ${stage.color}`} />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-foreground">
-                      {stage.label}
-                    </span>
+                    <span className="text-xs font-semibold uppercase tracking-wider text-foreground">{stage.label}</span>
                     <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-background px-1.5 text-[10px] font-bold text-muted-foreground">
                       {getStageCount(stage.id)}
                     </span>
                   </div>
 
-                  <div className="space-y-2 p-2 pt-0">
+                  <div className="space-y-2 p-2">
                     {stageCandidates.map((app, i) => (
                       <motion.div
                         key={app.id}
@@ -283,12 +326,8 @@ const ATSPipeline = () => {
                             {getInitials(app.candidate_name)}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold text-foreground">
-                              {app.candidate_name}
-                            </p>
-                            <p className="truncate text-[11px] text-muted-foreground">
-                              {app.job_title}
-                            </p>
+                            <p className="truncate text-sm font-semibold text-foreground">{app.candidate_name}</p>
+                            <p className="truncate text-[11px] text-muted-foreground">{app.job_title}</p>
                           </div>
                           <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40 opacity-0 group-hover:opacity-100" />
                         </div>
@@ -296,15 +335,16 @@ const ATSPipeline = () => {
                         <div className="mt-2 flex items-center justify-between">
                           <div className="flex gap-1">
                             {app.skills.slice(0, 2).map((s) => (
-                              <span key={s} className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                                {s}
-                              </span>
+                              <span key={s} className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{s}</span>
                             ))}
                           </div>
-                          {app.ai_score != null && (
-                            <span className={`text-xs font-bold ${getScoreColor(app.ai_score)}`}>
+                          {app.ai_score != null ? (
+                            <span className={`flex items-center gap-0.5 text-xs font-bold ${getScoreColor(app.ai_score)}`}>
+                              <Sparkles className="h-3 w-3" />
                               {app.ai_score}%
                             </span>
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground/50">Sem análise</span>
                           )}
                         </div>
 
@@ -332,7 +372,7 @@ const ATSPipeline = () => {
 
       {/* Candidate Detail Dialog */}
       <Dialog open={!!selectedApp} onOpenChange={(open) => !open && setSelectedApp(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
@@ -346,16 +386,101 @@ const ATSPipeline = () => {
           </DialogHeader>
 
           {selectedApp && (
-            <div className="space-y-5">
-              {/* Score & Info */}
-              <div className="flex items-center gap-4">
-                <div className="rounded-lg bg-secondary p-3 text-center">
-                  <p className={`font-heading text-2xl font-bold ${getScoreColor(selectedApp.ai_score)}`}>
-                    {selectedApp.ai_score != null ? `${selectedApp.ai_score}%` : "—"}
-                  </p>
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Score IA</p>
-                </div>
-                <div className="flex-1 space-y-1 text-sm">
+            <Tabs defaultValue="analise" className="mt-2">
+              <TabsList className="w-full">
+                <TabsTrigger value="analise" className="flex-1">
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                  Análise IA
+                </TabsTrigger>
+                <TabsTrigger value="info" className="flex-1">Informações</TabsTrigger>
+                <TabsTrigger value="notas" className="flex-1">
+                  Notas ({selectedApp.notes.length})
+                </TabsTrigger>
+              </TabsList>
+
+              {/* AI Analysis Tab */}
+              <TabsContent value="analise" className="space-y-4 pt-2">
+                {selectedApp.ai_analysis ? (
+                  <>
+                    {/* Score + Recommendation */}
+                    <div className="flex items-center gap-4 rounded-xl border border-border bg-secondary/50 p-4">
+                      <div className="text-center">
+                        <p className={`font-heading text-3xl font-bold ${getScoreColor(selectedApp.ai_score)}`}>
+                          {selectedApp.ai_score}%
+                        </p>
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Score</p>
+                      </div>
+                      <div className="h-12 w-px bg-border" />
+                      <div className="flex-1">
+                        {(() => {
+                          const rec = RECOMMENDATION_MAP[selectedApp.ai_analysis.recommendation];
+                          const Icon = rec?.icon || TrendingUp;
+                          return (
+                            <div className={`flex items-center gap-2 ${rec?.color || "text-muted-foreground"}`}>
+                              <Icon className="h-5 w-5" />
+                              <span className="font-heading text-sm font-bold">{rec?.label || selectedApp.ai_analysis.recommendation}</span>
+                            </div>
+                          );
+                        })()}
+                        <p className="mt-1 text-sm text-muted-foreground">{selectedApp.ai_analysis.summary}</p>
+                      </div>
+                    </div>
+
+                    {/* Strengths */}
+                    <div>
+                      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[hsl(142,71%,45%)]">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Pontos Fortes
+                      </p>
+                      <div className="space-y-1.5">
+                        {selectedApp.ai_analysis.strengths.map((s, i) => (
+                          <div key={i} className="flex items-start gap-2 rounded-md bg-[hsl(142,71%,45%)]/5 px-3 py-2 text-sm text-foreground">
+                            <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(142,71%,45%)]" />
+                            {s}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Gaps */}
+                    <div>
+                      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[hsl(38,92%,50%)]">
+                        <AlertTriangle className="h-3.5 w-3.5" /> Pontos de Atenção
+                      </p>
+                      <div className="space-y-1.5">
+                        {selectedApp.ai_analysis.gaps.map((g, i) => (
+                          <div key={i} className="flex items-start gap-2 rounded-md bg-[hsl(38,92%,50%)]/5 px-3 py-2 text-sm text-foreground">
+                            <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(38,92%,50%)]" />
+                            {g}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <Button variant="outline" size="sm" onClick={runAiAnalysis} disabled={analyzing} className="w-full">
+                      {analyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                      Reanalisar com IA
+                    </Button>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
+                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
+                      <Sparkles className="h-7 w-7 text-primary" />
+                    </div>
+                    <h3 className="font-heading text-base font-bold text-foreground">Análise IA não realizada</h3>
+                    <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+                      Execute a análise para obter score de compatibilidade, pontos fortes e lacunas do candidato.
+                    </p>
+                    <Button className="mt-4" onClick={runAiAnalysis} disabled={analyzing}>
+                      {analyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                      {analyzing ? "Analisando..." : "Analisar Candidato"}
+                    </Button>
+                  </div>
+                )}
+              </TabsContent>
+
+              {/* Info Tab */}
+              <TabsContent value="info" className="space-y-5 pt-2">
+                <div className="space-y-2 text-sm">
                   <p className="text-muted-foreground">
                     Candidatura: <span className="text-foreground">{new Date(selectedApp.created_at).toLocaleDateString("pt-BR")}</span>
                   </p>
@@ -368,60 +493,55 @@ const ATSPipeline = () => {
                     </p>
                   )}
                 </div>
-              </div>
 
-              {/* Cover Letter */}
-              {selectedApp.cover_letter && (
-                <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Carta de Apresentação</p>
-                  <p className="rounded-md bg-secondary p-3 text-sm text-foreground">{selectedApp.cover_letter}</p>
-                </div>
-              )}
+                {selectedApp.cover_letter && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Carta de Apresentação</p>
+                    <p className="rounded-md bg-secondary p-3 text-sm text-foreground">{selectedApp.cover_letter}</p>
+                  </div>
+                )}
 
-              {/* Skills */}
-              {selectedApp.skills.length > 0 && (
+                {selectedApp.skills.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Habilidades da Vaga</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedApp.skills.map((s) => (
+                        <Badge key={s} variant="secondary">{s}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Move Stage */}
                 <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Habilidades da Vaga</p>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Mover para etapa</p>
                   <div className="flex flex-wrap gap-1.5">
-                    {selectedApp.skills.map((s) => (
-                      <Badge key={s} variant="secondary">{s}</Badge>
+                    {STAGES.map((stage) => (
+                      <button
+                        key={stage.id}
+                        disabled={stage.id === selectedApp.stage}
+                        onClick={() => {
+                          moveCandidate(selectedApp.id, stage.id);
+                          setSelectedApp({ ...selectedApp, stage: stage.id });
+                        }}
+                        className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                          stage.id === selectedApp.stage
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
+                        }`}
+                      >
+                        <div className={`h-1.5 w-1.5 rounded-full ${stage.color}`} />
+                        {stage.label}
+                      </button>
                     ))}
                   </div>
                 </div>
-              )}
+              </TabsContent>
 
-              {/* Move Stage */}
-              <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Mover para etapa</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {STAGES.map((stage) => (
-                    <button
-                      key={stage.id}
-                      disabled={stage.id === selectedApp.stage}
-                      onClick={() => {
-                        moveCandidate(selectedApp.id, stage.id);
-                        setSelectedApp({ ...selectedApp, stage: stage.id });
-                      }}
-                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                        stage.id === selectedApp.stage
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
-                      }`}
-                    >
-                      <div className={`h-1.5 w-1.5 rounded-full ${stage.color}`} />
-                      {stage.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Notes */}
-              <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Notas ({selectedApp.notes.length})
-                </p>
+              {/* Notes Tab */}
+              <TabsContent value="notas" className="space-y-3 pt-2">
                 {selectedApp.notes.length > 0 && (
-                  <div className="mb-3 space-y-2">
+                  <div className="space-y-2">
                     {selectedApp.notes.map((note) => (
                       <div key={note.id} className="rounded-md bg-secondary p-2.5 text-sm text-foreground">
                         {note.content}
@@ -444,8 +564,8 @@ const ATSPipeline = () => {
                     Salvar
                   </Button>
                 </div>
-              </div>
-            </div>
+              </TabsContent>
+            </Tabs>
           )}
         </DialogContent>
       </Dialog>

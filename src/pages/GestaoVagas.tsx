@@ -295,7 +295,7 @@ const GestaoVagas = () => {
           </div>
         ) : (
           <div className="space-y-3">
-            {filteredJobs.map((job, i) => (
+            {paginatedJobs.map((job, i) => (
               <motion.div
                 key={job.id}
                 initial={{ opacity: 0, y: 8 }}

@@ -99,6 +99,23 @@ const Index = () => {
     });
   }, [searchQuery, selectedArea, jobs]);
 
+  // Reset page when filters change
+  const totalPages = Math.ceil(filteredJobs.length / JOBS_PER_PAGE);
+  const paginatedJobs = useMemo(() => {
+    const start = (currentPage - 1) * JOBS_PER_PAGE;
+    return filteredJobs.slice(start, start + JOBS_PER_PAGE);
+  }, [filteredJobs, currentPage]);
+
+  const handleSearchChange = (q: string) => {
+    setSearchQuery(q);
+    setCurrentPage(1);
+  };
+
+  const handleAreaChange = (area: string) => {
+    setSelectedArea(area);
+    setCurrentPage(1);
+  };
+
   const areas = useMemo(() => [...new Set(jobs.map(j => j.area).filter(Boolean))], [jobs]);
   
 

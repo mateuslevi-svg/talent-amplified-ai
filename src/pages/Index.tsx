@@ -6,7 +6,7 @@ import JobFilters from "@/components/portal/JobFilters";
 import PortalFooter from "@/components/portal/PortalFooter";
 import { usePublishedJobs } from "@/hooks/useJobs";
 import { Link } from "react-router-dom";
-import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles } from "lucide-react";
+import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import areaOperacoes from "@/assets/area-operacoes.jpg";
@@ -75,9 +75,12 @@ const areaImageMap: Record<string, string> = {
   Tecnologia: areaTecnologia,
 };
 
+const JOBS_PER_PAGE = 12;
+
 const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArea, setSelectedArea] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
   
   const { data: jobs = [], isLoading } = usePublishedJobs();
 
@@ -95,6 +98,23 @@ const Index = () => {
       return matchesSearch && matchesArea;
     });
   }, [searchQuery, selectedArea, jobs]);
+
+  // Reset page when filters change
+  const totalPages = Math.ceil(filteredJobs.length / JOBS_PER_PAGE);
+  const paginatedJobs = useMemo(() => {
+    const start = (currentPage - 1) * JOBS_PER_PAGE;
+    return filteredJobs.slice(start, start + JOBS_PER_PAGE);
+  }, [filteredJobs, currentPage]);
+
+  const handleSearchChange = (q: string) => {
+    setSearchQuery(q);
+    setCurrentPage(1);
+  };
+
+  const handleAreaChange = (area: string) => {
+    setSelectedArea(area);
+    setCurrentPage(1);
+  };
 
   const areas = useMemo(() => [...new Set(jobs.map(j => j.area).filter(Boolean))], [jobs]);
   
@@ -129,7 +149,7 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       <PortalHeader />
-      <HeroSection onSearch={setSearchQuery} totalJobs={jobs.length} />
+      <HeroSection onSearch={handleSearchChange} totalJobs={jobs.length} />
 
       <main className="container py-10">
         <div className="mb-8 flex items-end justify-between">
@@ -149,7 +169,7 @@ const Index = () => {
 
         <JobFilters
           selectedArea={selectedArea}
-          onAreaChange={setSelectedArea}
+          onAreaChange={handleAreaChange}
           areas={areas as string[]}
         />
 
@@ -168,7 +188,7 @@ const Index = () => {
               </div>
             ))
           ) : filteredJobs.length > 0 ? (
-            filteredJobs.map((job, i) => {
+            paginatedJobs.map((job, i) => {
               const daysAgo = job.published_at
                 ? Math.floor((Date.now() - new Date(job.published_at).getTime()) / (1000 * 60 * 60 * 24))
                 : 0;
@@ -282,6 +302,31 @@ const Index = () => {
             </motion.div>
           )}
         </div>
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="mt-8 flex items-center justify-center gap-4">
+            <button
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Anterior
+            </button>
+            <span className="text-sm text-muted-foreground">
+              Página {currentPage} de {totalPages}
+            </span>
+            <button
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Próxima
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </main>
 
       <PortalFooter />

@@ -257,7 +257,7 @@ const GestaoVagas = () => {
             </SelectContent>
           </Select>
           {areas.length > 0 && (
-            <Select value={filterArea} onValueChange={setFilterArea}>
+            <Select value={filterArea} onValueChange={handleFilterChange(setFilterArea)}>
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="Área" />
               </SelectTrigger>

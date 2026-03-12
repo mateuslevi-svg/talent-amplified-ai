@@ -75,9 +75,12 @@ const areaImageMap: Record<string, string> = {
   Tecnologia: areaTecnologia,
 };
 
+const JOBS_PER_PAGE = 12;
+
 const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArea, setSelectedArea] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
   
   const { data: jobs = [], isLoading } = usePublishedJobs();
 

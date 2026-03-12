@@ -169,7 +169,7 @@ const Index = () => {
 
         <JobFilters
           selectedArea={selectedArea}
-          onAreaChange={setSelectedArea}
+          onAreaChange={handleAreaChange}
           areas={areas as string[]}
         />
 

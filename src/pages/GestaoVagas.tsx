@@ -269,7 +269,7 @@ const GestaoVagas = () => {
               </SelectContent>
             </Select>
           )}
-          <Select value={filterContract} onValueChange={setFilterContract}>
+          <Select value={filterContract} onValueChange={handleFilterChange(setFilterContract)}>
             <SelectTrigger className="w-40">
               <SelectValue placeholder="Contrato" />
             </SelectTrigger>

@@ -188,7 +188,7 @@ const Index = () => {
               </div>
             ))
           ) : filteredJobs.length > 0 ? (
-            filteredJobs.map((job, i) => {
+            paginatedJobs.map((job, i) => {
               const daysAgo = job.published_at
                 ? Math.floor((Date.now() - new Date(job.published_at).getTime()) / (1000 * 60 * 60 * 24))
                 : 0;

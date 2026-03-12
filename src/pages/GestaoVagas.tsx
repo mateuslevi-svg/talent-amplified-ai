@@ -211,7 +211,7 @@ const GestaoVagas = () => {
     <div className="min-h-screen bg-background">
       <PortalHeader />
       <main className="container py-8">
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="font-heading text-2xl font-bold text-foreground">Gestão de Vagas</h1>
             <p className="text-sm text-muted-foreground">{jobs.length} vagas cadastradas</p>
@@ -222,16 +222,69 @@ const GestaoVagas = () => {
           </Button>
         </div>
 
+        {/* Filters */}
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar por título, área ou localização..."
+              className="pl-9"
+            />
+          </div>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="w-40">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todos os status</SelectItem>
+              <SelectItem value="rascunho">Rascunho</SelectItem>
+              <SelectItem value="publicada">Publicada</SelectItem>
+              <SelectItem value="pausada">Pausada</SelectItem>
+              <SelectItem value="fechada">Fechada</SelectItem>
+            </SelectContent>
+          </Select>
+          {areas.length > 0 && (
+            <Select value={filterArea} onValueChange={setFilterArea}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="Área" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todas">Todas as áreas</SelectItem>
+                {areas.map((a) => (
+                  <SelectItem key={a} value={a}>{a}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <Select value={filterContract} onValueChange={setFilterContract}>
+            <SelectTrigger className="w-40">
+              <SelectValue placeholder="Contrato" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todos contratos</SelectItem>
+              {Constants.public.Enums.contract_type.map((t) => (
+                <SelectItem key={t} value={t}>{t}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         {isLoading ? (
           <p className="text-muted-foreground">Carregando...</p>
-        ) : jobs.length === 0 ? (
+        ) : filteredJobs.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border py-16 text-center">
-            <p className="font-heading text-base font-medium text-muted-foreground">Nenhuma vaga cadastrada</p>
-            <p className="mt-1 text-sm text-muted-foreground">Crie sua primeira vaga clicando no botão acima.</p>
+            <p className="font-heading text-base font-medium text-muted-foreground">
+              {jobs.length === 0 ? "Nenhuma vaga cadastrada" : "Nenhuma vaga encontrada com esses filtros"}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {jobs.length === 0 ? "Crie sua primeira vaga clicando no botão acima." : "Tente ajustar os filtros."}
+            </p>
           </div>
         ) : (
           <div className="space-y-3">
-            {jobs.map((job, i) => (
+            {filteredJobs.map((job, i) => (
               <motion.div
                 key={job.id}
                 initial={{ opacity: 0, y: 8 }}

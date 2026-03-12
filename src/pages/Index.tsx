@@ -149,7 +149,7 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       <PortalHeader />
-      <HeroSection onSearch={setSearchQuery} totalJobs={jobs.length} />
+      <HeroSection onSearch={handleSearchChange} totalJobs={jobs.length} />
 
       <main className="container py-10">
         <div className="mb-8 flex items-end justify-between">

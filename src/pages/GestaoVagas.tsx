@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Plus, Pencil, Trash2, Eye, EyeOff, Search, Filter } from "lucide-react";
+import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyJobs } from "@/hooks/useJobs";
@@ -34,6 +34,8 @@ const GestaoVagas = () => {
   const [filterStatus, setFilterStatus] = useState<string>("todos");
   const [filterArea, setFilterArea] = useState<string>("todas");
   const [filterContract, setFilterContract] = useState<string>("todos");
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   // Derived filter options
   const areas = [...new Set(jobs.map(j => j.area).filter(Boolean))] as string[];
@@ -48,6 +50,15 @@ const GestaoVagas = () => {
     const matchesContract = filterContract === "todos" || job.contract_type === filterContract;
     return matchesSearch && matchesStatus && matchesArea && matchesContract;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredJobs.length / ITEMS_PER_PAGE));
+  const paginatedJobs = filteredJobs.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+
+  // Reset page when filters change
+  const handleFilterChange = (setter: (v: string) => void) => (v: string) => {
+    setter(v);
+    setCurrentPage(1);
+  };
 
   // Form state
   const [title, setTitle] = useState("");
@@ -228,12 +239,12 @@ const GestaoVagas = () => {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
               placeholder="Buscar por título, área ou localização..."
               className="pl-9"
             />
           </div>
-          <Select value={filterStatus} onValueChange={setFilterStatus}>
+          <Select value={filterStatus} onValueChange={handleFilterChange(setFilterStatus)}>
             <SelectTrigger className="w-40">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
@@ -246,7 +257,7 @@ const GestaoVagas = () => {
             </SelectContent>
           </Select>
           {areas.length > 0 && (
-            <Select value={filterArea} onValueChange={setFilterArea}>
+            <Select value={filterArea} onValueChange={handleFilterChange(setFilterArea)}>
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="Área" />
               </SelectTrigger>
@@ -258,7 +269,7 @@ const GestaoVagas = () => {
               </SelectContent>
             </Select>
           )}
-          <Select value={filterContract} onValueChange={setFilterContract}>
+          <Select value={filterContract} onValueChange={handleFilterChange(setFilterContract)}>
             <SelectTrigger className="w-40">
               <SelectValue placeholder="Contrato" />
             </SelectTrigger>
@@ -283,38 +294,71 @@ const GestaoVagas = () => {
             </p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {filteredJobs.map((job, i) => (
-              <motion.div
-                key={job.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.03 }}
-                className="flex items-center justify-between rounded-xl border border-border bg-card p-5 shadow-card"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-heading text-base font-semibold text-foreground">{job.title}</h3>
-                    <Badge variant={statusVariant(job.status)}>{statusLabel[job.status]}</Badge>
+          <>
+            <div className="space-y-3">
+              {paginatedJobs.map((job, i) => (
+                <motion.div
+                  key={job.id}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.03 }}
+                  className="flex items-center justify-between rounded-xl border border-border bg-card p-5 shadow-card"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-heading text-base font-semibold text-foreground">{job.title}</h3>
+                      <Badge variant={statusVariant(job.status)}>{statusLabel[job.status]}</Badge>
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {job.area && `${job.area} · `}{job.location || "Sem localização"}{job.is_remote ? " · Remoto" : ""}
+                    </p>
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {job.area && `${job.area} · `}{job.location || "Sem localização"}{job.is_remote ? " · Remoto" : ""}
-                  </p>
-                </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="icon" onClick={() => togglePublish(job)} title={job.status === "publicada" ? "Pausar" : "Publicar"}>
+                      {job.status === "publicada" ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(job)}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" onClick={() => deleteJob(job.id)}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="mt-6 flex items-center justify-between">
+                <p className="text-sm text-muted-foreground">
+                  Mostrando {(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, filteredJobs.length)} de {filteredJobs.length}
+                </p>
                 <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="icon" onClick={() => togglePublish(job)} title={job.status === "publicada" ? "Pausar" : "Publicar"}>
-                    {job.status === "publicada" ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                  >
+                    <ChevronLeft className="mr-1 h-4 w-4" />
+                    Anterior
                   </Button>
-                  <Button variant="ghost" size="icon" onClick={() => openEditDialog(job)}>
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" onClick={() => deleteJob(job.id)}>
-                    <Trash2 className="h-4 w-4 text-destructive" />
+                  <span className="text-sm text-muted-foreground">
+                    {currentPage} / {totalPages}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                  >
+                    Próxima
+                    <ChevronRight className="ml-1 h-4 w-4" />
                   </Button>
                 </div>
-              </motion.div>
-            ))}
-          </div>
+              </div>
+            )}
+          </>
         )}
       </main>
 

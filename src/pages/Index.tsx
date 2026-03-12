@@ -6,7 +6,7 @@ import JobFilters from "@/components/portal/JobFilters";
 import PortalFooter from "@/components/portal/PortalFooter";
 import { usePublishedJobs } from "@/hooks/useJobs";
 import { Link } from "react-router-dom";
-import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles } from "lucide-react";
+import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import areaOperacoes from "@/assets/area-operacoes.jpg";

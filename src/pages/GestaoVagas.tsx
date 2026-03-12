@@ -51,6 +51,15 @@ const GestaoVagas = () => {
     return matchesSearch && matchesStatus && matchesArea && matchesContract;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filteredJobs.length / ITEMS_PER_PAGE));
+  const paginatedJobs = filteredJobs.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+
+  // Reset page when filters change
+  const handleFilterChange = (setter: (v: string) => void) => (v: string) => {
+    setter(v);
+    setCurrentPage(1);
+  };
+
   // Form state
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");

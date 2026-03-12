@@ -128,7 +128,7 @@ const ATSPipeline = () => {
           job_id: app.job_id,
           stage: app.stage as StageId,
           ai_score: app.ai_score,
-          ai_analysis: app.ai_analysis as AiAnalysis | null,
+          ai_analysis: app.ai_analysis as unknown as AiAnalysis | null,
           cover_letter: app.cover_letter,
           created_at: app.created_at,
           candidate_name: p?.full_name || p?.email || "Candidato",

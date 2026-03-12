@@ -29,6 +29,26 @@ const GestaoVagas = () => {
   const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Filter state
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState<string>("todos");
+  const [filterArea, setFilterArea] = useState<string>("todas");
+  const [filterContract, setFilterContract] = useState<string>("todos");
+
+  // Derived filter options
+  const areas = [...new Set(jobs.map(j => j.area).filter(Boolean))] as string[];
+
+  const filteredJobs = jobs.filter((job) => {
+    const matchesSearch = !searchQuery ||
+      job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (job.area || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (job.location || "").toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = filterStatus === "todos" || job.status === filterStatus;
+    const matchesArea = filterArea === "todas" || job.area === filterArea;
+    const matchesContract = filterContract === "todos" || job.contract_type === filterContract;
+    return matchesSearch && matchesStatus && matchesArea && matchesContract;
+  });
+
   // Form state
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");

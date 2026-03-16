@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +33,15 @@ interface AiAnalysis {
   recommendation: "fortemente_recomendado" | "recomendado" | "considerar" | "nao_recomendado";
 }
 
+interface AssessmentScores {
+  score_profissional: number;
+  score_habilidades: number;
+  score_comportamento: number;
+  score_total: number;
+  recommendation: string;
+  profile_summary: string;
+}
+
 interface AppWithDetails {
   id: string;
   candidate_id: string;
@@ -47,6 +56,7 @@ interface AppWithDetails {
   job_title: string;
   skills: string[];
   notes: { id: string; content: string; created_at: string }[];
+  assessment: AssessmentScores | null;
 }
 
 const RECOMMENDATION_MAP: Record<string, { label: string; color: string; icon: typeof CheckCircle2 }> = {
@@ -119,6 +129,24 @@ const ATSPipeline = () => {
         notesByApp.set(n.application_id, existing);
       });
 
+      // Fetch assessments for all candidates
+      const { data: assessments } = await supabase
+        .from("candidate_assessments" as any)
+        .select("user_id, score_profissional, score_habilidades, score_comportamento, score_total, recommendation, profile_summary")
+        .in("user_id", candidateIds);
+
+      const assessmentMap = new Map<string, AssessmentScores>();
+      (assessments as any[])?.forEach((a: any) => {
+        assessmentMap.set(a.user_id, {
+          score_profissional: Number(a.score_profissional) || 0,
+          score_habilidades: Number(a.score_habilidades) || 0,
+          score_comportamento: Number(a.score_comportamento) || 0,
+          score_total: Number(a.score_total) || 0,
+          recommendation: a.recommendation || "",
+          profile_summary: a.profile_summary || "",
+        });
+      });
+
       return apps.map((app): AppWithDetails => {
         const p = profileMap.get(app.candidate_id);
         const job = jobMap.get(app.job_id);
@@ -140,6 +168,7 @@ const ATSPipeline = () => {
             content: n.content,
             created_at: n.created_at,
           })),
+          assessment: assessmentMap.get(app.candidate_id) || null,
         };
       });
     },
@@ -349,14 +378,22 @@ const ATSPipeline = () => {
                               <span key={s} className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{s}</span>
                             ))}
                           </div>
-                          {app.ai_score != null ? (
-                            <span className={`flex items-center gap-0.5 text-xs font-bold ${getScoreColor(app.ai_score)}`}>
-                              <Sparkles className="h-3 w-3" />
-                              {app.ai_score}%
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground/50">Sem análise</span>
-                          )}
+                          <div className="flex items-center gap-2">
+                            {app.assessment && app.assessment.score_total > 0 && (
+                              <span className={`flex items-center gap-0.5 text-[10px] font-bold ${getScoreColor(app.assessment.score_total)}`}>
+                                <ClipboardList className="h-3 w-3" />
+                                {app.assessment.score_total}
+                              </span>
+                            )}
+                            {app.ai_score != null ? (
+                              <span className={`flex items-center gap-0.5 text-xs font-bold ${getScoreColor(app.ai_score)}`}>
+                                <Sparkles className="h-3 w-3" />
+                                {app.ai_score}%
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground/50">Sem análise</span>
+                            )}
+                          </div>
                         </div>
 
                         {app.notes.length > 0 && (
@@ -402,6 +439,10 @@ const ATSPipeline = () => {
                 <TabsTrigger value="analise" className="flex-1">
                   <Sparkles className="mr-1.5 h-3.5 w-3.5" />
                   Análise IA
+                </TabsTrigger>
+                <TabsTrigger value="avaliacao" className="flex-1">
+                  <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
+                  Avaliação
                 </TabsTrigger>
                 <TabsTrigger value="info" className="flex-1">Informações</TabsTrigger>
                 <TabsTrigger value="notas" className="flex-1">
@@ -485,6 +526,55 @@ const ATSPipeline = () => {
                       {analyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                       {analyzing ? "Analisando..." : "Analisar Candidato"}
                     </Button>
+                  </div>
+                )}
+              </TabsContent>
+
+              {/* Assessment Tab */}
+              <TabsContent value="avaliacao" className="space-y-4 pt-2">
+                {selectedApp.assessment && selectedApp.assessment.score_total > 0 ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="rounded-lg border border-border p-3">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Perfil Profissional</p>
+                        <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(selectedApp.assessment.score_profissional)}`}>
+                          {selectedApp.assessment.score_profissional}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-border p-3">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Habilidades</p>
+                        <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(selectedApp.assessment.score_habilidades)}`}>
+                          {selectedApp.assessment.score_habilidades}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-border p-3">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Comportamento</p>
+                        <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(selectedApp.assessment.score_comportamento)}`}>
+                          {selectedApp.assessment.score_comportamento}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-accent bg-accent/5 p-3">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Score Total</p>
+                        <p className="mt-1 font-heading text-2xl font-bold text-accent">
+                          {selectedApp.assessment.score_total}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-border bg-secondary/50 p-4">
+                      <p className="text-sm font-medium text-foreground">
+                        Recomendação: <span className="text-accent">{selectedApp.assessment.recommendation}</span>
+                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">{selectedApp.assessment.profile_summary}</p>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
+                    <ClipboardList className="mb-3 h-10 w-10 text-muted-foreground/40" />
+                    <h3 className="font-heading text-base font-bold text-foreground">Avaliação não realizada</h3>
+                    <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+                      O candidato ainda não preencheu o formulário de avaliação rápida de perfil.
+                    </p>
                   </div>
                 )}
               </TabsContent>

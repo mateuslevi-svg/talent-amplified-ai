@@ -342,7 +342,9 @@ const ATSPipeline = () => {
         ) : (
           <div className="flex gap-3 overflow-x-auto pb-4">
             {STAGES.map((stage) => {
-              const stageCandidates = filtered.filter((a) => a.stage === stage.id);
+              const stageCandidates = filtered
+                .filter((a) => a.stage === stage.id)
+                .sort((a, b) => getCombinedScore(b) - getCombinedScore(a));
               return (
                 <div
                   key={stage.id}

@@ -136,6 +136,11 @@ const RankingTalentos = () => {
                 />
                 <span className="min-w-[2.5rem] text-right font-heading text-sm font-bold text-accent">
                   {candidato.score}%
+                  {candidato.aiScore > 0 && candidato.assessScore > 0 && (
+                    <span className="ml-1 text-[9px] font-normal text-muted-foreground">
+                      (IA:{candidato.aiScore} + Av:{candidato.assessScore})
+                    </span>
+                  )}
                 </span>
               </div>
             </motion.div>

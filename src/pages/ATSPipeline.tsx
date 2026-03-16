@@ -325,15 +325,43 @@ const ATSPipeline = () => {
               {applications.length} candidatura{applications.length !== 1 ? "s" : ""} no total
             </p>
           </div>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar candidato, vaga ou habilidade..."
-              className="w-72 pl-9"
-            />
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar candidato, vaga ou habilidade..."
+                className="w-72 pl-9"
+              />
+            </div>
           </div>
+        </div>
+
+        {/* Score Filters */}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Filter className="h-4 w-4 text-muted-foreground" />
+          <span className="text-xs font-medium text-muted-foreground">Score:</span>
+          {[
+            { id: "todos", label: "Todos" },
+            { id: "90+", label: "90+" },
+            { id: "80-89", label: "80–89" },
+            { id: "60-79", label: "60–79" },
+            { id: "<60", label: "< 60" },
+            { id: "sem", label: "Sem score" },
+          ].map((f) => (
+            <button
+              key={f.id}
+              onClick={() => setScoreFilter(f.id)}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                scoreFilter === f.id
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
 
         {/* Stats bar */}

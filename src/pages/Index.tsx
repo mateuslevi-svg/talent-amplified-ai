@@ -80,6 +80,7 @@ const JOBS_PER_PAGE = 12;
 const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArea, setSelectedArea] = useState("");
+  const [selectedJobType, setSelectedJobType] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   
   const { data: jobs = [], isLoading } = usePublishedJobs();
@@ -94,10 +95,11 @@ const Index = () => {
         (job.skills || []).some((s) => s.toLowerCase().includes(q));
 
       const matchesArea = !selectedArea || job.area === selectedArea;
+      const matchesJobType = !selectedJobType || (job as any).job_type === selectedJobType;
 
-      return matchesSearch && matchesArea;
+      return matchesSearch && matchesArea && matchesJobType;
     });
-  }, [searchQuery, selectedArea, jobs]);
+  }, [searchQuery, selectedArea, selectedJobType, jobs]);
 
   // Reset page when filters change
   const totalPages = Math.ceil(filteredJobs.length / JOBS_PER_PAGE);
@@ -113,6 +115,11 @@ const Index = () => {
 
   const handleAreaChange = (area: string) => {
     setSelectedArea(area);
+    setCurrentPage(1);
+  };
+
+  const handleJobTypeChange = (type: string) => {
+    setSelectedJobType(type);
     setCurrentPage(1);
   };
 
@@ -171,6 +178,8 @@ const Index = () => {
           selectedArea={selectedArea}
           onAreaChange={handleAreaChange}
           areas={areas as string[]}
+          selectedJobType={selectedJobType}
+          onJobTypeChange={handleJobTypeChange}
         />
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -220,10 +229,15 @@ const Index = () => {
                             {job.area}
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1 rounded-md bg-black/40 px-2 py-0.5 text-[11px] text-white backdrop-blur-sm">
-                          <Clock className="h-3 w-3" />
-                          {daysAgo === 0 ? "Hoje" : `${daysAgo}d`}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold backdrop-blur-sm ${(job as any).job_type === "banco_talentos" ? "bg-amber-100 text-amber-800 border-amber-300" : "bg-emerald-100 text-emerald-800 border-emerald-300"}`}>
+                            {(job as any).job_type === "banco_talentos" ? "Banco de Talentos" : "Em Aberto"}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-md bg-black/40 px-2 py-0.5 text-[11px] text-white backdrop-blur-sm">
+                            <Clock className="h-3 w-3" />
+                            {daysAgo === 0 ? "Hoje" : `${daysAgo}d`}
+                          </span>
+                        </div>
                       </div>
                     </div>
 

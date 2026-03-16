@@ -324,6 +324,9 @@ const GestaoVagas = () => {
                     <div className="flex items-center gap-2">
                       <h3 className="font-heading text-base font-semibold text-foreground">{job.title}</h3>
                       <Badge variant={statusVariant(job.status)}>{statusLabel[job.status]}</Badge>
+                      <Badge variant={(job as any).job_type === "banco_talentos" ? "secondary" : "outline"} className={(job as any).job_type === "banco_talentos" ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-emerald-100 text-emerald-800 border-emerald-200"}>
+                        {(job as any).job_type === "banco_talentos" ? "Banco de Talentos" : "Em Aberto"}
+                      </Badge>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {job.area && `${job.area} · `}{job.location || "Sem localização"}{job.is_remote ? " · Remoto" : ""}

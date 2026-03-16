@@ -178,6 +178,8 @@ const Index = () => {
           selectedArea={selectedArea}
           onAreaChange={handleAreaChange}
           areas={areas as string[]}
+          selectedJobType={selectedJobType}
+          onJobTypeChange={handleJobTypeChange}
         />
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

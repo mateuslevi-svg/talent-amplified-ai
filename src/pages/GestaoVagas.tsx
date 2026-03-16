@@ -34,6 +34,7 @@ const GestaoVagas = () => {
   const [filterStatus, setFilterStatus] = useState<string>("todos");
   const [filterArea, setFilterArea] = useState<string>("todas");
   const [filterContract, setFilterContract] = useState<string>("todos");
+  const [filterJobType, setFilterJobType] = useState<string>("todos");
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 

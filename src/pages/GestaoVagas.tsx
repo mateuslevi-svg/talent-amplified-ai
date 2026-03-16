@@ -75,6 +75,7 @@ const GestaoVagas = () => {
   const [skillsText, setSkillsText] = useState("");
   const [requirementsText, setRequirementsText] = useState("");
   const [responsibilitiesText, setResponsibilitiesText] = useState("");
+  const [jobType, setJobType] = useState("aberta");
 
   const isEmpresa = roles.includes("empresa") || roles.includes("admin");
 

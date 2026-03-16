@@ -95,10 +95,11 @@ const Index = () => {
         (job.skills || []).some((s) => s.toLowerCase().includes(q));
 
       const matchesArea = !selectedArea || job.area === selectedArea;
+      const matchesJobType = !selectedJobType || (job as any).job_type === selectedJobType;
 
-      return matchesSearch && matchesArea;
+      return matchesSearch && matchesArea && matchesJobType;
     });
-  }, [searchQuery, selectedArea, jobs]);
+  }, [searchQuery, selectedArea, selectedJobType, jobs]);
 
   // Reset page when filters change
   const totalPages = Math.ceil(filteredJobs.length / JOBS_PER_PAGE);

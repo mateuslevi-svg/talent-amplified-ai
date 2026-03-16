@@ -131,18 +131,19 @@ const MeuPerfil = () => {
       })));
 
       // Load assessment
-      const { data: assessData } = await supabase.from("candidate_assessments").select("*").eq("user_id", user.id).maybeSingle();
+      const { data: assessData } = await supabase.from("candidate_assessments" as any).select("*").eq("user_id", user.id).maybeSingle();
       if (assessData) {
-        setAssessmentResponses((assessData.responses as Record<string, string>) || {});
-        if (assessData.score_total && assessData.score_total > 0) {
+        const ad = assessData as any;
+        setAssessmentResponses((ad.responses as Record<string, string>) || {});
+        if (ad.score_total && ad.score_total > 0) {
           setAssessmentCompleted(true);
           setAssessmentScores({
-            score_profissional: Number(assessData.score_profissional) || 0,
-            score_habilidades: Number(assessData.score_habilidades) || 0,
-            score_comportamento: Number(assessData.score_comportamento) || 0,
-            score_total: Number(assessData.score_total) || 0,
-            recommendation: assessData.recommendation || "",
-            profile_summary: assessData.profile_summary || "",
+            score_profissional: Number(ad.score_profissional) || 0,
+            score_habilidades: Number(ad.score_habilidades) || 0,
+            score_comportamento: Number(ad.score_comportamento) || 0,
+            score_total: Number(ad.score_total) || 0,
+            recommendation: ad.recommendation || "",
+            profile_summary: ad.profile_summary || "",
           });
         }
       }

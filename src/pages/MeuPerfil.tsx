@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { User, GraduationCap, Briefcase, Wrench, Upload, ChevronRight, ChevronLeft, Check } from "lucide-react";
+import { User, GraduationCap, Briefcase, Wrench, Upload, ClipboardList, ChevronRight, ChevronLeft, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
+import AssessmentForm, { calculateScores } from "@/components/profile/AssessmentForm";
 
 const STEPS = [
   { id: "pessoal", label: "Dados Pessoais", icon: User },
@@ -18,6 +19,7 @@ const STEPS = [
   { id: "experiencia", label: "Experiência", icon: Briefcase },
   { id: "habilidades", label: "Habilidades", icon: Wrench },
   { id: "curriculo", label: "Currículo", icon: Upload },
+  { id: "avaliacao", label: "Avaliação", icon: ClipboardList },
 ];
 
 interface Education {
@@ -69,6 +71,11 @@ const MeuPerfil = () => {
   // Resume
   const [resumeUrl, setResumeUrl] = useState<string | null>(null);
   const [resumeFileName, setResumeFileName] = useState("");
+
+  // Assessment
+  const [assessmentResponses, setAssessmentResponses] = useState<Record<string, string>>({});
+  const [assessmentCompleted, setAssessmentCompleted] = useState(false);
+  const [assessmentScores, setAssessmentScores] = useState<ReturnType<typeof calculateScores> | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -122,6 +129,24 @@ const MeuPerfil = () => {
         language: l.language || "",
         proficiency: l.proficiency || "",
       })));
+
+      // Load assessment
+      const { data: assessData } = await supabase.from("candidate_assessments" as any).select("*").eq("user_id", user.id).maybeSingle();
+      if (assessData) {
+        const ad = assessData as any;
+        setAssessmentResponses((ad.responses as Record<string, string>) || {});
+        if (ad.score_total && ad.score_total > 0) {
+          setAssessmentCompleted(true);
+          setAssessmentScores({
+            score_profissional: Number(ad.score_profissional) || 0,
+            score_habilidades: Number(ad.score_habilidades) || 0,
+            score_comportamento: Number(ad.score_comportamento) || 0,
+            score_total: Number(ad.score_total) || 0,
+            recommendation: ad.recommendation || "",
+            profile_summary: ad.profile_summary || "",
+          });
+        }
+      }
     } catch (err) {
       console.error("Error loading profile:", err);
     }
@@ -508,6 +533,58 @@ const MeuPerfil = () => {
                 </label>
               </div>
             </div>
+          )}
+
+          {/* Step 5: Assessment */}
+          {step === 5 && (
+            <AssessmentForm
+              existingResponses={assessmentResponses}
+              completed={assessmentCompleted}
+              scores={assessmentScores}
+              onComplete={async (responses, scores) => {
+                if (!user) return;
+                try {
+                  // Upsert assessment
+                  const payload = {
+                    user_id: user.id,
+                    responses,
+                    score_profissional: scores.score_profissional,
+                    score_habilidades: scores.score_habilidades,
+                    score_comportamento: scores.score_comportamento,
+                    score_total: scores.score_total,
+                    recommendation: scores.recommendation,
+                    profile_summary: scores.profile_summary,
+                    updated_at: new Date().toISOString(),
+                  };
+
+                  // Try update first, then insert
+                  const { data: existing } = await supabase
+                    .from("candidate_assessments" as any)
+                    .select("id")
+                    .eq("user_id", user.id)
+                    .maybeSingle();
+
+                  if (existing) {
+                    await supabase
+                      .from("candidate_assessments" as any)
+                      .update(payload as any)
+                      .eq("user_id", user.id);
+                  } else {
+                    await supabase
+                      .from("candidate_assessments" as any)
+                      .insert(payload as any);
+                  }
+
+                  setAssessmentResponses(responses);
+                  setAssessmentCompleted(true);
+                  setAssessmentScores(scores);
+                  toast.success("Avaliação concluída com sucesso!");
+                } catch (err) {
+                  console.error("Error saving assessment:", err);
+                  toast.error("Erro ao salvar avaliação");
+                }
+              }}
+            />
           )}
         </motion.div>
 

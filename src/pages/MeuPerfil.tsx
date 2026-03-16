@@ -534,6 +534,58 @@ const MeuPerfil = () => {
               </div>
             </div>
           )}
+
+          {/* Step 5: Assessment */}
+          {step === 5 && (
+            <AssessmentForm
+              existingResponses={assessmentResponses}
+              completed={assessmentCompleted}
+              scores={assessmentScores}
+              onComplete={async (responses, scores) => {
+                if (!user) return;
+                try {
+                  // Upsert assessment
+                  const payload = {
+                    user_id: user.id,
+                    responses,
+                    score_profissional: scores.score_profissional,
+                    score_habilidades: scores.score_habilidades,
+                    score_comportamento: scores.score_comportamento,
+                    score_total: scores.score_total,
+                    recommendation: scores.recommendation,
+                    profile_summary: scores.profile_summary,
+                    updated_at: new Date().toISOString(),
+                  };
+
+                  // Try update first, then insert
+                  const { data: existing } = await supabase
+                    .from("candidate_assessments" as any)
+                    .select("id")
+                    .eq("user_id", user.id)
+                    .maybeSingle();
+
+                  if (existing) {
+                    await supabase
+                      .from("candidate_assessments" as any)
+                      .update(payload as any)
+                      .eq("user_id", user.id);
+                  } else {
+                    await supabase
+                      .from("candidate_assessments" as any)
+                      .insert(payload as any);
+                  }
+
+                  setAssessmentResponses(responses);
+                  setAssessmentCompleted(true);
+                  setAssessmentScores(scores);
+                  toast.success("Avaliação concluída com sucesso!");
+                } catch (err) {
+                  console.error("Error saving assessment:", err);
+                  toast.error("Erro ao salvar avaliação");
+                }
+              }}
+            />
+          )}
         </motion.div>
 
         {/* Navigation */}

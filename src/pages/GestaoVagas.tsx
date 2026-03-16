@@ -97,6 +97,7 @@ const GestaoVagas = () => {
     setIsRemote(false); setContractType(""); setExperienceLevel("");
     setSalaryMin(""); setSalaryMax(""); setSkillsText("");
     setRequirementsText(""); setResponsibilitiesText("");
+    setJobType("aberta");
     setDialogOpen(true);
   };
 

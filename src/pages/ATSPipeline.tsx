@@ -33,6 +33,15 @@ interface AiAnalysis {
   recommendation: "fortemente_recomendado" | "recomendado" | "considerar" | "nao_recomendado";
 }
 
+interface AssessmentScores {
+  score_profissional: number;
+  score_habilidades: number;
+  score_comportamento: number;
+  score_total: number;
+  recommendation: string;
+  profile_summary: string;
+}
+
 interface AppWithDetails {
   id: string;
   candidate_id: string;
@@ -47,6 +56,7 @@ interface AppWithDetails {
   job_title: string;
   skills: string[];
   notes: { id: string; content: string; created_at: string }[];
+  assessment: AssessmentScores | null;
 }
 
 const RECOMMENDATION_MAP: Record<string, { label: string; color: string; icon: typeof CheckCircle2 }> = {

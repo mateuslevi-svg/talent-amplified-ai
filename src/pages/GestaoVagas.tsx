@@ -34,6 +34,7 @@ const GestaoVagas = () => {
   const [filterStatus, setFilterStatus] = useState<string>("todos");
   const [filterArea, setFilterArea] = useState<string>("todas");
   const [filterContract, setFilterContract] = useState<string>("todos");
+  const [filterJobType, setFilterJobType] = useState<string>("todos");
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
@@ -48,7 +49,8 @@ const GestaoVagas = () => {
     const matchesStatus = filterStatus === "todos" || job.status === filterStatus;
     const matchesArea = filterArea === "todas" || job.area === filterArea;
     const matchesContract = filterContract === "todos" || job.contract_type === filterContract;
-    return matchesSearch && matchesStatus && matchesArea && matchesContract;
+    const matchesJobType = filterJobType === "todos" || (job as any).job_type === filterJobType;
+    return matchesSearch && matchesStatus && matchesArea && matchesContract && matchesJobType;
   });
 
   const totalPages = Math.max(1, Math.ceil(filteredJobs.length / ITEMS_PER_PAGE));
@@ -73,6 +75,7 @@ const GestaoVagas = () => {
   const [skillsText, setSkillsText] = useState("");
   const [requirementsText, setRequirementsText] = useState("");
   const [responsibilitiesText, setResponsibilitiesText] = useState("");
+  const [jobType, setJobType] = useState("aberta");
 
   const isEmpresa = roles.includes("empresa") || roles.includes("admin");
 
@@ -94,6 +97,7 @@ const GestaoVagas = () => {
     setIsRemote(false); setContractType(""); setExperienceLevel("");
     setSalaryMin(""); setSalaryMax(""); setSkillsText("");
     setRequirementsText(""); setResponsibilitiesText("");
+    setJobType("aberta");
     setDialogOpen(true);
   };
 
@@ -111,6 +115,7 @@ const GestaoVagas = () => {
     setSkillsText(job.skills?.join(", ") || "");
     setRequirementsText(job.requirements?.join("\n") || "");
     setResponsibilitiesText(job.responsibilities?.join("\n") || "");
+    setJobType((job as any).job_type || "aberta");
     setDialogOpen(true);
   };
 
@@ -144,6 +149,7 @@ const GestaoVagas = () => {
         skills: skillsText ? skillsText.split(",").map(s => s.trim()).filter(Boolean) : null,
         requirements: requirementsText ? requirementsText.split("\n").map(s => s.trim()).filter(Boolean) : null,
         responsibilities: responsibilitiesText ? responsibilitiesText.split("\n").map(s => s.trim()).filter(Boolean) : null,
+        job_type: jobType,
       };
 
       if (editingJob) {
@@ -280,6 +286,16 @@ const GestaoVagas = () => {
               ))}
             </SelectContent>
           </Select>
+          <Select value={filterJobType} onValueChange={handleFilterChange(setFilterJobType)}>
+            <SelectTrigger className="w-44">
+              <SelectValue placeholder="Tipo" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todos os tipos</SelectItem>
+              <SelectItem value="aberta">Em Aberto</SelectItem>
+              <SelectItem value="banco_talentos">Banco de Talentos</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {isLoading ? (
@@ -308,6 +324,9 @@ const GestaoVagas = () => {
                     <div className="flex items-center gap-2">
                       <h3 className="font-heading text-base font-semibold text-foreground">{job.title}</h3>
                       <Badge variant={statusVariant(job.status)}>{statusLabel[job.status]}</Badge>
+                      <Badge variant={(job as any).job_type === "banco_talentos" ? "secondary" : "outline"} className={(job as any).job_type === "banco_talentos" ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-emerald-100 text-emerald-800 border-emerald-200"}>
+                        {(job as any).job_type === "banco_talentos" ? "Banco de Talentos" : "Em Aberto"}
+                      </Badge>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {job.area && `${job.area} · `}{job.location || "Sem localização"}{job.is_remote ? " · Remoto" : ""}
@@ -416,6 +435,16 @@ const GestaoVagas = () => {
                 <Label>Salário Máximo (R$)</Label>
                 <Input type="number" value={salaryMax} onChange={(e) => setSalaryMax(e.target.value)} />
               </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Tipo da Vaga</Label>
+              <Select value={jobType} onValueChange={setJobType}>
+                <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="aberta">Em Aberto</SelectItem>
+                  <SelectItem value="banco_talentos">Banco de Talentos</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={isRemote} onChange={(e) => setIsRemote(e.target.checked)} className="rounded" />

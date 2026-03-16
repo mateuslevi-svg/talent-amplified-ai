@@ -229,10 +229,15 @@ const Index = () => {
                             {job.area}
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1 rounded-md bg-black/40 px-2 py-0.5 text-[11px] text-white backdrop-blur-sm">
-                          <Clock className="h-3 w-3" />
-                          {daysAgo === 0 ? "Hoje" : `${daysAgo}d`}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold backdrop-blur-sm ${(job as any).job_type === "banco_talentos" ? "bg-amber-100 text-amber-800 border-amber-300" : "bg-emerald-100 text-emerald-800 border-emerald-300"}`}>
+                            {(job as any).job_type === "banco_talentos" ? "Banco de Talentos" : "Em Aberto"}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-md bg-black/40 px-2 py-0.5 text-[11px] text-white backdrop-blur-sm">
+                            <Clock className="h-3 w-3" />
+                            {daysAgo === 0 ? "Hoje" : `${daysAgo}d`}
+                          </span>
+                        </div>
                       </div>
                     </div>
 

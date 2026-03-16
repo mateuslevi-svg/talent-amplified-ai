@@ -49,7 +49,8 @@ const GestaoVagas = () => {
     const matchesStatus = filterStatus === "todos" || job.status === filterStatus;
     const matchesArea = filterArea === "todas" || job.area === filterArea;
     const matchesContract = filterContract === "todos" || job.contract_type === filterContract;
-    return matchesSearch && matchesStatus && matchesArea && matchesContract;
+    const matchesJobType = filterJobType === "todos" || (job as any).job_type === filterJobType;
+    return matchesSearch && matchesStatus && matchesArea && matchesContract && matchesJobType;
   });
 
   const totalPages = Math.max(1, Math.ceil(filteredJobs.length / ITEMS_PER_PAGE));

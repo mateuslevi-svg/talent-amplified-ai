@@ -334,6 +334,7 @@ export type Database = {
             | null
           id: string
           is_remote: boolean | null
+          job_type: string
           location: string | null
           published_at: string | null
           requirements: string[] | null
@@ -358,6 +359,7 @@ export type Database = {
             | null
           id?: string
           is_remote?: boolean | null
+          job_type?: string
           location?: string | null
           published_at?: string | null
           requirements?: string[] | null
@@ -382,6 +384,7 @@ export type Database = {
             | null
           id?: string
           is_remote?: boolean | null
+          job_type?: string
           location?: string | null
           published_at?: string | null
           requirements?: string[] | null

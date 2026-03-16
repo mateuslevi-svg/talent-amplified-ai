@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { User, GraduationCap, Briefcase, Wrench, Upload, ChevronRight, ChevronLeft, Check } from "lucide-react";
+import { User, GraduationCap, Briefcase, Wrench, Upload, ClipboardList, ChevronRight, ChevronLeft, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
+import AssessmentForm, { calculateScores } from "@/components/profile/AssessmentForm";
 
 const STEPS = [
   { id: "pessoal", label: "Dados Pessoais", icon: User },
@@ -18,6 +19,7 @@ const STEPS = [
   { id: "experiencia", label: "Experiência", icon: Briefcase },
   { id: "habilidades", label: "Habilidades", icon: Wrench },
   { id: "curriculo", label: "Currículo", icon: Upload },
+  { id: "avaliacao", label: "Avaliação", icon: ClipboardList },
 ];
 
 interface Education {

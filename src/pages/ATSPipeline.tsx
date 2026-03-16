@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList } from "lucide-react";
+import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList, Filter } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -74,6 +74,7 @@ const ATSPipeline = () => {
   const [noteText, setNoteText] = useState("");
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [scoreFilter, setScoreFilter] = useState<string>("todos");
 
   const isEmpresa = roles.includes("empresa") || roles.includes("admin");
 
@@ -174,14 +175,6 @@ const ATSPipeline = () => {
     },
   });
 
-  const filtered = applications.filter(
-    (a) =>
-      !searchQuery ||
-      a.candidate_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.job_title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.skills.some((s) => s.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
-
   // Combined score for sorting: 60% AI + 40% Assessment
   const getCombinedScore = (app: AppWithDetails): number => {
     const ai = app.ai_score || 0;
@@ -190,6 +183,24 @@ const ATSPipeline = () => {
     if (assess > 0) return assess;
     return ai;
   };
+
+  const filtered = applications.filter((a) => {
+    const matchesSearch =
+      !searchQuery ||
+      a.candidate_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      a.job_title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      a.skills.some((s) => s.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    const combined = getCombinedScore(a);
+    let matchesScore = true;
+    if (scoreFilter === "90+") matchesScore = combined >= 90;
+    else if (scoreFilter === "80-89") matchesScore = combined >= 80 && combined < 90;
+    else if (scoreFilter === "60-79") matchesScore = combined >= 60 && combined < 80;
+    else if (scoreFilter === "<60") matchesScore = combined > 0 && combined < 60;
+    else if (scoreFilter === "sem") matchesScore = combined === 0;
+
+    return matchesSearch && matchesScore;
+  });
 
   const getStageCount = (stageId: string) => filtered.filter((a) => a.stage === stageId).length;
 
@@ -312,15 +323,43 @@ const ATSPipeline = () => {
               {applications.length} candidatura{applications.length !== 1 ? "s" : ""} no total
             </p>
           </div>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar candidato, vaga ou habilidade..."
-              className="w-72 pl-9"
-            />
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar candidato, vaga ou habilidade..."
+                className="w-72 pl-9"
+              />
+            </div>
           </div>
+        </div>
+
+        {/* Score Filters */}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Filter className="h-4 w-4 text-muted-foreground" />
+          <span className="text-xs font-medium text-muted-foreground">Score:</span>
+          {[
+            { id: "todos", label: "Todos" },
+            { id: "90+", label: "90+" },
+            { id: "80-89", label: "80–89" },
+            { id: "60-79", label: "60–79" },
+            { id: "<60", label: "< 60" },
+            { id: "sem", label: "Sem score" },
+          ].map((f) => (
+            <button
+              key={f.id}
+              onClick={() => setScoreFilter(f.id)}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                scoreFilter === f.id
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
 
         {/* Stats bar */}

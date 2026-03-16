@@ -57,7 +57,7 @@ const RECOMMENDATION_MAP: Record<string, { label: string; color: string; icon: t
 };
 
 const ATSPipeline = () => {
-  const { user, roles } = useAuth();
+  const { user, roles, loading: authLoading } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedApp, setSelectedApp] = useState<AppWithDetails | null>(null);

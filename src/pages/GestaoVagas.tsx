@@ -286,6 +286,16 @@ const GestaoVagas = () => {
               ))}
             </SelectContent>
           </Select>
+          <Select value={filterJobType} onValueChange={handleFilterChange(setFilterJobType)}>
+            <SelectTrigger className="w-44">
+              <SelectValue placeholder="Tipo" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todos os tipos</SelectItem>
+              <SelectItem value="aberta">Em Aberto</SelectItem>
+              <SelectItem value="banco_talentos">Banco de Talentos</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {isLoading ? (

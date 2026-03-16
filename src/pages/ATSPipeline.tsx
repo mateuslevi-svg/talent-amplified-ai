@@ -432,6 +432,10 @@ const ATSPipeline = () => {
                   <Sparkles className="mr-1.5 h-3.5 w-3.5" />
                   Análise IA
                 </TabsTrigger>
+                <TabsTrigger value="avaliacao" className="flex-1">
+                  <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
+                  Avaliação
+                </TabsTrigger>
                 <TabsTrigger value="info" className="flex-1">Informações</TabsTrigger>
                 <TabsTrigger value="notas" className="flex-1">
                   Notas ({selectedApp.notes.length})

@@ -59,12 +59,40 @@ const RankingTalentos = () => {
         skillsMap[s.user_id].push(s.skill_name);
       });
 
-      return apps.map((a: any) => ({
-        nome: profileMap[a.candidate_id] || "Candidato",
-        score: Number(a.ai_score),
-        vaga: jobMap[a.job_id] || "",
-        habilidades: skillsMap[a.candidate_id] || [],
-      }));
+      // Get assessment scores for candidates
+      const { data: assessments } = await (supabase as any)
+        .from("candidate_assessments")
+        .select("user_id, score_total")
+        .in("user_id", candidateIds);
+
+      const assessmentMap: Record<string, number> = {};
+      (assessments || []).forEach((a: any) => {
+        assessmentMap[a.user_id] = Number(a.score_total) || 0;
+      });
+
+      // Combined score: 60% AI + 40% Assessment (if both available)
+      const results = apps.map((a: any) => {
+        const aiScore = Number(a.ai_score) || 0;
+        const assessScore = assessmentMap[a.candidate_id] || 0;
+        let combinedScore: number;
+        if (aiScore > 0 && assessScore > 0) {
+          combinedScore = Math.round(aiScore * 0.6 + assessScore * 0.4);
+        } else if (assessScore > 0) {
+          combinedScore = assessScore;
+        } else {
+          combinedScore = aiScore;
+        }
+        return {
+          nome: profileMap[a.candidate_id] || "Candidato",
+          score: combinedScore,
+          aiScore,
+          assessScore,
+          vaga: jobMap[a.job_id] || "",
+          habilidades: skillsMap[a.candidate_id] || [],
+        };
+      });
+
+      return results.sort((a, b) => b.score - a.score).slice(0, 10);
     },
   });
 
@@ -108,6 +136,11 @@ const RankingTalentos = () => {
                 />
                 <span className="min-w-[2.5rem] text-right font-heading text-sm font-bold text-accent">
                   {candidato.score}%
+                  {candidato.aiScore > 0 && candidato.assessScore > 0 && (
+                    <span className="ml-1 text-[9px] font-normal text-muted-foreground">
+                      (IA:{candidato.aiScore} + Av:{candidato.assessScore})
+                    </span>
+                  )}
                 </span>
               </div>
             </motion.div>

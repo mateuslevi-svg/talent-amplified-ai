@@ -57,7 +57,7 @@ const RECOMMENDATION_MAP: Record<string, { label: string; color: string; icon: t
 };
 
 const ATSPipeline = () => {
-  const { user, roles } = useAuth();
+  const { user, roles, loading: authLoading } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedApp, setSelectedApp] = useState<AppWithDetails | null>(null);
@@ -238,6 +238,17 @@ const ATSPipeline = () => {
     if (score >= 70) return "text-[hsl(38,92%,50%)]";
     return "text-muted-foreground";
   };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <PortalHeader />
+        <div className="container py-16 text-center">
+          <p className="text-muted-foreground">Carregando...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!isEmpresa) {
     return (

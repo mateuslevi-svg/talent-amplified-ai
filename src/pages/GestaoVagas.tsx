@@ -21,7 +21,7 @@ import { Constants } from "@/integrations/supabase/types";
 type Job = Tables<"jobs">;
 
 const GestaoVagas = () => {
-  const { user, roles } = useAuth();
+  const { user, roles, loading } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: jobs = [], isLoading } = useCompanyJobs();
@@ -78,6 +78,17 @@ const GestaoVagas = () => {
   const [jobType, setJobType] = useState("aberta");
 
   const isEmpresa = roles.includes("empresa") || roles.includes("admin");
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <PortalHeader />
+        <div className="container py-16 text-center">
+          <p className="text-muted-foreground">Carregando...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!isEmpresa) {
     return (

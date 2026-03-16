@@ -72,6 +72,11 @@ const MeuPerfil = () => {
   const [resumeUrl, setResumeUrl] = useState<string | null>(null);
   const [resumeFileName, setResumeFileName] = useState("");
 
+  // Assessment
+  const [assessmentResponses, setAssessmentResponses] = useState<Record<string, string>>({});
+  const [assessmentCompleted, setAssessmentCompleted] = useState(false);
+  const [assessmentScores, setAssessmentScores] = useState<ReturnType<typeof calculateScores> | null>(null);
+
   useEffect(() => {
     if (!authLoading && !user) {
       navigate("/login");

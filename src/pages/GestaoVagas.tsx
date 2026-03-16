@@ -436,6 +436,16 @@ const GestaoVagas = () => {
                 <Input type="number" value={salaryMax} onChange={(e) => setSalaryMax(e.target.value)} />
               </div>
             </div>
+            <div className="space-y-2">
+              <Label>Tipo da Vaga</Label>
+              <Select value={jobType} onValueChange={setJobType}>
+                <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="aberta">Em Aberto</SelectItem>
+                  <SelectItem value="banco_talentos">Banco de Talentos</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={isRemote} onChange={(e) => setIsRemote(e.target.checked)} className="rounded" />
               Vaga remota

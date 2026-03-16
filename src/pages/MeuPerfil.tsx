@@ -129,6 +129,23 @@ const MeuPerfil = () => {
         language: l.language || "",
         proficiency: l.proficiency || "",
       })));
+
+      // Load assessment
+      const { data: assessData } = await supabase.from("candidate_assessments").select("*").eq("user_id", user.id).maybeSingle();
+      if (assessData) {
+        setAssessmentResponses((assessData.responses as Record<string, string>) || {});
+        if (assessData.score_total && assessData.score_total > 0) {
+          setAssessmentCompleted(true);
+          setAssessmentScores({
+            score_profissional: Number(assessData.score_profissional) || 0,
+            score_habilidades: Number(assessData.score_habilidades) || 0,
+            score_comportamento: Number(assessData.score_comportamento) || 0,
+            score_total: Number(assessData.score_total) || 0,
+            recommendation: assessData.recommendation || "",
+            profile_summary: assessData.profile_summary || "",
+          });
+        }
+      }
     } catch (err) {
       console.error("Error loading profile:", err);
     }

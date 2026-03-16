@@ -115,6 +115,7 @@ const GestaoVagas = () => {
     setSkillsText(job.skills?.join(", ") || "");
     setRequirementsText(job.requirements?.join("\n") || "");
     setResponsibilitiesText(job.responsibilities?.join("\n") || "");
+    setJobType((job as any).job_type || "aberta");
     setDialogOpen(true);
   };
 

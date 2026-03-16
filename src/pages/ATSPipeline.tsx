@@ -522,6 +522,55 @@ const ATSPipeline = () => {
                 )}
               </TabsContent>
 
+              {/* Assessment Tab */}
+              <TabsContent value="avaliacao" className="space-y-4 pt-2">
+                {selectedApp.assessment && selectedApp.assessment.score_total > 0 ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="rounded-lg border border-border p-3">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Perfil Profissional</p>
+                        <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(selectedApp.assessment.score_profissional)}`}>
+                          {selectedApp.assessment.score_profissional}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-border p-3">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Habilidades</p>
+                        <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(selectedApp.assessment.score_habilidades)}`}>
+                          {selectedApp.assessment.score_habilidades}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-border p-3">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Comportamento</p>
+                        <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(selectedApp.assessment.score_comportamento)}`}>
+                          {selectedApp.assessment.score_comportamento}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-accent bg-accent/5 p-3">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Score Total</p>
+                        <p className="mt-1 font-heading text-2xl font-bold text-accent">
+                          {selectedApp.assessment.score_total}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-border bg-secondary/50 p-4">
+                      <p className="text-sm font-medium text-foreground">
+                        Recomendação: <span className="text-accent">{selectedApp.assessment.recommendation}</span>
+                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">{selectedApp.assessment.profile_summary}</p>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
+                    <ClipboardList className="mb-3 h-10 w-10 text-muted-foreground/40" />
+                    <h3 className="font-heading text-base font-bold text-foreground">Avaliação não realizada</h3>
+                    <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+                      O candidato ainda não preencheu o formulário de avaliação rápida de perfil.
+                    </p>
+                  </div>
+                )}
+              </TabsContent>
+
               {/* Info Tab */}
               <TabsContent value="info" className="space-y-5 pt-2">
                 <div className="space-y-2 text-sm">

@@ -83,9 +83,7 @@ const MeuPerfil = () => {
   const loadProfile = async () => {
     if (!user) return;
     try {
-      const sb = supabase as any;
-
-      const { data: profile } = await sb.from("profiles").select("*").eq("id", user.id).single();
+      const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single();
       if (profile) {
         setFullName(profile.full_name || "");
         setPhone(profile.phone || "");
@@ -96,19 +94,36 @@ const MeuPerfil = () => {
         setResumeUrl(profile.resume_url || null);
       }
 
-      const { data: eduData } = await sb.from("candidate_education").select("*").eq("user_id", user.id);
-      if (eduData?.length) setEducations(eduData);
+      const { data: eduData } = await supabase.from("candidate_education").select("*").eq("user_id", user.id);
+      if (eduData?.length) setEducations(eduData.map(e => ({
+        institution: e.institution || "",
+        degree: e.degree || "",
+        field_of_study: e.field_of_study || "",
+        start_date: e.start_date || "",
+        end_date: e.end_date || "",
+      })));
 
-      const { data: expData } = await sb.from("candidate_experience").select("*").eq("user_id", user.id);
-      if (expData?.length) setExperiences(expData);
+      const { data: expData } = await supabase.from("candidate_experience").select("*").eq("user_id", user.id);
+      if (expData?.length) setExperiences(expData.map(e => ({
+        company_name: e.company_name || "",
+        title: e.title || "",
+        location: e.location || "",
+        start_date: e.start_date || "",
+        end_date: e.end_date || "",
+        is_current: e.is_current || false,
+        description: e.description || "",
+      })));
 
-      const { data: skillData } = await sb.from("candidate_skills").select("skill_name").eq("user_id", user.id);
-      if (skillData?.length) setSkills(skillData.map((s: any) => s.skill_name));
+      const { data: skillData } = await supabase.from("candidate_skills").select("skill_name").eq("user_id", user.id);
+      if (skillData?.length) setSkills(skillData.map((s) => s.skill_name));
 
-      const { data: langData } = await sb.from("candidate_languages").select("*").eq("user_id", user.id);
-      if (langData?.length) setLanguages(langData);
-    } catch {
-      // Tables may not exist yet
+      const { data: langData } = await supabase.from("candidate_languages").select("*").eq("user_id", user.id);
+      if (langData?.length) setLanguages(langData.map(l => ({
+        language: l.language || "",
+        proficiency: l.proficiency || "",
+      })));
+    } catch (err) {
+      console.error("Error loading profile:", err);
     }
   };
 

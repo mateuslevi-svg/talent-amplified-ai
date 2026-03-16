@@ -74,6 +74,7 @@ const ATSPipeline = () => {
   const [noteText, setNoteText] = useState("");
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [scoreFilter, setScoreFilter] = useState<string>("todos");
 
   const isEmpresa = roles.includes("empresa") || roles.includes("admin");
 

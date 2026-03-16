@@ -182,6 +182,15 @@ const ATSPipeline = () => {
       a.skills.some((s) => s.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
+  // Combined score for sorting: 60% AI + 40% Assessment
+  const getCombinedScore = (app: AppWithDetails): number => {
+    const ai = app.ai_score || 0;
+    const assess = app.assessment?.score_total || 0;
+    if (ai > 0 && assess > 0) return Math.round(ai * 0.6 + assess * 0.4);
+    if (assess > 0) return assess;
+    return ai;
+  };
+
   const getStageCount = (stageId: string) => filtered.filter((a) => a.stage === stageId).length;
 
   const moveCandidate = async (appId: string, newStage: StageId) => {

@@ -175,13 +175,25 @@ const ATSPipeline = () => {
     },
   });
 
-  const filtered = applications.filter(
-    (a) =>
+  const filtered = applications.filter((a) => {
+    // Text search
+    const matchesSearch =
       !searchQuery ||
       a.candidate_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       a.job_title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.skills.some((s) => s.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+      a.skills.some((s) => s.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    // Score filter
+    const combined = getCombinedScore(a);
+    let matchesScore = true;
+    if (scoreFilter === "90+") matchesScore = combined >= 90;
+    else if (scoreFilter === "80-89") matchesScore = combined >= 80 && combined < 90;
+    else if (scoreFilter === "60-79") matchesScore = combined >= 60 && combined < 80;
+    else if (scoreFilter === "<60") matchesScore = combined > 0 && combined < 60;
+    else if (scoreFilter === "sem") matchesScore = combined === 0;
+
+    return matchesSearch && matchesScore;
+  });
 
   // Combined score for sorting: 60% AI + 40% Assessment
   const getCombinedScore = (app: AppWithDetails): number => {

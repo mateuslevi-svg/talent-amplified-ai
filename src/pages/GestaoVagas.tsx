@@ -149,6 +149,7 @@ const GestaoVagas = () => {
         skills: skillsText ? skillsText.split(",").map(s => s.trim()).filter(Boolean) : null,
         requirements: requirementsText ? requirementsText.split("\n").map(s => s.trim()).filter(Boolean) : null,
         responsibilities: responsibilitiesText ? responsibilitiesText.split("\n").map(s => s.trim()).filter(Boolean) : null,
+        job_type: jobType,
       };
 
       if (editingJob) {

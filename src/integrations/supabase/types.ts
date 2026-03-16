@@ -93,6 +93,48 @@ export type Database = {
           },
         ]
       }
+      candidate_assessments: {
+        Row: {
+          created_at: string
+          id: string
+          profile_summary: string | null
+          recommendation: string | null
+          responses: Json
+          score_comportamento: number | null
+          score_habilidades: number | null
+          score_profissional: number | null
+          score_total: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          profile_summary?: string | null
+          recommendation?: string | null
+          responses?: Json
+          score_comportamento?: number | null
+          score_habilidades?: number | null
+          score_profissional?: number | null
+          score_total?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          profile_summary?: string | null
+          recommendation?: string | null
+          responses?: Json
+          score_comportamento?: number | null
+          score_habilidades?: number | null
+          score_profissional?: number | null
+          score_total?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       candidate_certifications: {
         Row: {
           created_at: string

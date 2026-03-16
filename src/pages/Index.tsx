@@ -118,6 +118,11 @@ const Index = () => {
     setCurrentPage(1);
   };
 
+  const handleJobTypeChange = (type: string) => {
+    setSelectedJobType(type);
+    setCurrentPage(1);
+  };
+
   const areas = useMemo(() => [...new Set(jobs.map(j => j.area).filter(Boolean))], [jobs]);
   
 

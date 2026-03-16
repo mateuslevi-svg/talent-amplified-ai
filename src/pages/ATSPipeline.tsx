@@ -175,15 +175,22 @@ const ATSPipeline = () => {
     },
   });
 
+  // Combined score for sorting: 60% AI + 40% Assessment
+  const getCombinedScore = (app: AppWithDetails): number => {
+    const ai = app.ai_score || 0;
+    const assess = app.assessment?.score_total || 0;
+    if (ai > 0 && assess > 0) return Math.round(ai * 0.6 + assess * 0.4);
+    if (assess > 0) return assess;
+    return ai;
+  };
+
   const filtered = applications.filter((a) => {
-    // Text search
     const matchesSearch =
       !searchQuery ||
       a.candidate_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       a.job_title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       a.skills.some((s) => s.toLowerCase().includes(searchQuery.toLowerCase()));
 
-    // Score filter
     const combined = getCombinedScore(a);
     let matchesScore = true;
     if (scoreFilter === "90+") matchesScore = combined >= 90;
@@ -194,15 +201,6 @@ const ATSPipeline = () => {
 
     return matchesSearch && matchesScore;
   });
-
-  // Combined score for sorting: 60% AI + 40% Assessment
-  const getCombinedScore = (app: AppWithDetails): number => {
-    const ai = app.ai_score || 0;
-    const assess = app.assessment?.score_total || 0;
-    if (ai > 0 && assess > 0) return Math.round(ai * 0.6 + assess * 0.4);
-    if (assess > 0) return assess;
-    return ai;
-  };
 
   const getStageCount = (stageId: string) => filtered.filter((a) => a.stage === stageId).length;
 

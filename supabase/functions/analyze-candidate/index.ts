@@ -74,7 +74,7 @@ CANDIDATO:
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
+        model: "google/gemini-2.5-flash-lite",
         messages: [
           { role: "system", content: "Você é um analista de RH. Responda SEMPRE usando tool calling." },
           { role: "user", content: prompt },

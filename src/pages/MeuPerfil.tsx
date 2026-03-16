@@ -178,7 +178,7 @@ const MeuPerfil = () => {
 
   // Auto-save when changing steps
   const changeStep = (newStep: number) => {
-    saveProfile(true);
+    saveProfile(true).catch(() => {});
     setStep(newStep);
   };
 

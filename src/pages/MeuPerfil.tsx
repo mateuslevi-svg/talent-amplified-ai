@@ -131,9 +131,7 @@ const MeuPerfil = () => {
     if (!user) return;
     if (!silent) setSaving(true);
     try {
-      const sb = supabase as any;
-
-      await sb.from("profiles").update({
+      await supabase.from("profiles").update({
         full_name: fullName,
         phone,
         city,
@@ -144,36 +142,37 @@ const MeuPerfil = () => {
         updated_at: new Date().toISOString(),
       }).eq("id", user.id);
 
-      await sb.from("candidate_education").delete().eq("user_id", user.id);
+      await supabase.from("candidate_education").delete().eq("user_id", user.id);
       if (educations.length > 0) {
-        await sb.from("candidate_education").insert(
-          educations.map((e) => ({ ...e, user_id: user.id }))
+        await supabase.from("candidate_education").insert(
+          educations.map((e) => ({ institution: e.institution, degree: e.degree, field_of_study: e.field_of_study, start_date: e.start_date || null, end_date: e.end_date || null, user_id: user.id }))
         );
       }
 
-      await sb.from("candidate_experience").delete().eq("user_id", user.id);
+      await supabase.from("candidate_experience").delete().eq("user_id", user.id);
       if (experiences.length > 0) {
-        await sb.from("candidate_experience").insert(
-          experiences.map((e) => ({ ...e, user_id: user.id }))
+        await supabase.from("candidate_experience").insert(
+          experiences.map((e) => ({ company_name: e.company_name, title: e.title, location: e.location || null, start_date: e.start_date || null, end_date: e.end_date || null, is_current: e.is_current, description: e.description || null, user_id: user.id }))
         );
       }
 
-      await sb.from("candidate_skills").delete().eq("user_id", user.id);
+      await supabase.from("candidate_skills").delete().eq("user_id", user.id);
       if (skills.length > 0) {
-        await sb.from("candidate_skills").insert(
+        await supabase.from("candidate_skills").insert(
           skills.map((s) => ({ user_id: user.id, skill_name: s }))
         );
       }
 
-      await sb.from("candidate_languages").delete().eq("user_id", user.id);
+      await supabase.from("candidate_languages").delete().eq("user_id", user.id);
       if (languages.length > 0) {
-        await sb.from("candidate_languages").insert(
-          languages.map((l) => ({ ...l, user_id: user.id }))
+        await supabase.from("candidate_languages").insert(
+          languages.map((l) => ({ language: l.language, proficiency: l.proficiency || null, user_id: user.id }))
         );
       }
 
       if (!silent) toast.success("Perfil salvo com sucesso!");
     } catch (err) {
+      console.error("Error saving profile:", err);
       if (!silent) toast.error("Erro ao salvar perfil");
     } finally {
       if (!silent) setSaving(false);

@@ -129,6 +129,24 @@ const ATSPipeline = () => {
         notesByApp.set(n.application_id, existing);
       });
 
+      // Fetch assessments for all candidates
+      const { data: assessments } = await supabase
+        .from("candidate_assessments" as any)
+        .select("user_id, score_profissional, score_habilidades, score_comportamento, score_total, recommendation, profile_summary")
+        .in("user_id", candidateIds);
+
+      const assessmentMap = new Map<string, AssessmentScores>();
+      (assessments as any[])?.forEach((a: any) => {
+        assessmentMap.set(a.user_id, {
+          score_profissional: Number(a.score_profissional) || 0,
+          score_habilidades: Number(a.score_habilidades) || 0,
+          score_comportamento: Number(a.score_comportamento) || 0,
+          score_total: Number(a.score_total) || 0,
+          recommendation: a.recommendation || "",
+          profile_summary: a.profile_summary || "",
+        });
+      });
+
       return apps.map((app): AppWithDetails => {
         const p = profileMap.get(app.candidate_id);
         const job = jobMap.get(app.job_id);
@@ -150,6 +168,7 @@ const ATSPipeline = () => {
             content: n.content,
             created_at: n.created_at,
           })),
+          assessment: assessmentMap.get(app.candidate_id) || null,
         };
       });
     },

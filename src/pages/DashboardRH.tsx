@@ -9,7 +9,7 @@ import PipelineFunnel from "@/components/dashboard/PipelineFunnel";
 import RankingTalentos from "@/components/dashboard/RankingTalentos";
 
 const DashboardRH = () => {
-  const { user, roles } = useAuth();
+  const { user, roles, loading } = useAuth();
   const isEmpresa = roles.includes("empresa") || roles.includes("admin");
 
   const { data: stats } = useQuery({

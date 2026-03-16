@@ -79,6 +79,17 @@ const GestaoVagas = () => {
 
   const isEmpresa = roles.includes("empresa") || roles.includes("admin");
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <PortalHeader />
+        <div className="container py-16 text-center">
+          <p className="text-muted-foreground">Carregando...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!isEmpresa) {
     return (
       <div className="min-h-screen bg-background">

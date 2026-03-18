@@ -99,6 +99,7 @@ interface CandidateLanguage {
 interface SkillResponse {
   skill_name: string;
   skill_level: string;
+  skill_type?: "technical" | "behavioral";
 }
 
 interface AppWithDetails {

@@ -1,0 +1,1 @@
+INSERT INTO user_roles (user_id, role) VALUES ('f20ff104-0c18-4762-b548-fe09a2fc385a', 'empresa') ON CONFLICT (user_id, role) DO NOTHING;

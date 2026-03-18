@@ -274,13 +274,17 @@ const ATSPipeline = () => {
   };
 
   const getResumeSignedUrl = async (resumePath: string) => {
-    // Extract the path after the bucket URL
+    // Handle both full URLs and relative paths
     let filePath = resumePath;
     if (resumePath.includes("/resumes/")) {
       filePath = resumePath.split("/resumes/").pop() || resumePath;
     }
+    // Remove leading slash if present
+    if (filePath.startsWith("/")) filePath = filePath.slice(1);
+    
     const { data, error } = await supabase.storage.from("resumes").createSignedUrl(filePath, 3600);
     if (error) {
+      console.error("[ATS] Signed URL error:", error.message, "for path:", filePath);
       toast.error("Erro ao gerar link do currículo");
       return null;
     }

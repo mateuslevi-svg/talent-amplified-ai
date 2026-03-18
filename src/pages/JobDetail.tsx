@@ -1,10 +1,12 @@
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, MapPin, Clock, Briefcase, GraduationCap } from "lucide-react";
+import { ArrowLeft, MapPin, Clock, Briefcase, GraduationCap, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useJobById } from "@/hooks/useJobs";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import PortalHeader from "@/components/portal/PortalHeader";
 import PortalFooter from "@/components/portal/PortalFooter";
 import ApplicationModal from "@/components/portal/ApplicationModal";

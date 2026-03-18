@@ -2,38 +2,42 @@ import { motion } from "framer-motion";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
+import { useCompanyId } from "@/hooks/useCompanyId";
 
 const CandidatosPorVagaChart = () => {
-  const { user } = useAuth();
+  const { data: companyId } = useCompanyId();
 
   const { data: chartData = [] } = useQuery({
-    queryKey: ["dashboard-candidatos-por-vaga", user?.id],
-    enabled: !!user,
+    queryKey: ["dashboard-candidatos-por-vaga", companyId],
+    enabled: !!companyId,
+    staleTime: 2 * 60 * 1000,
     queryFn: async () => {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("company_id")
-        .eq("id", user!.id)
-        .single();
-      if (!profile?.company_id) return [];
-
       const { data: jobs } = await supabase
         .from("jobs")
         .select("id, title")
-        .eq("company_id", profile.company_id);
+        .eq("company_id", companyId!);
       if (!jobs?.length) return [];
 
-      const results = await Promise.all(
-        jobs.map(async (job) => {
-          const { count } = await supabase
-            .from("applications")
-            .select("id", { count: "exact", head: true })
-            .eq("job_id", job.id);
-          return { vaga: job.title.length > 25 ? job.title.slice(0, 25) + "…" : job.title, candidatos: count || 0 };
-        })
-      );
-      return results.sort((a, b) => b.candidatos - a.candidatos);
+      const jobIds = jobs.map((j) => j.id);
+      const jobMap = new Map(jobs.map((j) => [j.id, j.title]));
+
+      // Single query instead of N+1
+      const { data: apps } = await supabase
+        .from("applications")
+        .select("job_id")
+        .in("job_id", jobIds);
+
+      const counts: Record<string, number> = {};
+      (apps || []).forEach((a) => {
+        counts[a.job_id] = (counts[a.job_id] || 0) + 1;
+      });
+
+      return jobs
+        .map((job) => ({
+          vaga: job.title.length > 25 ? job.title.slice(0, 25) + "…" : job.title,
+          candidatos: counts[job.id] || 0,
+        }))
+        .sort((a, b) => b.candidatos - a.candidatos);
     },
   });
 

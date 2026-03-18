@@ -2,26 +2,20 @@ import { motion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
+import { useCompanyId } from "@/hooks/useCompanyId";
 
 const RankingTalentos = () => {
-  const { user } = useAuth();
+  const { data: companyId } = useCompanyId();
 
   const { data: ranking = [] } = useQuery({
-    queryKey: ["dashboard-ranking", user?.id],
-    enabled: !!user,
+    queryKey: ["dashboard-ranking", companyId],
+    enabled: !!companyId,
+    staleTime: 2 * 60 * 1000,
     queryFn: async () => {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("company_id")
-        .eq("id", user!.id)
-        .single();
-      if (!profile?.company_id) return [];
-
       const { data: jobs } = await supabase
         .from("jobs")
         .select("id, title")
-        .eq("company_id", profile.company_id);
+        .eq("company_id", companyId!);
       if (!jobs?.length) return [];
 
       const jobIds = jobs.map((j) => j.id);
@@ -38,39 +32,29 @@ const RankingTalentos = () => {
       if (!apps?.length) return [];
 
       const candidateIds = [...new Set(apps.map((a: any) => a.candidate_id))];
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id, full_name, email")
-        .in("id", candidateIds as string[]);
+
+      // Parallel fetches
+      const [profilesRes, skillsRes, assessmentsRes] = await Promise.all([
+        supabase.from("profiles").select("id, full_name, email").in("id", candidateIds as string[]),
+        (supabase as any).from("candidate_skills").select("user_id, skill_name").in("user_id", candidateIds),
+        (supabase as any).from("candidate_assessments").select("user_id, score_total").in("user_id", candidateIds),
+      ]);
 
       const profileMap = Object.fromEntries(
-        (profiles || []).map((p) => [p.id, p.full_name || p.email || "Candidato"])
+        (profilesRes.data || []).map((p) => [p.id, p.full_name || p.email || "Candidato"])
       );
 
-      // Get skills for candidates
-      const { data: skillsData } = await (supabase as any)
-        .from("candidate_skills")
-        .select("user_id, skill_name")
-        .in("user_id", candidateIds);
-
       const skillsMap: Record<string, string[]> = {};
-      (skillsData || []).forEach((s: any) => {
+      (skillsRes.data || []).forEach((s: any) => {
         if (!skillsMap[s.user_id]) skillsMap[s.user_id] = [];
         skillsMap[s.user_id].push(s.skill_name);
       });
 
-      // Get assessment scores for candidates
-      const { data: assessments } = await (supabase as any)
-        .from("candidate_assessments")
-        .select("user_id, score_total")
-        .in("user_id", candidateIds);
-
       const assessmentMap: Record<string, number> = {};
-      (assessments || []).forEach((a: any) => {
+      (assessmentsRes.data || []).forEach((a: any) => {
         assessmentMap[a.user_id] = Number(a.score_total) || 0;
       });
 
-      // Combined score: 60% AI + 40% Assessment (if both available)
       const results = apps.map((a: any) => {
         const aiScore = Number(a.ai_score) || 0;
         const assessScore = assessmentMap[a.candidate_id] || 0;

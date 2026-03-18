@@ -2,6 +2,7 @@ import { Briefcase, Users, Clock, TrendingUp } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCompanyId } from "@/hooks/useCompanyId";
 import PortalHeader from "@/components/portal/PortalHeader";
 import KpiCard from "@/components/dashboard/KpiCard";
 import CandidatosPorVagaChart from "@/components/dashboard/CandidatosPorVagaChart";
@@ -9,26 +10,19 @@ import PipelineFunnel from "@/components/dashboard/PipelineFunnel";
 import RankingTalentos from "@/components/dashboard/RankingTalentos";
 
 const DashboardRH = () => {
-  const { user, roles, loading } = useAuth();
+  const { roles, loading } = useAuth();
   const isEmpresa = roles.includes("empresa") || roles.includes("admin");
+  const { data: companyId } = useCompanyId();
 
   const { data: stats } = useQuery({
-    queryKey: ["dashboard-stats"],
-    enabled: isEmpresa,
+    queryKey: ["dashboard-stats", companyId],
+    enabled: isEmpresa && !!companyId,
+    staleTime: 2 * 60 * 1000,
     queryFn: async () => {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("company_id")
-        .eq("id", user!.id)
-        .single();
-
-      const companyId = profile?.company_id;
-      if (!companyId) return { vagasAbertas: 0, totalCandidatos: 0, totalJobs: [] };
-
       const { data: jobs } = await supabase
         .from("jobs")
         .select("id, title, status")
-        .eq("company_id", companyId);
+        .eq("company_id", companyId!);
 
       const openJobs = jobs?.filter(j => j.status === "publicada") || [];
       const jobIds = jobs?.map(j => j.id) || [];

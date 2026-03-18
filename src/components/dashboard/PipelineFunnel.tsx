@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
+import { useCompanyId } from "@/hooks/useCompanyId";
 
 const STAGE_LABELS: Record<string, string> = {
   candidatura_recebida: "Candidatura",
@@ -24,23 +24,17 @@ const STAGE_ORDER = [
 ];
 
 const PipelineFunnel = () => {
-  const { user } = useAuth();
+  const { data: companyId } = useCompanyId();
 
   const { data: pipelineData = [] } = useQuery({
-    queryKey: ["dashboard-pipeline", user?.id],
-    enabled: !!user,
+    queryKey: ["dashboard-pipeline", companyId],
+    enabled: !!companyId,
+    staleTime: 2 * 60 * 1000,
     queryFn: async () => {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("company_id")
-        .eq("id", user!.id)
-        .single();
-      if (!profile?.company_id) return [];
-
       const { data: jobs } = await supabase
         .from("jobs")
         .select("id")
-        .eq("company_id", profile.company_id);
+        .eq("company_id", companyId!);
       if (!jobs?.length) return [];
 
       const jobIds = jobs.map((j) => j.id);

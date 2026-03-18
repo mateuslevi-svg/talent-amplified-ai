@@ -53,6 +53,7 @@ export type Database = {
           candidate_id: string
           cover_letter: string | null
           created_at: string
+          evaluation_data: Json | null
           id: string
           job_id: string
           resume_snapshot_url: string | null
@@ -66,6 +67,7 @@ export type Database = {
           candidate_id: string
           cover_letter?: string | null
           created_at?: string
+          evaluation_data?: Json | null
           id?: string
           job_id: string
           resume_snapshot_url?: string | null
@@ -79,6 +81,7 @@ export type Database = {
           candidate_id?: string
           cover_letter?: string | null
           created_at?: string
+          evaluation_data?: Json | null
           id?: string
           job_id?: string
           resume_snapshot_url?: string | null

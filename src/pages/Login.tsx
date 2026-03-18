@@ -73,7 +73,8 @@ const Login = () => {
       console.error("[Signup] Error:", error.message);
       toast.error(error.message);
     } else {
-      toast.success("Conta criada! Verifique seu email para confirmar.");
+      toast.success("Cadastro realizado com sucesso. Bem-vindo(a) à plataforma!");
+      // With auto-confirm enabled, user is automatically logged in — redirect via useEffect
     }
   };
 

@@ -215,6 +215,8 @@ const ATSPipeline = () => {
           ai_score: app.ai_score,
           ai_analysis: app.ai_analysis as unknown as AiAnalysis | null,
           cover_letter: app.cover_letter,
+          resume_snapshot_url: (app as any).resume_snapshot_url || null,
+          skill_responses: ((app as any).skill_responses || []) as SkillResponse[],
           created_at: app.created_at,
           candidate_name: p?.full_name || p?.email || "Candidato",
           candidate_email: p?.email || "",

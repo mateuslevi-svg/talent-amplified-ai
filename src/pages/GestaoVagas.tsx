@@ -21,10 +21,10 @@ import { Constants } from "@/integrations/supabase/types";
 type Job = Tables<"jobs">;
 
 const GestaoVagas = () => {
-  const { user, roles, loading } = useAuth();
+  const { user, isEmpresa } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data: jobs = [], isLoading } = useCompanyJobs();
+  const { data: jobs = [], isLoading, error: jobsError } = useCompanyJobs();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [saving, setSaving] = useState(false);

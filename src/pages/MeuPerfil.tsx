@@ -376,17 +376,6 @@ const MeuPerfil = () => {
   };
   const removeLanguage = (i: number) => setLanguages(languages.filter((_, idx) => idx !== i));
 
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <PortalHeader />
-        <main className="container flex items-center justify-center py-20">
-          <p className="text-muted-foreground">Carregando...</p>
-        </main>
-      </div>
-    );
-  }
-
   // Real-time completeness calculation from local state
   const profileCompleteness = useMemo(() => {
     const checks: { label: string; done: boolean }[] = [
@@ -404,6 +393,17 @@ const MeuPerfil = () => {
     const missing = checks.filter(c => !c.done).map(c => c.label);
     return { percentage, missing, isComplete: missing.length === 0 };
   }, [fullName, whatsapp, instagram, city, bio, educations, experiences, user?.email]);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <PortalHeader />
+        <main className="container flex items-center justify-center py-20">
+          <p className="text-muted-foreground">Carregando...</p>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">

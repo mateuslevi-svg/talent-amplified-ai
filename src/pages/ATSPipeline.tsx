@@ -936,76 +936,8 @@ const ATSPipeline = () => {
                   </div>
                 )}
               </TabsContent>
-                        </p>
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Score</p>
-                      </div>
-                      <div className="h-12 w-px bg-border" />
-                      <div className="flex-1">
-                        {(() => {
-                          const rec = RECOMMENDATION_MAP[selectedApp.ai_analysis.recommendation];
-                          const Icon = rec?.icon || TrendingUp;
-                          return (
-                            <div className={`flex items-center gap-2 ${rec?.color || "text-muted-foreground"}`}>
-                              <Icon className="h-5 w-5" />
-                              <span className="font-heading text-sm font-bold">{rec?.label || selectedApp.ai_analysis.recommendation}</span>
-                            </div>
-                          );
-                        })()}
-                        <p className="mt-1 text-sm text-muted-foreground">{selectedApp.ai_analysis.summary}</p>
-                      </div>
-                    </div>
 
-                    {/* Strengths */}
-                    <div>
-                      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[hsl(142,71%,45%)]">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Pontos Fortes
-                      </p>
-                      <div className="space-y-1.5">
-                        {selectedApp.ai_analysis.strengths.map((s, i) => (
-                          <div key={i} className="flex items-start gap-2 rounded-md bg-[hsl(142,71%,45%)]/5 px-3 py-2 text-sm text-foreground">
-                            <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(142,71%,45%)]" />
-                            {s}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
 
-                    {/* Gaps */}
-                    <div>
-                      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[hsl(38,92%,50%)]">
-                        <AlertTriangle className="h-3.5 w-3.5" /> Pontos de Atenção
-                      </p>
-                      <div className="space-y-1.5">
-                        {selectedApp.ai_analysis.gaps.map((g, i) => (
-                          <div key={i} className="flex items-start gap-2 rounded-md bg-[hsl(38,92%,50%)]/5 px-3 py-2 text-sm text-foreground">
-                            <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(38,92%,50%)]" />
-                            {g}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <Button variant="outline" size="sm" onClick={runAiAnalysis} disabled={analyzing} className="w-full">
-                      {analyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                      Reanalisar com IA
-                    </Button>
-                  </>
-                ) : (
-                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
-                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
-                      <Sparkles className="h-7 w-7 text-primary" />
-                    </div>
-                    <h3 className="font-heading text-base font-bold text-foreground">Análise IA não realizada</h3>
-                    <p className="mt-1 max-w-xs text-sm text-muted-foreground">
-                      Execute a análise para obter score de compatibilidade, pontos fortes e lacunas do candidato.
-                    </p>
-                    <Button className="mt-4" onClick={runAiAnalysis} disabled={analyzing}>
-                      {analyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                      {analyzing ? "Analisando..." : "Analisar Candidato"}
-                    </Button>
-                  </div>
-                )}
-              </TabsContent>
 
               {/* Assessment Tab */}
               <TabsContent value="avaliacao" className="space-y-4 pt-2">

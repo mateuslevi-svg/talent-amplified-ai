@@ -77,11 +77,7 @@ const MeuPerfil = () => {
   const [assessmentCompleted, setAssessmentCompleted] = useState(false);
   const [assessmentScores, setAssessmentScores] = useState<ReturnType<typeof calculateScores> | null>(null);
 
-  useEffect(() => {
-    if (!authLoading && !user) {
-      navigate("/login");
-    }
-  }, [authLoading, user, navigate]);
+  // Auth redirect handled by ProtectedRoute in App.tsx
 
   useEffect(() => {
     if (user) loadProfile();

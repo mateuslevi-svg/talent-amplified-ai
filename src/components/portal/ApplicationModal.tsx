@@ -7,12 +7,39 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Upload, X, FileText, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
 
-const SKILL_LEVELS = [
+const TECHNICAL_LEVELS = [
   { value: "nenhum", label: "Não possuo conhecimento" },
   { value: "iniciante", label: "Iniciante" },
   { value: "intermediario", label: "Intermediário" },
   { value: "avancado", label: "Avançado" },
 ] as const;
+
+const BEHAVIORAL_LEVELS = [
+  { value: "baixo", label: "Baixo" },
+  { value: "medio", label: "Médio" },
+  { value: "alto", label: "Alto" },
+  { value: "muito_alto", label: "Muito alto" },
+] as const;
+
+const SOFT_SKILLS = new Set([
+  "comunicação", "liderança", "proatividade", "organização",
+  "trabalho em equipe", "criatividade", "pensamento estratégico",
+  "perfil analítico", "adaptabilidade", "gestão de tempo",
+  "relacionamento interpessoal", "empatia", "resiliência",
+  "colaboração", "flexibilidade", "iniciativa", "ética",
+  "responsabilidade", "comprometimento", "negociação",
+]);
+
+const isBehavioral = (skill: string) =>
+  SOFT_SKILLS.has(skill.toLowerCase().trim());
+
+const getSkillQuestion = (skill: string) =>
+  isBehavioral(skill)
+    ? `Como você avalia sua habilidade em ${skill}?`
+    : `Qual seu nível de conhecimento em ${skill}?`;
+
+const getSkillLevels = (skill: string) =>
+  isBehavioral(skill) ? BEHAVIORAL_LEVELS : TECHNICAL_LEVELS;
 
 const ACCEPTED_TYPES = [
   "application/pdf",
@@ -25,6 +52,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 interface SkillResponse {
   skill_name: string;
   skill_level: string;
+  skill_type: "technical" | "behavioral";
 }
 
 interface ApplicationModalProps {
@@ -141,7 +169,8 @@ const ApplicationModal = ({
       // 3. Build skill responses array
       const skillResponsesArray: SkillResponse[] = validSkills.map((skill) => ({
         skill_name: skill,
-        skill_level: skillResponses[skill] || "nenhum",
+        skill_level: skillResponses[skill] || (isBehavioral(skill) ? "baixo" : "nenhum"),
+        skill_type: isBehavioral(skill) ? "behavioral" : "technical",
       }));
 
       // 4. Insert application
@@ -254,38 +283,41 @@ const ApplicationModal = ({
                 Avaliação rápida de habilidades
               </h3>
               <p className="mb-4 text-xs text-muted-foreground">
-                Responda seu nível em cada habilidade relacionada à vaga.
+                Responda com sinceridade seu nível em cada habilidade.
               </p>
 
               <div className="space-y-3">
-                {validSkills.map((skill) => (
-                  <div key={skill} className="rounded-lg border border-border bg-card p-3">
-                    <label className="mb-1.5 block text-sm font-medium text-foreground">
-                      Qual seu nível de conhecimento em {skill}?
-                    </label>
-                    <Select
-                      value={skillResponses[skill] || ""}
-                      onValueChange={(val) => setSkillLevel(skill, val)}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Selecione seu nível" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SKILL_LEVELS.map((level) => (
-                          <SelectItem key={level.value} value={level.value}>
-                            {level.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {errors[`skill_${skill}`] && (
-                      <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
-                        <AlertCircle className="h-3 w-3" />
-                        {errors[`skill_${skill}`]}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                {validSkills.map((skill) => {
+                  const levels = getSkillLevels(skill);
+                  return (
+                    <div key={skill} className="rounded-lg border border-border bg-card p-3">
+                      <label className="mb-1.5 block text-sm font-medium text-foreground">
+                        {getSkillQuestion(skill)}
+                      </label>
+                      <Select
+                        value={skillResponses[skill] || ""}
+                        onValueChange={(val) => setSkillLevel(skill, val)}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Selecione seu nível" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {levels.map((level) => (
+                            <SelectItem key={level.value} value={level.value}>
+                              {level.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {errors[`skill_${skill}`] && (
+                        <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
+                          <AlertCircle className="h-3 w-3" />
+                          {errors[`skill_${skill}`]}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

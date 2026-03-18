@@ -11,6 +11,7 @@ const STAGE_LABELS: Record<string, string> = {
   entrevista: "Entrevista",
   proposta: "Proposta",
   contratado: "Contratado",
+  reprovado: "Reprovado",
 };
 
 const STAGE_ORDER = [
@@ -21,6 +22,7 @@ const STAGE_ORDER = [
   "entrevista",
   "proposta",
   "contratado",
+  "reprovado",
 ];
 
 const PipelineFunnel = () => {

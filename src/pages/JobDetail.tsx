@@ -1,10 +1,12 @@
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, MapPin, Clock, Briefcase, GraduationCap } from "lucide-react";
+import { ArrowLeft, MapPin, Clock, Briefcase, GraduationCap, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useJobById } from "@/hooks/useJobs";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import PortalHeader from "@/components/portal/PortalHeader";
 import PortalFooter from "@/components/portal/PortalFooter";
 import ApplicationModal from "@/components/portal/ApplicationModal";
@@ -14,7 +16,30 @@ const JobDetail = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: job, isLoading } = useJobById(id);
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [applyOpen, setApplyOpen] = useState(false);
+
+  // Check if user already applied
+  const { data: hasApplied } = useQuery({
+    queryKey: ["has-applied", id, user?.id],
+    enabled: !!id && !!user?.id,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("applications")
+        .select("id")
+        .eq("job_id", id!)
+        .eq("candidate_id", user!.id)
+        .maybeSingle();
+      return !!data;
+    },
+  });
+
+  const handleApplyClose = (open: boolean) => {
+    setApplyOpen(open);
+    if (!open) {
+      queryClient.invalidateQueries({ queryKey: ["has-applied", id, user?.id] });
+    }
+  };
 
   // Auto-open application modal when redirected back after completing profile
   useEffect(() => {
@@ -103,13 +128,26 @@ const JobDetail = () => {
           <div className="mb-8 rounded-xl border border-border bg-card p-5 shadow-card">
             <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <p className="font-heading text-sm font-semibold text-foreground">Interessado(a) nesta vaga?</p>
+                <p className="font-heading text-sm font-semibold text-foreground">
+                  {hasApplied ? "Você já se candidatou!" : "Interessado(a) nesta vaga?"}
+                </p>
                 <p className="mt-0.5 text-sm text-muted-foreground">
-                  {user ? "Envie sua candidatura agora." : "Faça login para se candidatar."}
+                  {hasApplied
+                    ? "Sua candidatura foi enviada com sucesso."
+                    : user
+                      ? "Envie sua candidatura agora."
+                      : "Faça login para se candidatar."}
                 </p>
               </div>
               {user ? (
-                <Button onClick={() => setApplyOpen(true)}>Candidatar-se</Button>
+                hasApplied ? (
+                  <Button disabled className="bg-[hsl(142,71%,45%)] text-white hover:bg-[hsl(142,71%,45%)]">
+                    <CheckCircle2 className="mr-1.5 h-4 w-4" />
+                    Candidatado
+                  </Button>
+                ) : (
+                  <Button onClick={() => setApplyOpen(true)}>Candidatar-se</Button>
+                )
               ) : (
                 <Link to="/login" state={{ from: `/vagas/${id}` }} className="inline-flex h-10 shrink-0 items-center rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground">
                   Entrar para candidatar-se
@@ -172,7 +210,7 @@ const JobDetail = () => {
       {user && job && (
         <ApplicationModal
           open={applyOpen}
-          onOpenChange={setApplyOpen}
+          onOpenChange={handleApplyClose}
           jobId={job.id}
           jobTitle={job.title}
           companyName={job.companies?.name || ""}

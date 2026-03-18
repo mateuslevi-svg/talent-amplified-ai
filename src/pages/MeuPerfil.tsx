@@ -202,7 +202,7 @@ const MeuPerfil = () => {
     } finally {
       if (!silent) setSaving(false);
     }
-  }, [user, fullName, phone, city, linkedinUrl, portfolioUrl, bio, resumeUrl, educations, experiences, skills, languages]);
+  }, [user, fullName, phone, city, linkedinUrl, portfolioUrl, bio, resumeUrl, whatsapp, instagram, educations, experiences, skills, languages]);
 
   // Auto-save when navigating away from the page
   useEffect(() => {

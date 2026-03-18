@@ -285,34 +285,37 @@ const ApplicationModal = ({
               </p>
 
               <div className="space-y-3">
-                {validSkills.map((skill) => (
-                  <div key={skill} className="rounded-lg border border-border bg-card p-3">
-                    <label className="mb-1.5 block text-sm font-medium text-foreground">
-                      Qual seu nível de conhecimento em {skill}?
-                    </label>
-                    <Select
-                      value={skillResponses[skill] || ""}
-                      onValueChange={(val) => setSkillLevel(skill, val)}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Selecione seu nível" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SKILL_LEVELS.map((level) => (
-                          <SelectItem key={level.value} value={level.value}>
-                            {level.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {errors[`skill_${skill}`] && (
-                      <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
-                        <AlertCircle className="h-3 w-3" />
-                        {errors[`skill_${skill}`]}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                {validSkills.map((skill) => {
+                  const levels = getSkillLevels(skill);
+                  return (
+                    <div key={skill} className="rounded-lg border border-border bg-card p-3">
+                      <label className="mb-1.5 block text-sm font-medium text-foreground">
+                        {getSkillQuestion(skill)}
+                      </label>
+                      <Select
+                        value={skillResponses[skill] || ""}
+                        onValueChange={(val) => setSkillLevel(skill, val)}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Selecione seu nível" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {levels.map((level) => (
+                            <SelectItem key={level.value} value={level.value}>
+                              {level.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {errors[`skill_${skill}`] && (
+                        <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
+                          <AlertCircle className="h-3 w-3" />
+                          {errors[`skill_${skill}`]}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

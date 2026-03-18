@@ -94,6 +94,11 @@ interface CandidateLanguage {
   proficiency: string | null;
 }
 
+interface SkillResponse {
+  skill_name: string;
+  skill_level: string;
+}
+
 interface AppWithDetails {
   id: string;
   candidate_id: string;
@@ -102,6 +107,8 @@ interface AppWithDetails {
   ai_score: number | null;
   ai_analysis: AiAnalysis | null;
   cover_letter: string | null;
+  resume_snapshot_url: string | null;
+  skill_responses: SkillResponse[];
   created_at: string;
   candidate_name: string;
   candidate_email: string;
@@ -208,6 +215,8 @@ const ATSPipeline = () => {
           ai_score: app.ai_score,
           ai_analysis: app.ai_analysis as unknown as AiAnalysis | null,
           cover_letter: app.cover_letter,
+          resume_snapshot_url: (app as any).resume_snapshot_url || null,
+          skill_responses: ((app as any).skill_responses || []) as SkillResponse[],
           created_at: app.created_at,
           candidate_name: p?.full_name || p?.email || "Candidato",
           candidate_email: p?.email || "",
@@ -924,10 +933,74 @@ const ATSPipeline = () => {
                   )}
                 </div>
 
+                {/* Application Resume */}
+                {selectedApp.resume_snapshot_url && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Currículo da Candidatura</p>
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" onClick={async () => {
+                        let filePath = selectedApp.resume_snapshot_url!;
+                        if (filePath.includes("/resumes/")) filePath = filePath.split("/resumes/").pop() || filePath;
+                        const { data, error } = await supabase.storage.from("resumes").createSignedUrl(filePath, 3600);
+                        if (error || !data) { toast.error("Erro ao gerar link do currículo"); return; }
+                        window.open(data.signedUrl, "_blank");
+                      }}>
+                        <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                        Visualizar
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={async () => {
+                        let filePath = selectedApp.resume_snapshot_url!;
+                        if (filePath.includes("/resumes/")) filePath = filePath.split("/resumes/").pop() || filePath;
+                        const { data, error } = await supabase.storage.from("resumes").createSignedUrl(filePath, 3600);
+                        if (error || !data) { toast.error("Erro ao gerar link do currículo"); return; }
+                        const a = document.createElement("a");
+                        a.href = data.signedUrl;
+                        a.download = `curriculo-${selectedApp.candidate_name}.pdf`;
+                        a.target = "_blank";
+                        a.click();
+                      }}>
+                        <Download className="mr-1.5 h-3.5 w-3.5" />
+                        Baixar
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
                 {selectedApp.cover_letter && (
                   <div>
                     <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Carta de Apresentação</p>
                     <p className="rounded-md bg-secondary p-3 text-sm text-foreground">{selectedApp.cover_letter}</p>
+                  </div>
+                )}
+
+                {/* Skill Responses from Application */}
+                {selectedApp.skill_responses && selectedApp.skill_responses.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Autoavaliação de Habilidades</p>
+                    <div className="space-y-1.5">
+                      {selectedApp.skill_responses.map((sr, i) => {
+                        const levelLabels: Record<string, string> = {
+                          nenhum: "Sem conhecimento",
+                          iniciante: "Iniciante",
+                          intermediario: "Intermediário",
+                          avancado: "Avançado",
+                        };
+                        const levelColors: Record<string, string> = {
+                          nenhum: "text-muted-foreground",
+                          iniciante: "text-[hsl(38,92%,50%)]",
+                          intermediario: "text-primary",
+                          avancado: "text-[hsl(142,71%,45%)]",
+                        };
+                        return (
+                          <div key={i} className="flex items-center justify-between rounded-md bg-secondary px-3 py-2">
+                            <span className="text-sm text-foreground">{sr.skill_name}</span>
+                            <span className={`text-sm font-semibold ${levelColors[sr.skill_level] || "text-foreground"}`}>
+                              {levelLabels[sr.skill_level] || sr.skill_level}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
 

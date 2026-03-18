@@ -56,6 +56,7 @@ export type Database = {
           id: string
           job_id: string
           resume_snapshot_url: string | null
+          skill_responses: Json | null
           stage: Database["public"]["Enums"]["application_stage"]
           updated_at: string
         }
@@ -68,6 +69,7 @@ export type Database = {
           id?: string
           job_id: string
           resume_snapshot_url?: string | null
+          skill_responses?: Json | null
           stage?: Database["public"]["Enums"]["application_stage"]
           updated_at?: string
         }
@@ -80,6 +82,7 @@ export type Database = {
           id?: string
           job_id?: string
           resume_snapshot_url?: string | null
+          skill_responses?: Json | null
           stage?: Database["public"]["Enums"]["application_stage"]
           updated_at?: string
         }

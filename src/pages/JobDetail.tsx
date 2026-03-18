@@ -1,65 +1,21 @@
 import { useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, MapPin, Clock, Briefcase, GraduationCap } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useJobById } from "@/hooks/useJobs";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { toast } from "sonner";
 import { useState } from "react";
 import PortalHeader from "@/components/portal/PortalHeader";
 import PortalFooter from "@/components/portal/PortalFooter";
+import ApplicationModal from "@/components/portal/ApplicationModal";
 
 const JobDetail = () => {
   const { id } = useParams();
   const { data: job, isLoading } = useJobById(id);
   const { user, roles } = useAuth();
   const [applyOpen, setApplyOpen] = useState(false);
-  const [coverLetter, setCoverLetter] = useState("");
-  const [submitting, setSubmitting] = useState(false);
 
   const isCandidato = roles.includes("candidato");
-
-  const handleApply = async () => {
-    if (!user || !job) return;
-    setSubmitting(true);
-    try {
-      // Check if already applied
-      const { data: existing } = await supabase
-        .from("applications")
-        .select("id")
-        .eq("job_id", job.id)
-        .eq("candidate_id", user.id)
-        .maybeSingle();
-
-      if (existing) {
-        toast.error("Você já se candidatou a esta vaga.");
-        setApplyOpen(false);
-        setSubmitting(false);
-        return;
-      }
-
-      const { error } = await supabase
-        .from("applications")
-        .insert({
-          job_id: job.id,
-          candidate_id: user.id,
-          cover_letter: coverLetter.trim() || null,
-          stage: "candidatura_recebida",
-        });
-
-      if (error) throw error;
-      toast.success("Candidatura enviada com sucesso!");
-      setApplyOpen(false);
-      setCoverLetter("");
-    } catch (err: any) {
-      toast.error(err.message || "Erro ao se candidatar");
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   if (isLoading) {
     return (
@@ -205,34 +161,18 @@ const JobDetail = () => {
         </motion.div>
       </main>
 
-      {/* Apply Dialog */}
-      <Dialog open={applyOpen} onOpenChange={setApplyOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Candidatar-se: {job.title}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Empresa: {job.companies?.name}
-            </p>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Carta de apresentação (opcional)</label>
-              <Textarea
-                value={coverLetter}
-                onChange={(e) => setCoverLetter(e.target.value)}
-                rows={5}
-                placeholder="Conte por que você é a pessoa certa para esta vaga..."
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setApplyOpen(false)}>Cancelar</Button>
-              <Button onClick={handleApply} disabled={submitting}>
-                {submitting ? "Enviando..." : "Enviar Candidatura"}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Application Modal */}
+      {user && job && (
+        <ApplicationModal
+          open={applyOpen}
+          onOpenChange={setApplyOpen}
+          jobId={job.id}
+          jobTitle={job.title}
+          companyName={job.companies?.name || ""}
+          skills={job.skills || []}
+          userId={user.id}
+        />
+      )}
 
       <PortalFooter />
     </div>

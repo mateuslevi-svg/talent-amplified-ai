@@ -271,6 +271,7 @@ const MeuPerfil = () => {
         }
       }
 
+      await loadProfile();
       if (!silent) toast.success("Perfil salvo com sucesso!");
       return true;
     } catch (err: any) {

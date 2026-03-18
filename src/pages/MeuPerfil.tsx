@@ -13,6 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 import AssessmentForm, { calculateScores } from "@/components/profile/AssessmentForm";
+import { validateProfile, type ProfileFormErrors } from "@/lib/profileValidation";
 
 const STEPS = [
   { id: "pessoal", label: "Dados Pessoais", icon: User },

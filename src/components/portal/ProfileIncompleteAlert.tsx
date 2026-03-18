@@ -7,6 +7,7 @@ interface ProfileIncompleteAlertProps {
   missingFields: string[];
   percentage: number;
   onClose: () => void;
+  jobId?: string;
 }
 
 const ProfileIncompleteAlert = ({ missingFields, percentage, onClose }: ProfileIncompleteAlertProps) => {

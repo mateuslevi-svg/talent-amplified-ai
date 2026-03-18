@@ -139,10 +139,15 @@ const ApplicationModal = ({
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      setQuizQuestions(data.questions || []);
+      const questions = data.questions || [];
+      if (questions.length === 0) {
+        console.warn("[ApplicationModal] AI returned 0 questions");
+        toast.error("Não foi possível gerar perguntas. Tente novamente.");
+      }
+      setQuizQuestions(questions);
     } catch (err: any) {
-      console.error("Failed to load quiz:", err);
-      toast.error("Erro ao gerar avaliação. Tente novamente.");
+      console.error("[ApplicationModal] Failed to load quiz:", err);
+      toast.error("Erro ao gerar avaliação: " + (err.message || "Tente novamente."));
     } finally {
       setLoadingQuestions(false);
     }

@@ -335,15 +335,14 @@ const MeuPerfil = () => {
       const { error } = await supabase.storage.from("resumes").upload(filePath, file);
       if (error) throw error;
 
-      const { data: urlData } = supabase.storage.from("resumes").getPublicUrl(filePath);
-      const uploadedResumeUrl = urlData.publicUrl;
-
+      // Store the relative path (not public URL) since bucket is private
+      // This ensures consistency with ApplicationModal and signed URL generation in ATS
       const { error: profileError } = await supabase
         .from("profiles")
         .upsert({
           id: user.id,
           email: user.email || null,
-          resume_url: uploadedResumeUrl,
+          resume_url: filePath,
           updated_at: new Date().toISOString(),
         });
 
@@ -351,7 +350,7 @@ const MeuPerfil = () => {
         throw profileError;
       }
 
-      setResumeUrl(uploadedResumeUrl);
+      setResumeUrl(filePath);
       setResumeFileName(file.name);
       await loadProfile();
       toast.success("Currículo enviado!");

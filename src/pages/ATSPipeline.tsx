@@ -94,6 +94,11 @@ interface CandidateLanguage {
   proficiency: string | null;
 }
 
+interface SkillResponse {
+  skill_name: string;
+  skill_level: string;
+}
+
 interface AppWithDetails {
   id: string;
   candidate_id: string;
@@ -102,6 +107,8 @@ interface AppWithDetails {
   ai_score: number | null;
   ai_analysis: AiAnalysis | null;
   cover_letter: string | null;
+  resume_snapshot_url: string | null;
+  skill_responses: SkillResponse[];
   created_at: string;
   candidate_name: string;
   candidate_email: string;

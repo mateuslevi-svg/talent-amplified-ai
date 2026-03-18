@@ -1,0 +1,1 @@
+ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS evaluation_data jsonb DEFAULT NULL;

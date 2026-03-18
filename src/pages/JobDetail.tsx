@@ -210,7 +210,7 @@ const JobDetail = () => {
       {user && job && (
         <ApplicationModal
           open={applyOpen}
-          onOpenChange={setApplyOpen}
+          onOpenChange={handleApplyClose}
           jobId={job.id}
           jobTitle={job.title}
           companyName={job.companies?.name || ""}

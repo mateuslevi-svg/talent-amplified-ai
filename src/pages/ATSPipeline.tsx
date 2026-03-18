@@ -241,21 +241,35 @@ const ATSPipeline = () => {
     },
   });
 
-  // Fetch full candidate details when a candidate is selected
+  // Fetch full candidate details + fresh evaluation_data when a candidate is selected
   const { data: candidateDetails } = useQuery({
-    queryKey: ["candidate-details", selectedApp?.candidate_id],
+    queryKey: ["candidate-details", selectedApp?.candidate_id, selectedApp?.id],
     enabled: !!selectedApp?.candidate_id,
+    staleTime: 0, // Always refetch to get latest data
     queryFn: async () => {
       const candidateId = selectedApp!.candidate_id;
 
-      const [profileRes, eduRes, expRes, skillsRes, certsRes, langsRes] = await Promise.all([
+      const [profileRes, eduRes, expRes, skillsRes, certsRes, langsRes, freshAppRes] = await Promise.all([
         supabase.from("profiles").select("full_name, email, phone, city, bio, linkedin_url, portfolio_url, resume_url, avatar_url, whatsapp, instagram").eq("id", candidateId).single(),
         supabase.from("candidate_education").select("*").eq("user_id", candidateId).order("start_date", { ascending: false }),
         supabase.from("candidate_experience").select("*").eq("user_id", candidateId).order("start_date", { ascending: false }),
         supabase.from("candidate_skills").select("*").eq("user_id", candidateId),
         supabase.from("candidate_certifications").select("*").eq("user_id", candidateId),
         supabase.from("candidate_languages").select("*").eq("user_id", candidateId),
+        // Fetch fresh application data to get updated evaluation_data and ai_analysis
+        supabase.from("applications").select("evaluation_data, ai_score, ai_analysis").eq("id", selectedApp!.id).single(),
       ]);
+
+      // Update selectedApp with fresh data if available
+      if (freshAppRes.data) {
+        const fresh = freshAppRes.data;
+        setSelectedApp(prev => prev ? {
+          ...prev,
+          evaluation_data: fresh.evaluation_data,
+          ai_score: fresh.ai_score as number | null,
+          ai_analysis: fresh.ai_analysis as unknown as any,
+        } : null);
+      }
 
       return {
         profile: (profileRes.data as CandidateProfile | null),

@@ -383,7 +383,7 @@ const ATSPipeline = () => {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
-      const analysis = data.analysis as AiAnalysis;
+      const analysis = data.analysis;
       setSelectedApp((prev) =>
         prev ? { ...prev, ai_score: analysis.score, ai_analysis: analysis } : null
       );

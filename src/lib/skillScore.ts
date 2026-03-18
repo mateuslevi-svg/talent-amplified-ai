@@ -113,6 +113,8 @@ export interface AiComprehensiveAnalysis {
   gaps: string[];
   recommendation: "fortemente_recomendado" | "recomendado" | "considerar" | "nao_recomendado";
   resume_parse_status: string;
+  resume_text_extracted: boolean;
+  extraction_method: string;
   processed_at: string;
 }
 

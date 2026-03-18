@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Upload, X, FileText, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
+import { calculateSkillScore } from "@/lib/skillScore";
 
 const TECHNICAL_LEVELS = [
   { value: "nenhum", label: "Não possuo conhecimento" },
@@ -173,13 +174,25 @@ const ApplicationModal = ({
         skill_type: isBehavioral(skill) ? "behavioral" : "technical",
       }));
 
-      // 4. Insert application
+      // 4. Calculate skill score
+      const scoreBreakdown = calculateSkillScore(skillResponsesArray);
+
+      // 5. Insert application
       const { error: insertError } = await supabase.from("applications").insert({
         job_id: jobId,
         candidate_id: userId,
         cover_letter: coverLetter.trim() || null,
         resume_snapshot_url: filePath,
         skill_responses: skillResponsesArray,
+        ai_score: scoreBreakdown.score_total,
+        ai_analysis: {
+          score: scoreBreakdown.score_total,
+          score_tecnico: scoreBreakdown.score_tecnico,
+          score_comportamental: scoreBreakdown.score_comportamental,
+          score_base: scoreBreakdown.score_base,
+          total_skills_avaliadas: scoreBreakdown.total_skills_avaliadas,
+          type: "skill_score",
+        },
         stage: "candidatura_recebida",
       } as any);
 

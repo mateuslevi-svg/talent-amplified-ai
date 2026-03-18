@@ -25,6 +25,8 @@ const Login = () => {
   const [signupName, setSignupName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
+  const [signupWhatsapp, setSignupWhatsapp] = useState("");
+  const [signupInstagram, setSignupInstagram] = useState("");
 
   // Redirect if already logged in
   useEffect(() => {

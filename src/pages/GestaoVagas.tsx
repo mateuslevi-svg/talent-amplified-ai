@@ -347,6 +347,14 @@ const GestaoVagas = () => {
                     <Button
                       variant="ghost"
                       size="icon"
+                      onClick={() => window.open(`/vaga/${job.id}`, "_blank")}
+                      title="Visualizar vaga"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => {
                         const url = `${window.location.origin}/vaga/${job.id}`;
                         navigator.clipboard.writeText(url);

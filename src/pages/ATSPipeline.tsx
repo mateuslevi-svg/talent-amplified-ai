@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList, Filter } from "lucide-react";
+import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList, Filter, UserCircle, FileText, Download, ExternalLink, Mail, Phone, MapPin, Linkedin, Globe, GraduationCap, Briefcase, Award, Languages } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import PortalHeader from "@/components/portal/PortalHeader";
+import { Separator } from "@/components/ui/separator";
 
 const STAGES = [
   { id: "candidatura_recebida", label: "Candidatura", color: "bg-muted-foreground" },
@@ -40,6 +41,57 @@ interface AssessmentScores {
   score_total: number;
   recommendation: string;
   profile_summary: string;
+}
+
+interface CandidateProfile {
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  city: string | null;
+  bio: string | null;
+  linkedin_url: string | null;
+  portfolio_url: string | null;
+  resume_url: string | null;
+  avatar_url: string | null;
+}
+
+interface Education {
+  id: string;
+  institution: string;
+  degree: string;
+  field_of_study: string | null;
+  start_date: string | null;
+  end_date: string | null;
+}
+
+interface Experience {
+  id: string;
+  company_name: string;
+  title: string;
+  location: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  is_current: boolean | null;
+  description: string | null;
+}
+
+interface CandidateSkill {
+  id: string;
+  skill_name: string;
+  proficiency_level: string | null;
+}
+
+interface Certification {
+  id: string;
+  name: string;
+  issuing_organization: string | null;
+  issue_date: string | null;
+}
+
+interface CandidateLanguage {
+  id: string;
+  language: string;
+  proficiency: string | null;
 }
 
 interface AppWithDetails {
@@ -130,7 +182,6 @@ const ATSPipeline = () => {
         notesByApp.set(n.application_id, existing);
       });
 
-      // Fetch assessments for all candidates
       const { data: assessments } = await supabase
         .from("candidate_assessments" as any)
         .select("user_id, score_profissional, score_habilidades, score_comportamento, score_total, recommendation, profile_summary")
@@ -174,6 +225,70 @@ const ATSPipeline = () => {
       });
     },
   });
+
+  // Fetch full candidate details when a candidate is selected
+  const { data: candidateDetails } = useQuery({
+    queryKey: ["candidate-details", selectedApp?.candidate_id],
+    enabled: !!selectedApp?.candidate_id,
+    queryFn: async () => {
+      const candidateId = selectedApp!.candidate_id;
+
+      const [profileRes, eduRes, expRes, skillsRes, certsRes, langsRes] = await Promise.all([
+        supabase.from("profiles").select("full_name, email, phone, city, bio, linkedin_url, portfolio_url, resume_url, avatar_url").eq("id", candidateId).single(),
+        supabase.from("candidate_education").select("*").eq("user_id", candidateId).order("start_date", { ascending: false }),
+        supabase.from("candidate_experience").select("*").eq("user_id", candidateId).order("start_date", { ascending: false }),
+        supabase.from("candidate_skills").select("*").eq("user_id", candidateId),
+        supabase.from("candidate_certifications").select("*").eq("user_id", candidateId),
+        supabase.from("candidate_languages").select("*").eq("user_id", candidateId),
+      ]);
+
+      return {
+        profile: (profileRes.data as CandidateProfile | null),
+        education: (eduRes.data || []) as Education[],
+        experience: (expRes.data || []) as Experience[],
+        skills: (skillsRes.data || []) as CandidateSkill[],
+        certifications: (certsRes.data || []) as Certification[],
+        languages: (langsRes.data || []) as CandidateLanguage[],
+      };
+    },
+  });
+
+  const getResumePublicUrl = (resumePath: string) => {
+    const { data } = supabase.storage.from("resumes").getPublicUrl(resumePath);
+    return data.publicUrl;
+  };
+
+  const getResumeSignedUrl = async (resumePath: string) => {
+    // Extract the path after the bucket URL
+    let filePath = resumePath;
+    if (resumePath.includes("/resumes/")) {
+      filePath = resumePath.split("/resumes/").pop() || resumePath;
+    }
+    const { data, error } = await supabase.storage.from("resumes").createSignedUrl(filePath, 3600);
+    if (error) {
+      toast.error("Erro ao gerar link do currículo");
+      return null;
+    }
+    return data.signedUrl;
+  };
+
+  const handleViewResume = async () => {
+    if (!candidateDetails?.profile?.resume_url) return;
+    const url = await getResumeSignedUrl(candidateDetails.profile.resume_url);
+    if (url) window.open(url, "_blank");
+  };
+
+  const handleDownloadResume = async () => {
+    if (!candidateDetails?.profile?.resume_url) return;
+    const url = await getResumeSignedUrl(candidateDetails.profile.resume_url);
+    if (url) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `curriculo-${selectedApp?.candidate_name || "candidato"}.pdf`;
+      a.target = "_blank";
+      a.click();
+    }
+  };
 
   // Combined score for sorting: 60% AI + 40% Assessment
   const getCombinedScore = (app: AppWithDetails): number => {
@@ -286,6 +401,11 @@ const ATSPipeline = () => {
     if (score >= 80) return "text-primary";
     if (score >= 70) return "text-[hsl(38,92%,50%)]";
     return "text-muted-foreground";
+  };
+
+  const formatDate = (date: string | null) => {
+    if (!date) return "";
+    return new Date(date).toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
   };
 
   if (authLoading) {
@@ -484,8 +604,12 @@ const ATSPipeline = () => {
           </DialogHeader>
 
           {selectedApp && (
-            <Tabs defaultValue="analise" className="mt-2">
+            <Tabs defaultValue="perfil" className="mt-2">
               <TabsList className="w-full">
+                <TabsTrigger value="perfil" className="flex-1">
+                  <UserCircle className="mr-1.5 h-3.5 w-3.5" />
+                  Perfil
+                </TabsTrigger>
                 <TabsTrigger value="analise" className="flex-1">
                   <Sparkles className="mr-1.5 h-3.5 w-3.5" />
                   Análise IA
@@ -494,11 +618,189 @@ const ATSPipeline = () => {
                   <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
                   Avaliação
                 </TabsTrigger>
-                <TabsTrigger value="info" className="flex-1">Informações</TabsTrigger>
+                <TabsTrigger value="info" className="flex-1">Info</TabsTrigger>
                 <TabsTrigger value="notas" className="flex-1">
                   Notas ({selectedApp.notes.length})
                 </TabsTrigger>
               </TabsList>
+
+              {/* Profile Tab */}
+              <TabsContent value="perfil" className="space-y-5 pt-2">
+                {candidateDetails ? (
+                  <>
+                    {/* Contact Info */}
+                    <div className="rounded-xl border border-border bg-secondary/30 p-4">
+                      <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <UserCircle className="h-4 w-4" /> Dados de Contato
+                      </h3>
+                      <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                        {candidateDetails.profile?.email && (
+                          <div className="flex items-center gap-2 text-foreground">
+                            <Mail className="h-3.5 w-3.5 text-muted-foreground" />
+                            <span>{candidateDetails.profile.email}</span>
+                          </div>
+                        )}
+                        {candidateDetails.profile?.phone && (
+                          <div className="flex items-center gap-2 text-foreground">
+                            <Phone className="h-3.5 w-3.5 text-muted-foreground" />
+                            <span>{candidateDetails.profile.phone}</span>
+                          </div>
+                        )}
+                        {candidateDetails.profile?.city && (
+                          <div className="flex items-center gap-2 text-foreground">
+                            <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                            <span>{candidateDetails.profile.city}</span>
+                          </div>
+                        )}
+                        {candidateDetails.profile?.linkedin_url && (
+                          <a href={candidateDetails.profile.linkedin_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary hover:underline">
+                            <Linkedin className="h-3.5 w-3.5" />
+                            <span>LinkedIn</span>
+                          </a>
+                        )}
+                        {candidateDetails.profile?.portfolio_url && (
+                          <a href={candidateDetails.profile.portfolio_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary hover:underline">
+                            <Globe className="h-3.5 w-3.5" />
+                            <span>Portfólio</span>
+                          </a>
+                        )}
+                      </div>
+                      {candidateDetails.profile?.bio && (
+                        <p className="mt-3 text-sm text-muted-foreground">{candidateDetails.profile.bio}</p>
+                      )}
+                    </div>
+
+                    {/* Resume */}
+                    {candidateDetails.profile?.resume_url && (
+                      <div className="rounded-xl border border-border bg-secondary/30 p-4">
+                        <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          <FileText className="h-4 w-4" /> Currículo
+                        </h3>
+                        <div className="flex gap-2">
+                          <Button variant="outline" size="sm" onClick={handleViewResume}>
+                            <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                            Visualizar Online
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={handleDownloadResume}>
+                            <Download className="mr-1.5 h-3.5 w-3.5" />
+                            Baixar
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Experience */}
+                    {candidateDetails.experience.length > 0 && (
+                      <div>
+                        <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          <Briefcase className="h-4 w-4" /> Experiência Profissional
+                        </h3>
+                        <div className="space-y-3">
+                          {candidateDetails.experience.map((exp) => (
+                            <div key={exp.id} className="rounded-lg border border-border bg-card p-3">
+                              <p className="text-sm font-semibold text-foreground">{exp.title}</p>
+                              <p className="text-xs text-muted-foreground">{exp.company_name}{exp.location ? ` · ${exp.location}` : ""}</p>
+                              <p className="mt-0.5 text-[11px] text-muted-foreground/70">
+                                {formatDate(exp.start_date)} — {exp.is_current ? "Atual" : formatDate(exp.end_date)}
+                              </p>
+                              {exp.description && (
+                                <p className="mt-1.5 text-xs text-muted-foreground">{exp.description}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Education */}
+                    {candidateDetails.education.length > 0 && (
+                      <div>
+                        <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          <GraduationCap className="h-4 w-4" /> Formação Acadêmica
+                        </h3>
+                        <div className="space-y-3">
+                          {candidateDetails.education.map((edu) => (
+                            <div key={edu.id} className="rounded-lg border border-border bg-card p-3">
+                              <p className="text-sm font-semibold text-foreground">{edu.degree}{edu.field_of_study ? ` em ${edu.field_of_study}` : ""}</p>
+                              <p className="text-xs text-muted-foreground">{edu.institution}</p>
+                              <p className="mt-0.5 text-[11px] text-muted-foreground/70">
+                                {formatDate(edu.start_date)} — {formatDate(edu.end_date) || "Em andamento"}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Skills */}
+                    {candidateDetails.skills.length > 0 && (
+                      <div>
+                        <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          <Award className="h-4 w-4" /> Habilidades
+                        </h3>
+                        <div className="flex flex-wrap gap-1.5">
+                          {candidateDetails.skills.map((skill) => (
+                            <Badge key={skill.id} variant="secondary">
+                              {skill.skill_name}
+                              {skill.proficiency_level && <span className="ml-1 text-muted-foreground/70">· {skill.proficiency_level}</span>}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Certifications */}
+                    {candidateDetails.certifications.length > 0 && (
+                      <div>
+                        <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          <Award className="h-4 w-4" /> Certificações
+                        </h3>
+                        <div className="space-y-2">
+                          {candidateDetails.certifications.map((cert) => (
+                            <div key={cert.id} className="rounded-lg border border-border bg-card p-3">
+                              <p className="text-sm font-semibold text-foreground">{cert.name}</p>
+                              {cert.issuing_organization && <p className="text-xs text-muted-foreground">{cert.issuing_organization}</p>}
+                              {cert.issue_date && <p className="text-[11px] text-muted-foreground/70">{formatDate(cert.issue_date)}</p>}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Languages */}
+                    {candidateDetails.languages.length > 0 && (
+                      <div>
+                        <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          <Languages className="h-4 w-4" /> Idiomas
+                        </h3>
+                        <div className="flex flex-wrap gap-1.5">
+                          {candidateDetails.languages.map((lang) => (
+                            <Badge key={lang.id} variant="secondary">
+                              {lang.language}
+                              {lang.proficiency && <span className="ml-1 text-muted-foreground/70">· {lang.proficiency}</span>}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Empty state if no data */}
+                    {!candidateDetails.profile?.phone && !candidateDetails.profile?.city && candidateDetails.experience.length === 0 && candidateDetails.education.length === 0 && candidateDetails.skills.length === 0 && !candidateDetails.profile?.resume_url && (
+                      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
+                        <UserCircle className="mb-3 h-10 w-10 text-muted-foreground/40" />
+                        <h3 className="font-heading text-base font-bold text-foreground">Perfil incompleto</h3>
+                        <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+                          O candidato ainda não preencheu todas as informações do perfil.
+                        </p>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                  </div>
+                )}
+              </TabsContent>
 
               {/* AI Analysis Tab */}
               <TabsContent value="analise" className="space-y-4 pt-2">

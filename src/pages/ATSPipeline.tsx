@@ -1210,51 +1210,191 @@ const ATSPipeline = () => {
 
               {/* Assessment Tab */}
               <TabsContent value="avaliacao" className="space-y-4 pt-2">
-                {selectedApp.assessment && selectedApp.assessment.score_total > 0 ? (
-                  <>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="rounded-lg border border-border p-3">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Perfil Profissional</p>
-                        <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(selectedApp.assessment.score_profissional)}`}>
-                          {selectedApp.assessment.score_profissional}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                {(() => {
+                  const evalData = (selectedApp as any).evaluation_data;
+                  if (!evalData || !evalData.questions) {
+                    return (
+                      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
+                        <ClipboardList className="mb-3 h-10 w-10 text-muted-foreground/40" />
+                        <h3 className="font-heading text-base font-bold text-foreground">Avaliação não realizada</h3>
+                        <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+                          O candidato ainda não realizou a avaliação rápida para esta vaga.
                         </p>
                       </div>
-                      <div className="rounded-lg border border-border p-3">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Habilidades</p>
-                        <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(selectedApp.assessment.score_habilidades)}`}>
-                          {selectedApp.assessment.score_habilidades}<span className="text-sm font-normal text-muted-foreground">/100</span>
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-border p-3">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Comportamento</p>
-                        <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(selectedApp.assessment.score_comportamento)}`}>
-                          {selectedApp.assessment.score_comportamento}<span className="text-sm font-normal text-muted-foreground">/100</span>
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-accent bg-accent/5 p-3">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Score Total</p>
-                        <p className="mt-1 font-heading text-2xl font-bold text-accent">
-                          {selectedApp.assessment.score_total}<span className="text-sm font-normal text-muted-foreground">/100</span>
-                        </p>
-                      </div>
-                    </div>
+                    );
+                  }
 
-                    <div className="rounded-lg border border-border bg-secondary/50 p-4">
-                      <p className="text-sm font-medium text-foreground">
-                        Recomendação: <span className="text-accent">{selectedApp.assessment.recommendation}</span>
-                      </p>
-                      <p className="mt-1 text-sm text-muted-foreground">{selectedApp.assessment.profile_summary}</p>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
-                    <ClipboardList className="mb-3 h-10 w-10 text-muted-foreground/40" />
-                    <h3 className="font-heading text-base font-bold text-foreground">Avaliação não realizada</h3>
-                    <p className="mt-1 max-w-xs text-sm text-muted-foreground">
-                      O candidato ainda não preencheu o formulário de avaliação rápida de perfil.
-                    </p>
-                  </div>
-                )}
+                  const scores = evalData.scores || {};
+                  const aiAnalysis = evalData.ai_analysis;
+                  const statusLabel = evalData.status === "timeout" ? "Encerrada por tempo" : "Finalizada";
+                  const statusColor = evalData.status === "timeout" ? "text-[hsl(38,92%,50%)]" : "text-[hsl(142,71%,45%)]";
+
+                  const getLevel = (score: number) => {
+                    if (score >= 85) return "Excelente";
+                    if (score >= 70) return "Bom";
+                    if (score >= 50) return "Moderado";
+                    return "Baixo";
+                  };
+
+                  const RECO_LABELS: Record<string, string> = {
+                    forte_para_entrevista: "Forte para Entrevista",
+                    bom_potencial: "Bom Potencial – Avaliar em Entrevista",
+                    perfil_promissor: "Perfil Promissor – Validação Técnica Necessária",
+                    baixa_aderencia: "Baixa Aderência",
+                  };
+
+                  return (
+                    <>
+                      {/* Status */}
+                      <div className="flex items-center justify-between rounded-xl border border-border bg-secondary/30 p-3">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className={`h-4 w-4 ${statusColor}`} />
+                          <span className={`text-sm font-semibold ${statusColor}`}>{statusLabel}</span>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {evalData.questions_answered}/{evalData.questions_total} respondidas · {evalData.time_used_seconds}s usado
+                        </span>
+                      </div>
+
+                      {/* Scores */}
+                      {scores.total != null && (
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="rounded-lg border border-border p-3">
+                            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Score Total</p>
+                            <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(scores.total)}`}>
+                              {scores.total}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                            </p>
+                            <span className="text-[10px] text-muted-foreground">{getLevel(scores.total)}</span>
+                          </div>
+                          <div className="rounded-lg border border-border p-3">
+                            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Sob Pressão</p>
+                            <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(scores.pressure)}`}>
+                              {scores.pressure}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-border p-3">
+                            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Comportamental</p>
+                            <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(scores.behavioral)}`}>
+                              {scores.behavioral}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-border p-3">
+                            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Prático</p>
+                            <p className={`mt-1 font-heading text-2xl font-bold ${getScoreColor(scores.practical)}`}>
+                              {scores.practical}<span className="text-sm font-normal text-muted-foreground">/100</span>
+                            </p>
+                            <span className="text-[10px] text-muted-foreground">
+                              {evalData.practical_correct}/{evalData.practical_total} corretas
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* AI Analysis */}
+                      {aiAnalysis && (
+                        <div className="space-y-3">
+                          <div className="rounded-xl border border-border bg-card p-4">
+                            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Análise IA da Avaliação</p>
+                            <p className="text-sm text-foreground">{aiAnalysis.summary}</p>
+                            {aiAnalysis.recommendation_text && (
+                              <p className="mt-2 text-sm font-medium text-primary">
+                                {RECO_LABELS[aiAnalysis.recommendation] || aiAnalysis.recommendation}: {aiAnalysis.recommendation_text}
+                              </p>
+                            )}
+                          </div>
+
+                          {aiAnalysis.strengths?.length > 0 && (
+                            <div>
+                              <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold uppercase text-[hsl(142,71%,45%)]">
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Pontos Fortes
+                              </p>
+                              {aiAnalysis.strengths.map((s: string, i: number) => (
+                                <div key={i} className="mb-1 flex items-start gap-2 rounded-md bg-[hsl(142,71%,45%)]/5 px-3 py-2 text-sm text-foreground">
+                                  <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(142,71%,45%)]" />{s}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {aiAnalysis.weaknesses?.length > 0 && (
+                            <div>
+                              <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold uppercase text-[hsl(38,92%,50%)]">
+                                <AlertTriangle className="h-3.5 w-3.5" /> Pontos de Atenção
+                              </p>
+                              {aiAnalysis.weaknesses.map((w: string, i: number) => (
+                                <div key={i} className="mb-1 flex items-start gap-2 rounded-md bg-[hsl(38,92%,50%)]/5 px-3 py-2 text-sm text-foreground">
+                                  <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(38,92%,50%)]" />{w}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Full question list */}
+                      {evalData.question_details && (
+                        <details className="rounded-xl border border-border bg-card">
+                          <summary className="cursor-pointer p-3 text-sm font-semibold text-foreground hover:bg-secondary/30">
+                            Ver todas as {evalData.questions_total} perguntas e respostas
+                          </summary>
+                          <div className="space-y-3 border-t border-border p-3">
+                            {evalData.question_details.map((q: any) => {
+                              const userOpt = q.options?.find((o: any) => o.value === q.user_answer);
+                              const correctOpt = q.correct_answer ? q.options?.find((o: any) => o.value === q.correct_answer) : null;
+                              return (
+                                <div key={q.id} className="rounded-lg border border-border/50 bg-background p-3">
+                                  <div className="mb-2 flex items-center justify-between">
+                                    <span className="text-xs font-medium text-foreground">Q{q.id}</span>
+                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                                      q.type === "behavioral" ? "bg-[hsl(280,60%,50%)]/10 text-[hsl(280,60%,50%)]" : "bg-primary/10 text-primary"
+                                    }`}>
+                                      {q.type === "behavioral" ? "Comportamental" : "Prática"}
+                                    </span>
+                                  </div>
+                                  <p className="mb-2 text-sm text-foreground">{q.text}</p>
+                                  <div className="space-y-1">
+                                    {q.options?.map((opt: any) => {
+                                      const isUser = opt.value === q.user_answer;
+                                      const isCorrect = opt.value === q.correct_answer;
+                                      let bg = "bg-transparent";
+                                      if (isUser && q.type === "practical") {
+                                        bg = q.is_correct ? "bg-[hsl(142,71%,45%)]/10" : "bg-destructive/10";
+                                      } else if (isUser) {
+                                        bg = "bg-primary/10";
+                                      } else if (isCorrect) {
+                                        bg = "bg-[hsl(142,71%,45%)]/5";
+                                      }
+                                      return (
+                                        <div key={opt.value} className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-xs ${bg}`}>
+                                          <span className="font-mono font-bold text-muted-foreground">{opt.value.toUpperCase()}</span>
+                                          <span className="flex-1 text-foreground">{opt.label}</span>
+                                          {isUser && <span className="text-[10px] font-medium text-primary">← escolhida</span>}
+                                          {isCorrect && !isUser && <span className="text-[10px] font-medium text-[hsl(142,71%,45%)]">✓ correta</span>}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                  {!q.answered && (
+                                    <p className="mt-1 text-[10px] text-muted-foreground">Não respondida</p>
+                                  )}
+                                  {q.type === "behavioral" && q.answered && (
+                                    <p className="mt-1 text-[10px] text-muted-foreground">Score da resposta: {q.answer_score}/100</p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </details>
+                      )}
+
+                      {!scores.total && !aiAnalysis && (
+                        <div className="rounded-lg bg-muted p-3 text-center text-xs text-muted-foreground">
+                          Análise IA pendente. A avaliação será processada em breve.
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </TabsContent>
 
               {/* Info Tab */}

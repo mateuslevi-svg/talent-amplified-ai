@@ -1041,11 +1041,12 @@ const ATSPipeline = () => {
                         </div>
                       )}
 
+                      <Button variant="outline" size="sm" onClick={runAiAnalysis} disabled={analyzing} className="w-full">
                         {analyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                         {comprehensive ? "Reanalisar com IA" : "Analisar com IA Completa"}
                       </Button>
                     </>
-                  );
+
                 })() : (
                   <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
                     <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">

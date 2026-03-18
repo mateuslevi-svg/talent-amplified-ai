@@ -8,31 +8,37 @@ import KpiCard from "@/components/dashboard/KpiCard";
 import CandidatosPorVagaChart from "@/components/dashboard/CandidatosPorVagaChart";
 import PipelineFunnel from "@/components/dashboard/PipelineFunnel";
 import RankingTalentos from "@/components/dashboard/RankingTalentos";
+import { Loader2, AlertTriangle } from "lucide-react";
 
 const DashboardRH = () => {
-  const { roles, loading } = useAuth();
-  const isEmpresa = roles.includes("empresa") || roles.includes("admin");
-  const { data: companyId } = useCompanyId();
+  const { isEmpresa } = useAuth();
+  const { data: companyId, isLoading: companyLoading, error: companyError } = useCompanyId();
 
-  const { data: stats } = useQuery({
+  const { data: stats, isLoading: statsLoading, error: statsError } = useQuery({
     queryKey: ["dashboard-stats", companyId],
     enabled: isEmpresa && !!companyId,
     staleTime: 2 * 60 * 1000,
     queryFn: async () => {
-      const { data: jobs } = await supabase
+      const { data: jobs, error: jobsError } = await supabase
         .from("jobs")
         .select("id, title, status")
         .eq("company_id", companyId!);
+
+      if (jobsError) {
+        console.error("[Dashboard] Jobs query error:", jobsError.message);
+        throw jobsError;
+      }
 
       const openJobs = jobs?.filter(j => j.status === "publicada") || [];
       const jobIds = jobs?.map(j => j.id) || [];
 
       let totalApps = 0;
       if (jobIds.length > 0) {
-        const { count } = await supabase
+        const { count, error: appsError } = await supabase
           .from("applications")
           .select("id", { count: "exact", head: true })
           .in("job_id", jobIds);
+        if (appsError) console.warn("[Dashboard] Apps count error:", appsError.message);
         totalApps = count || 0;
       }
 
@@ -44,24 +50,48 @@ const DashboardRH = () => {
     },
   });
 
-  if (loading) {
+  const isLoading = companyLoading || statsLoading;
+  const error = companyError || statsError;
+
+  if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
         <PortalHeader />
-        <div className="container py-16 text-center">
-          <p className="text-muted-foreground">Carregando...</p>
+        <div className="container flex items-center justify-center py-20">
+          <div className="flex flex-col items-center gap-3">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground">Carregando dashboard...</p>
+          </div>
         </div>
       </div>
     );
   }
 
-  if (!isEmpresa) {
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background">
+        <PortalHeader />
+        <div className="container flex items-center justify-center py-20">
+          <div className="text-center">
+            <AlertTriangle className="mx-auto mb-3 h-10 w-10 text-destructive/60" />
+            <h2 className="font-heading text-lg font-bold text-foreground">Erro ao carregar dashboard</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{(error as Error).message || "Tente recarregar a página."}</p>
+            <button onClick={() => window.location.reload()} className="mt-4 inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">
+              Recarregar
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!companyId) {
     return (
       <div className="min-h-screen bg-background">
         <PortalHeader />
         <div className="container py-16 text-center">
-          <h1 className="font-heading text-2xl font-bold text-foreground">Acesso Restrito</h1>
-          <p className="mt-2 text-muted-foreground">Dashboard exclusivo para empresas.</p>
+          <h1 className="font-heading text-2xl font-bold text-foreground">Nenhuma empresa vinculada</h1>
+          <p className="mt-2 text-muted-foreground">Seu perfil não está associado a uma empresa. Entre em contato com o administrador.</p>
         </div>
       </div>
     );

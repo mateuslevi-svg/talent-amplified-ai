@@ -860,15 +860,30 @@ const ATSPipeline = () => {
                             ))}
                           </div>
 
-                          {/* Resume parse status */}
-                          {analysis.resume_parse_status && analysis.resume_parse_status !== "parsed" && (
-                            <div className="mt-3 flex items-center gap-2 rounded-md bg-[hsl(38,92%,50%)]/10 px-3 py-2 text-xs text-[hsl(38,92%,50%)]">
+                          {/* Resume extraction status */}
+                          {analysis.resume_parse_status === "parsed" && analysis.resume_text_extracted && (
+                            <div className="mt-3 flex items-center gap-2 rounded-md bg-[hsl(142,71%,45%)]/10 px-3 py-2 text-xs text-[hsl(142,71%,45%)]">
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                              Currículo lido com sucesso
+                              {analysis.extraction_method === "ai_multimodal" && " (OCR/IA)"}
+                            </div>
+                          )}
+                          {analysis.resume_parse_status && !analysis.resume_text_extracted && analysis.resume_parse_status !== "not_available" && (
+                            <div className="mt-3 flex items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
                               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                              {analysis.resume_parse_status === "not_available"
-                                ? "Currículo não disponível — análise baseada nos dados do perfil"
-                                : analysis.resume_parse_status === "parse_failed"
-                                ? "Não foi possível extrair texto do currículo — score de contexto pode ser impreciso"
-                                : "Falha na leitura do currículo — análise parcial"}
+                              {analysis.resume_parse_status === "parse_failed" || analysis.resume_parse_status === "parse_error"
+                                ? "Falha na leitura do currículo — candidato NÃO foi penalizado por isso"
+                                : analysis.resume_parse_status === "download_failed"
+                                ? "Não foi possível baixar o currículo — análise baseada nos dados do perfil"
+                                : analysis.resume_parse_status === "low_quality"
+                                ? "Extração parcial do currículo — análise pode estar incompleta"
+                                : "Currículo não disponível — análise baseada nos dados do perfil"}
+                            </div>
+                          )}
+                          {analysis.resume_parse_status === "not_available" && (
+                            <div className="mt-3 flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                              Currículo não anexado — análise baseada nos dados do perfil
                             </div>
                           )}
 

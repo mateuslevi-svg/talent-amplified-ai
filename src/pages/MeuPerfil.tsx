@@ -372,9 +372,10 @@ const MeuPerfil = () => {
           {step === 0 && (
             <div className="space-y-5">
               <h2 className="font-heading text-lg font-semibold text-foreground">Dados Pessoais</h2>
+              <p className="text-xs text-muted-foreground">Campos com <span className="text-destructive">*</span> são obrigatórios para se candidatar.</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>Nome completo</Label>
+                  <Label>Nome completo <span className="text-destructive">*</span></Label>
                   <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Seu nome" />
                 </div>
                 <div className="space-y-2">
@@ -382,7 +383,7 @@ const MeuPerfil = () => {
                   <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(11) 99999-9999" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Cidade</Label>
+                  <Label>Cidade <span className="text-destructive">*</span></Label>
                   <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="São Paulo, SP" />
                 </div>
                 <div className="space-y-2">
@@ -394,16 +395,16 @@ const MeuPerfil = () => {
                   <Input value={portfolioUrl} onChange={(e) => setPortfolioUrl(e.target.value)} placeholder="https://..." />
                 </div>
                 <div className="space-y-2">
-                  <Label>WhatsApp</Label>
+                  <Label>WhatsApp <span className="text-destructive">*</span></Label>
                   <Input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="(88) 99999-9999" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Instagram</Label>
+                  <Label>Instagram <span className="text-destructive">*</span></Label>
                   <Input value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="@seuinstagram" />
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Sobre você</Label>
+                <Label>Sobre você <span className="text-destructive">*</span></Label>
                 <Textarea value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Conte um pouco sobre sua trajetória profissional..." rows={4} />
               </div>
             </div>

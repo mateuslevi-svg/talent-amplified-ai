@@ -95,8 +95,8 @@ const MeuPerfil = () => {
         setPortfolioUrl(profile.portfolio_url || "");
         setBio(profile.bio || "");
         setResumeUrl(profile.resume_url || null);
-        setWhatsapp((profile as any).whatsapp || "");
-        setInstagram((profile as any).instagram || "");
+        setWhatsapp(profile.whatsapp || "");
+        setInstagram(profile.instagram || "");
       }
 
       const { data: eduData } = await supabase.from("candidate_education").select("*").eq("user_id", user.id);

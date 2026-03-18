@@ -26,7 +26,7 @@ const STAGES = [
   { id: "contratado", label: "Contratado", color: "bg-[hsl(142,71%,45%)]" },
 ] as const;
 
-type StageId = (typeof STAGES)[number]["id"];
+type StageId = (typeof STAGES)[number]["id"] | "reprovado";
 
 interface AiAnalysis {
   score: number;

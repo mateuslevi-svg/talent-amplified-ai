@@ -364,6 +364,14 @@ const MeuPerfil = () => {
                   <Label>Portfólio</Label>
                   <Input value={portfolioUrl} onChange={(e) => setPortfolioUrl(e.target.value)} placeholder="https://..." />
                 </div>
+                <div className="space-y-2">
+                  <Label>WhatsApp</Label>
+                  <Input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="(88) 99999-9999" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Instagram</Label>
+                  <Input value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="@seuinstagram" />
+                </div>
               </div>
               <div className="space-y-2">
                 <Label>Sobre você</Label>

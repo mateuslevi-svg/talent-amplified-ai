@@ -16,7 +16,30 @@ const JobDetail = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: job, isLoading } = useJobById(id);
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [applyOpen, setApplyOpen] = useState(false);
+
+  // Check if user already applied
+  const { data: hasApplied } = useQuery({
+    queryKey: ["has-applied", id, user?.id],
+    enabled: !!id && !!user?.id,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("applications")
+        .select("id")
+        .eq("job_id", id!)
+        .eq("candidate_id", user!.id)
+        .maybeSingle();
+      return !!data;
+    },
+  });
+
+  const handleApplyClose = (open: boolean) => {
+    setApplyOpen(open);
+    if (!open) {
+      queryClient.invalidateQueries({ queryKey: ["has-applied", id, user?.id] });
+    }
+  };
 
   // Auto-open application modal when redirected back after completing profile
   useEffect(() => {

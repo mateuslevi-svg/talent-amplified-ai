@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList, Filter, UserCircle, FileText, Download, ExternalLink, Mail, Phone, MapPin, Linkedin, Globe, GraduationCap, Briefcase, Award, Languages, BarChart3, AlertCircle } from "lucide-react";
+import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList, Filter, UserCircle, FileText, Download, ExternalLink, Mail, Phone, MapPin, Linkedin, Globe, GraduationCap, Briefcase, Award, Languages, BarChart3, AlertCircle, ArrowRight, Ban, Database, ChevronDown } from "lucide-react";
 import { getScoreBadge, isAiComprehensive, isEnterpriseV2, getSeniorityLabel, getAnalysisTypeLabel, type AiComprehensiveAnalysis } from "@/lib/skillScore";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +26,7 @@ const STAGES = [
   { id: "contratado", label: "Contratado", color: "bg-[hsl(142,71%,45%)]" },
 ] as const;
 
-type StageId = (typeof STAGES)[number]["id"];
+type StageId = (typeof STAGES)[number]["id"] | "reprovado";
 
 interface AiAnalysis {
   score: number;
@@ -590,26 +590,168 @@ const ATSPipeline = () => {
             </DialogTitle>
           </DialogHeader>
 
-          {selectedApp && (
-            <Tabs defaultValue="perfil" className="mt-2">
-              <TabsList className="w-full">
-                <TabsTrigger value="perfil" className="flex-1">
-                  <UserCircle className="mr-1.5 h-3.5 w-3.5" />
-                  Perfil
-                </TabsTrigger>
-                <TabsTrigger value="analise" className="flex-1">
-                  <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                  Análise IA
-                </TabsTrigger>
-                <TabsTrigger value="avaliacao" className="flex-1">
-                  <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
-                  Avaliação
-                </TabsTrigger>
-                <TabsTrigger value="info" className="flex-1">Info</TabsTrigger>
-                <TabsTrigger value="notas" className="flex-1">
-                  Notas ({selectedApp.notes.length})
-                </TabsTrigger>
-              </TabsList>
+          {selectedApp && (() => {
+            const currentStageIndex = STAGES.findIndex(s => s.id === selectedApp.stage);
+            const currentStage = STAGES[currentStageIndex];
+            const nextStage = currentStageIndex < STAGES.length - 1 ? STAGES[currentStageIndex + 1] : null;
+            const isRejected = selectedApp.stage === ("reprovado" as any);
+
+            const handleAdvance = () => {
+              if (!nextStage) return;
+              moveCandidate(selectedApp.id, nextStage.id);
+              setSelectedApp({ ...selectedApp, stage: nextStage.id });
+            };
+
+            const handleReject = () => {
+              moveCandidate(selectedApp.id, "reprovado" as any);
+              setSelectedApp({ ...selectedApp, stage: "reprovado" as any });
+            };
+
+            const handleTalentBank = async () => {
+              // Move to reprovado and add a note about talent bank
+              const { error } = await supabase
+                .from("applications")
+                .update({ stage: "reprovado" as any, updated_at: new Date().toISOString() })
+                .eq("id", selectedApp.id);
+              if (error) { toast.error("Erro ao mover candidato"); return; }
+
+              // Add talent bank note
+              if (user) {
+                await supabase.from("application_notes").insert({
+                  application_id: selectedApp.id,
+                  author_id: user.id,
+                  content: "📋 Candidato movido para Banco de Talentos — perfil interessante para futuras oportunidades.",
+                });
+              }
+
+              toast.success("Candidato movido para Banco de Talentos");
+              queryClient.invalidateQueries({ queryKey: ["ats-applications"] });
+              setSelectedApp({ ...selectedApp, stage: "reprovado" as any });
+            };
+
+            return (
+              <>
+                {/* Action Guide */}
+                <div className="rounded-xl border border-border bg-secondary/30 p-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className={`h-2 w-2 rounded-full ${currentStage?.color || "bg-muted-foreground"}`} />
+                      <span className="text-xs font-semibold text-foreground">
+                        Etapa atual: {currentStage?.label || selectedApp.stage}
+                      </span>
+                    </div>
+                    {selectedApp.ai_score != null && selectedApp.ai_score > 0 && (() => {
+                      const badge = getScoreBadge(selectedApp.ai_score);
+                      return (
+                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.className}`}>
+                          Score: {selectedApp.ai_score}%
+                        </span>
+                      );
+                    })()}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {/* Advance to next stage */}
+                    {nextStage && !isRejected && (
+                      <Button
+                        size="sm"
+                        onClick={handleAdvance}
+                        className="gap-1.5"
+                      >
+                        <ArrowRight className="h-3.5 w-3.5" />
+                        Aprovar → {nextStage.label}
+                      </Button>
+                    )}
+
+                    {isRejected && (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          moveCandidate(selectedApp.id, "candidatura_recebida");
+                          setSelectedApp({ ...selectedApp, stage: "candidatura_recebida" });
+                        }}
+                        className="gap-1.5"
+                      >
+                        <ArrowRight className="h-3.5 w-3.5" />
+                        Reativar candidatura
+                      </Button>
+                    )}
+
+                    {/* Talent Bank */}
+                    {!isRejected && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleTalentBank}
+                        className="gap-1.5 border-primary/30 text-primary hover:bg-primary/5"
+                      >
+                        <Database className="h-3.5 w-3.5" />
+                        Banco de Talentos
+                      </Button>
+                    )}
+
+                    {/* Reject */}
+                    {!isRejected && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleReject}
+                        className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/5"
+                      >
+                        <Ban className="h-3.5 w-3.5" />
+                        Reprovar
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Quick jump to any stage */}
+                  <details className="mt-2">
+                    <summary className="flex cursor-pointer items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground">
+                      <ChevronDown className="h-3 w-3" />
+                      Mover para outra etapa
+                    </summary>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {[...STAGES, { id: "reprovado" as const, label: "Reprovado", color: "bg-destructive" }].map((stage) => (
+                        <button
+                          key={stage.id}
+                          disabled={stage.id === selectedApp.stage}
+                          onClick={() => {
+                            moveCandidate(selectedApp.id, stage.id as StageId);
+                            setSelectedApp({ ...selectedApp, stage: stage.id });
+                          }}
+                          className={`flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium transition-colors ${
+                            stage.id === selectedApp.stage
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
+                          }`}
+                        >
+                          <div className={`h-1.5 w-1.5 rounded-full ${stage.color}`} />
+                          {stage.label}
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                </div>
+
+                <Tabs defaultValue="perfil" className="mt-2">
+                  <TabsList className="w-full">
+                    <TabsTrigger value="perfil" className="flex-1">
+                      <UserCircle className="mr-1.5 h-3.5 w-3.5" />
+                      Perfil
+                    </TabsTrigger>
+                    <TabsTrigger value="analise" className="flex-1">
+                      <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                      Análise IA
+                    </TabsTrigger>
+                    <TabsTrigger value="avaliacao" className="flex-1">
+                      <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
+                      Avaliação
+                    </TabsTrigger>
+                    <TabsTrigger value="info" className="flex-1">Info</TabsTrigger>
+                    <TabsTrigger value="notas" className="flex-1">
+                      Notas ({selectedApp.notes.length})
+                    </TabsTrigger>
+                  </TabsList>
 
               {/* Profile Tab */}
               <TabsContent value="perfil" className="space-y-5 pt-2">
@@ -1262,30 +1404,6 @@ const ATSPipeline = () => {
                   </div>
                 )}
 
-                {/* Move Stage */}
-                <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Mover para etapa</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {STAGES.map((stage) => (
-                      <button
-                        key={stage.id}
-                        disabled={stage.id === selectedApp.stage}
-                        onClick={() => {
-                          moveCandidate(selectedApp.id, stage.id);
-                          setSelectedApp({ ...selectedApp, stage: stage.id });
-                        }}
-                        className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                          stage.id === selectedApp.stage
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
-                        }`}
-                      >
-                        <div className={`h-1.5 w-1.5 rounded-full ${stage.color}`} />
-                        {stage.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </TabsContent>
 
               {/* Notes Tab */}
@@ -1316,7 +1434,9 @@ const ATSPipeline = () => {
                 </div>
               </TabsContent>
             </Tabs>
-          )}
+              </>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>

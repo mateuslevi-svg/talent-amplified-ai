@@ -314,6 +314,21 @@ IMPORTANTE:
 - Se o currículo teve falha de leitura, NÃO penalize o candidato por isso. Avalie com dados disponíveis.
 
 ═══════════════════════════════════
+REGRAS DE INTERPRETAÇÃO DE EXPERIÊNCIA
+═══════════════════════════════════
+OBRIGATÓRIO — siga estas regras ao avaliar experiência profissional:
+
+1. EXPERIÊNCIA EMPREENDEDORA É VÁLIDA: Cargos como Fundador, CEO, Sócio, Cofundador, Diretor, Owner, Proprietário, Consultor independente, Freelancer devem ser considerados experiência profissional REAL e de alto nível.
+
+2. VALORIZAR LIDERANÇA E EMPREENDEDORISMO: Se o candidato fundou, liderou ou gerenciou uma empresa, projeto ou equipe, isso demonstra habilidades avançadas de gestão, tomada de decisão, responsabilidade e visão estratégica. Deve receber pontuação ALTA no pilar de experiência.
+
+3. NÃO PENALIZAR ausência de vínculo CLT formal. Experiência por projetos, freelance, consultoria, empreendedorismo próprio e trabalho autônomo são igualmente válidos.
+
+4. EXPERIÊNCIA POR PROJETOS conta: Se o candidato executou projetos relevantes (mesmo sem vínculo empregatício formal), considerar como experiência prática válida.
+
+5. CONTEXTO importa mais que formato: Avalie O QUE o candidato fez e OS RESULTADOS que alcançou, não o tipo de contrato ou vínculo.
+
+═══════════════════════════════════
 DADOS DA VAGA
 ═══════════════════════════════════
 - Título: ${job.title}
@@ -361,7 +376,7 @@ Avalie o candidato em 5 pilares:
 
 1. SKILLS DA VAGA (peso 30%): Compare as skills exigidas pela vaga com as respostas de autoavaliação e skills cadastradas.
 
-2. EXPERIÊNCIA PROFISSIONAL (peso 25%): Analise se os cargos anteriores, tempo de experiência e contexto do setor são aderentes à vaga.
+2. EXPERIÊNCIA PROFISSIONAL (peso 25%): Analise se os cargos anteriores, tempo de experiência e contexto do setor são aderentes à vaga. LEMBRE-SE: experiência empreendedora, como fundador/CEO/consultor, é experiência avançada e válida. Não penalize ausência de CLT.
 
 3. FORMAÇÃO E CURSOS (peso 10%): Avalie se a formação acadêmica e certificações são compatíveis com a vaga.
 

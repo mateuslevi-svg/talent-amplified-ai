@@ -82,14 +82,8 @@ const MeuPerfil = () => {
   const [assessmentCompleted, setAssessmentCompleted] = useState(false);
   const [assessmentScores, setAssessmentScores] = useState<ReturnType<typeof calculateScores> | null>(null);
 
-  const redirectAfterComplete =
-    typeof location.state === "object" && location.state && "redirectAfterComplete" in location.state
-      ? String((location.state as { redirectAfterComplete?: string }).redirectAfterComplete || "/")
-      : null;
-  const cameFromProfileBlock =
-    typeof location.state === "object" && location.state && "fromProfileBlock" in location.state
-      ? Boolean((location.state as { fromProfileBlock?: boolean }).fromProfileBlock)
-      : false;
+  const redirectAfterComplete = searchParams.get("redirect");
+  const cameFromProfileBlock = searchParams.get("fromProfileBlock") === "true";
 
   // Auth redirect handled by ProtectedRoute in App.tsx
 

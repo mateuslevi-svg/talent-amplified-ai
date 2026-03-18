@@ -737,7 +737,7 @@ const ATSPipeline = () => {
                       Mover para outra etapa
                     </summary>
                     <div className="mt-2 flex flex-wrap gap-1">
-                      {[...STAGES, { id: "reprovado" as const, label: "Reprovado", color: "bg-destructive" }].map((stage) => (
+                      {STAGES.map((stage) => (
                         <button
                           key={stage.id}
                           disabled={stage.id === selectedApp.stage}

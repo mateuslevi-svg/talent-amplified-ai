@@ -112,6 +112,17 @@ const AssessmentQuiz = ({ questions, onComplete, loading }: AssessmentQuizProps)
     );
   }
 
+  // No questions loaded after loading finished
+  if (!loading && questions.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 text-center">
+        <AlertTriangle className="mb-3 h-8 w-8 text-destructive" />
+        <p className="text-sm font-semibold text-foreground">Erro ao gerar avaliação</p>
+        <p className="mt-1 text-xs text-muted-foreground">Não foi possível carregar as perguntas. Feche o modal e tente novamente.</p>
+      </div>
+    );
+  }
+
   // Pre-start screen
   if (!started) {
     return (

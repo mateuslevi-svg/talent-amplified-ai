@@ -154,51 +154,80 @@ const MeuPerfil = () => {
     if (!user) return;
     if (!silent) setSaving(true);
     try {
-      await supabase.from("profiles").update({
-        full_name: fullName,
-        phone,
-        city,
-        linkedin_url: linkedinUrl,
-        portfolio_url: portfolioUrl,
-        bio,
-        resume_url: resumeUrl,
-        whatsapp,
-        instagram,
+      const { error: profileError } = await supabase.from("profiles").update({
+        full_name: fullName || null,
+        phone: phone || null,
+        city: city || null,
+        linkedin_url: linkedinUrl || null,
+        portfolio_url: portfolioUrl || null,
+        bio: bio || null,
+        resume_url: resumeUrl || null,
+        whatsapp: whatsapp || null,
+        instagram: instagram || null,
         updated_at: new Date().toISOString(),
-      } as any).eq("id", user.id);
+      }).eq("id", user.id);
 
-      await supabase.from("candidate_education").delete().eq("user_id", user.id);
+      if (profileError) {
+        console.error("Profile update error:", profileError);
+        throw new Error("Erro ao salvar dados pessoais: " + profileError.message);
+      }
+
+      const { error: delEduError } = await supabase.from("candidate_education").delete().eq("user_id", user.id);
+      if (delEduError) console.error("Delete education error:", delEduError);
+
       if (educations.length > 0) {
-        await supabase.from("candidate_education").insert(
-          educations.map((e) => ({ institution: e.institution, degree: e.degree, field_of_study: e.field_of_study, start_date: e.start_date || null, end_date: e.end_date || null, user_id: user.id }))
-        );
+        const validEducations = educations.filter(e => e.institution.trim() && e.degree.trim());
+        if (validEducations.length > 0) {
+          const { error: eduError } = await supabase.from("candidate_education").insert(
+            validEducations.map((e) => ({ institution: e.institution, degree: e.degree, field_of_study: e.field_of_study || null, start_date: e.start_date || null, end_date: e.end_date || null, user_id: user.id }))
+          );
+          if (eduError) {
+            console.error("Education insert error:", eduError);
+            throw new Error("Erro ao salvar formação: " + eduError.message);
+          }
+        }
       }
 
-      await supabase.from("candidate_experience").delete().eq("user_id", user.id);
+      const { error: delExpError } = await supabase.from("candidate_experience").delete().eq("user_id", user.id);
+      if (delExpError) console.error("Delete experience error:", delExpError);
+
       if (experiences.length > 0) {
-        await supabase.from("candidate_experience").insert(
-          experiences.map((e) => ({ company_name: e.company_name, title: e.title, location: e.location || null, start_date: e.start_date || null, end_date: e.end_date || null, is_current: e.is_current, description: e.description || null, user_id: user.id }))
-        );
+        const validExperiences = experiences.filter(e => e.company_name.trim() && e.title.trim());
+        if (validExperiences.length > 0) {
+          const { error: expError } = await supabase.from("candidate_experience").insert(
+            validExperiences.map((e) => ({ company_name: e.company_name, title: e.title, location: e.location || null, start_date: e.start_date || null, end_date: e.end_date || null, is_current: e.is_current, description: e.description || null, user_id: user.id }))
+          );
+          if (expError) {
+            console.error("Experience insert error:", expError);
+            throw new Error("Erro ao salvar experiência: " + expError.message);
+          }
+        }
       }
 
-      await supabase.from("candidate_skills").delete().eq("user_id", user.id);
+      const { error: delSkillError } = await supabase.from("candidate_skills").delete().eq("user_id", user.id);
+      if (delSkillError) console.error("Delete skills error:", delSkillError);
+
       if (skills.length > 0) {
-        await supabase.from("candidate_skills").insert(
+        const { error: skillError } = await supabase.from("candidate_skills").insert(
           skills.map((s) => ({ user_id: user.id, skill_name: s }))
         );
+        if (skillError) console.error("Skills insert error:", skillError);
       }
 
-      await supabase.from("candidate_languages").delete().eq("user_id", user.id);
+      const { error: delLangError } = await supabase.from("candidate_languages").delete().eq("user_id", user.id);
+      if (delLangError) console.error("Delete languages error:", delLangError);
+
       if (languages.length > 0) {
-        await supabase.from("candidate_languages").insert(
+        const { error: langError } = await supabase.from("candidate_languages").insert(
           languages.map((l) => ({ language: l.language, proficiency: l.proficiency || null, user_id: user.id }))
         );
+        if (langError) console.error("Languages insert error:", langError);
       }
 
       if (!silent) toast.success("Perfil salvo com sucesso!");
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error saving profile:", err);
-      if (!silent) toast.error("Erro ao salvar perfil");
+      if (!silent) toast.error(err.message || "Erro ao salvar perfil");
     } finally {
       if (!silent) setSaving(false);
     }

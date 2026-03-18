@@ -180,7 +180,22 @@ const MeuPerfil = () => {
 
   const saveProfile = useCallback(async (silent = false) => {
     if (!user) return false;
-    if (!silent) setSaving(true);
+    if (!silent) {
+      setSaving(true);
+      const { success, errors: valErrors } = validateProfile({
+        fullName, phone, city, linkedinUrl, portfolioUrl, whatsapp, instagram, bio,
+      });
+      setValidationErrors(valErrors);
+      if (!success) {
+        toast.error("Corrija os campos destacados antes de salvar.");
+        setSaving(false);
+        // Navigate to personal data step if errors are there
+        if (valErrors.fullName || valErrors.city || valErrors.whatsapp || valErrors.instagram || valErrors.bio || valErrors.phone || valErrors.linkedinUrl || valErrors.portfolioUrl) {
+          setStep(0);
+        }
+        return false;
+      }
+    }
 
     try {
       const { error: profileError } = await supabase.from("profiles").upsert({

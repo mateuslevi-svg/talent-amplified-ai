@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { User, GraduationCap, Briefcase, Wrench, Upload, ClipboardList, ChevronRight, ChevronLeft, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,7 +41,6 @@ interface Experience {
 
 const MeuPerfil = () => {
   const { user, loading: authLoading } = useAuth();
-  const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -77,11 +75,7 @@ const MeuPerfil = () => {
   const [assessmentCompleted, setAssessmentCompleted] = useState(false);
   const [assessmentScores, setAssessmentScores] = useState<ReturnType<typeof calculateScores> | null>(null);
 
-  useEffect(() => {
-    if (!authLoading && !user) {
-      navigate("/login");
-    }
-  }, [authLoading, user, navigate]);
+  // Auth redirect handled by ProtectedRoute in App.tsx
 
   useEffect(() => {
     if (user) loadProfile();

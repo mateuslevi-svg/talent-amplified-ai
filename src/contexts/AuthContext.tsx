@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useRef, ReactNode, useCallback } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -9,6 +9,11 @@ interface AuthContextType {
   user: User | null;
   roles: AppRole[];
   loading: boolean;
+  /** True once initial session + roles have been resolved at least once */
+  initialized: boolean;
+  isEmpresa: boolean;
+  isCandidato: boolean;
+  isAdmin: boolean;
   signOut: () => Promise<void>;
 }
 
@@ -17,6 +22,10 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   roles: [],
   loading: true,
+  initialized: false,
+  isEmpresa: false,
+  isCandidato: false,
+  isAdmin: false,
   signOut: async () => {},
 });
 
@@ -27,56 +36,102 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [loading, setLoading] = useState(true);
+  const [initialized, setInitialized] = useState(false);
+  const initRef = useRef(false);
 
-  const fetchRoles = async (userId: string) => {
+  const fetchRoles = useCallback(async (userId: string): Promise<AppRole[]> => {
     try {
-      const { data } = await (supabase as any)
+      const { data, error } = await supabase
         .from("user_roles")
         .select("role")
         .eq("user_id", userId);
-      if (data) {
-        setRoles((data as { role: AppRole }[]).map((r) => r.role));
+      if (error) {
+        console.warn("[Auth] Failed to fetch roles:", error.message);
+        return [];
       }
-    } catch {
-      // Table may not exist yet
+      return (data || []).map((r) => r.role as AppRole);
+    } catch (err) {
+      console.warn("[Auth] Error fetching roles:", err);
+      return [];
     }
-  };
+  }, []);
 
   useEffect(() => {
+    // Prevent double initialization in StrictMode
+    if (initRef.current) return;
+    initRef.current = true;
+
+    let isMounted = true;
+
+    // 1. Set up listener FIRST (as per Supabase docs)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          await fetchRoles(session.user.id);
+      async (event, newSession) => {
+        console.log("[Auth] Event:", event);
+
+        if (!isMounted) return;
+
+        setSession(newSession);
+        setUser(newSession?.user ?? null);
+
+        if (newSession?.user) {
+          // Defer Supabase calls to avoid deadlock in auth callback
+          setTimeout(async () => {
+            if (!isMounted) return;
+            const fetchedRoles = await fetchRoles(newSession.user.id);
+            if (isMounted) {
+              setRoles(fetchedRoles);
+              setLoading(false);
+              setInitialized(true);
+            }
+          }, 0);
         } else {
           setRoles([]);
+          setLoading(false);
+          setInitialized(true);
         }
-        setLoading(false);
       }
     );
 
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        await fetchRoles(session.user.id);
+    // 2. Then check existing session
+    supabase.auth.getSession().then(async ({ data: { session: existingSession } }) => {
+      if (!isMounted) return;
+
+      // Only process if no auth event has already handled this
+      if (existingSession?.user) {
+        setSession(existingSession);
+        setUser(existingSession.user);
+        const fetchedRoles = await fetchRoles(existingSession.user.id);
+        if (isMounted) {
+          setRoles(fetchedRoles);
+          setLoading(false);
+          setInitialized(true);
+        }
+      } else if (!initialized) {
+        setLoading(false);
+        setInitialized(true);
       }
-      setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
-  }, []);
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
+    console.log("[Auth] Signing out");
     await supabase.auth.signOut();
     setSession(null);
     setUser(null);
     setRoles([]);
-  };
+  }, []);
+
+  const isAdmin = roles.includes("admin");
+  const isEmpresa = roles.includes("empresa") || isAdmin;
+  const isCandidato = roles.includes("candidato");
 
   return (
-    <AuthContext.Provider value={{ session, user, roles, loading, signOut }}>
+    <AuthContext.Provider value={{ session, user, roles, loading, initialized, isEmpresa, isCandidato, isAdmin, signOut }}>
       {children}
     </AuthContext.Provider>
   );

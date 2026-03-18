@@ -6,13 +6,13 @@ import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/NotificationBell";
 
 const PortalHeader = () => {
-  const { user, roles, loading, signOut } = useAuth();
+  const { user, isEmpresa, isCandidato, loading, initialized, signOut } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const isEmpresa = roles.includes("empresa") || roles.includes("admin");
-  const isCandidato = roles.includes("candidato");
   const isLoggedIn = !!user;
+  // Only show role-specific nav items once auth is fully resolved
+  const showRoleNav = initialized && !loading;
 
   const handleSignOut = async () => {
     await signOut();
@@ -39,28 +39,28 @@ const PortalHeader = () => {
         <nav className="hidden items-center gap-6 md:flex">
           <Link to="/" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Vagas</Link>
           <Link to="/sobre" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Sobre</Link>
-          {isEmpresa && (
+          {showRoleNav && isEmpresa && (
             <>
               <Link to="/dashboard" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Dashboard</Link>
               <Link to="/gestao-vagas" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Gestão de Vagas</Link>
               <Link to="/ats" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Pipeline ATS</Link>
             </>
           )}
-          {isCandidato && (
+          {showRoleNav && isCandidato && (
             <Link to="/meu-perfil" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Meu Perfil</Link>
           )}
         </nav>
 
         {/* Desktop Auth */}
         <div className="hidden items-center gap-2 md:flex">
-          {!loading && isLoggedIn && <NotificationBell />}
-          {!loading && !isLoggedIn && (
+          {showRoleNav && isLoggedIn && <NotificationBell />}
+          {showRoleNav && !isLoggedIn && (
             <>
               <Link to="/login" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Entrar</Link>
               <Link to="/cadastro" className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">Criar Conta</Link>
             </>
           )}
-          {!loading && isLoggedIn && (
+          {showRoleNav && isLoggedIn && (
             <div className="flex items-center gap-2">
               <span className="max-w-[150px] truncate text-sm text-muted-foreground">{user?.email}</span>
               <Button variant="ghost" size="sm" onClick={handleSignOut}>
@@ -73,7 +73,7 @@ const PortalHeader = () => {
 
         {/* Mobile toggle */}
         <div className="flex items-center gap-2 md:hidden">
-          {!loading && isLoggedIn && <NotificationBell />}
+          {showRoleNav && isLoggedIn && <NotificationBell />}
           <button onClick={() => setMobileOpen(!mobileOpen)}>
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -86,14 +86,14 @@ const PortalHeader = () => {
           <nav className="flex flex-col gap-3">
             <Link to="/" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Vagas</Link>
             <Link to="/sobre" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Sobre</Link>
-            {isEmpresa && (
+            {showRoleNav && isEmpresa && (
               <>
                 <Link to="/dashboard" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Dashboard</Link>
                 <Link to="/gestao-vagas" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Gestão de Vagas</Link>
                 <Link to="/ats" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Pipeline ATS</Link>
               </>
             )}
-            {isCandidato && (
+            {showRoleNav && isCandidato && (
               <Link to="/meu-perfil" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Meu Perfil</Link>
             )}
             {!isLoggedIn ? (

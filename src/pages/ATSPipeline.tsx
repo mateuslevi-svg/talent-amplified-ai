@@ -119,7 +119,7 @@ const RECOMMENDATION_MAP: Record<string, { label: string; color: string; icon: t
 };
 
 const ATSPipeline = () => {
-  const { user, roles, loading: authLoading } = useAuth();
+  const { user, isEmpresa } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedApp, setSelectedApp] = useState<AppWithDetails | null>(null);
@@ -127,8 +127,6 @@ const ATSPipeline = () => {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [scoreFilter, setScoreFilter] = useState<string>("todos");
-
-  const isEmpresa = roles.includes("empresa") || roles.includes("admin");
 
   const { data: applications = [], isLoading } = useQuery({
     queryKey: ["ats-applications"],
@@ -408,28 +406,7 @@ const ATSPipeline = () => {
     return new Date(date).toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
   };
 
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <PortalHeader />
-        <div className="container py-16 text-center">
-          <p className="text-muted-foreground">Carregando...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isEmpresa) {
-    return (
-      <div className="min-h-screen bg-background">
-        <PortalHeader />
-        <div className="container py-16 text-center">
-          <h1 className="font-heading text-2xl font-bold text-foreground">Acesso Restrito</h1>
-          <p className="mt-2 text-muted-foreground">Pipeline exclusivo para empresas.</p>
-        </div>
-      </div>
-    );
-  }
+  // Auth guard handled by ProtectedRoute in App.tsx
 
   return (
     <div className="min-h-screen bg-background">

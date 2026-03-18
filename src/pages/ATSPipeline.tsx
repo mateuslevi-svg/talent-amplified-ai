@@ -1024,7 +1024,23 @@ const ATSPipeline = () => {
                         </div>
                       )}
 
-                      <Button variant="outline" size="sm" onClick={runAiAnalysis} disabled={analyzing} className="w-full">
+                      {/* Risks (Enterprise V2) */}
+                      {(analysis as any).risks?.length > 0 && (
+                        <div>
+                          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-destructive">
+                            <XCircle className="h-3.5 w-3.5" /> Riscos
+                          </p>
+                          <div className="space-y-1.5">
+                            {(analysis as any).risks.map((r: string, i: number) => (
+                              <div key={i} className="flex items-start gap-2 rounded-md bg-destructive/5 px-3 py-2 text-sm text-foreground">
+                                <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+                                {r}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                         {analyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                         {comprehensive ? "Reanalisar com IA" : "Analisar com IA Completa"}
                       </Button>

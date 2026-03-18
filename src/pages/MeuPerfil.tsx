@@ -13,6 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 import AssessmentForm, { calculateScores } from "@/components/profile/AssessmentForm";
+import { validateProfile, type ProfileFormErrors } from "@/lib/profileValidation";
 
 const STEPS = [
   { id: "pessoal", label: "Dados Pessoais", icon: User },
@@ -48,6 +49,7 @@ const MeuPerfil = () => {
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<ProfileFormErrors>({});
 
   // Personal
   const [fullName, setFullName] = useState("");
@@ -178,7 +180,22 @@ const MeuPerfil = () => {
 
   const saveProfile = useCallback(async (silent = false) => {
     if (!user) return false;
-    if (!silent) setSaving(true);
+    if (!silent) {
+      setSaving(true);
+      const { success, errors: valErrors } = validateProfile({
+        fullName, phone, city, linkedinUrl, portfolioUrl, whatsapp, instagram, bio,
+      });
+      setValidationErrors(valErrors);
+      if (!success) {
+        toast.error("Corrija os campos destacados antes de salvar.");
+        setSaving(false);
+        // Navigate to personal data step if errors are there
+        if (valErrors.fullName || valErrors.city || valErrors.whatsapp || valErrors.instagram || valErrors.bio || valErrors.phone || valErrors.linkedinUrl || valErrors.portfolioUrl) {
+          setStep(0);
+        }
+        return false;
+      }
+    }
 
     try {
       const { error: profileError } = await supabase.from("profiles").upsert({
@@ -509,36 +526,44 @@ const MeuPerfil = () => {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Nome completo <span className="text-destructive">*</span></Label>
-                  <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Seu nome" />
+                  <Input value={fullName} onChange={(e) => { setFullName(e.target.value); setValidationErrors(prev => ({ ...prev, fullName: undefined })); }} placeholder="Seu nome" className={validationErrors.fullName ? "border-destructive" : ""} />
+                  {validationErrors.fullName && <p className="text-xs text-destructive">{validationErrors.fullName}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label>Telefone</Label>
-                  <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(11) 99999-9999" />
+                  <Input value={phone} onChange={(e) => { setPhone(e.target.value); setValidationErrors(prev => ({ ...prev, phone: undefined })); }} placeholder="(11) 99999-9999" className={validationErrors.phone ? "border-destructive" : ""} />
+                  {validationErrors.phone && <p className="text-xs text-destructive">{validationErrors.phone}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label>Cidade <span className="text-destructive">*</span></Label>
-                  <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="São Paulo, SP" />
+                  <Input value={city} onChange={(e) => { setCity(e.target.value); setValidationErrors(prev => ({ ...prev, city: undefined })); }} placeholder="São Paulo, SP" className={validationErrors.city ? "border-destructive" : ""} />
+                  {validationErrors.city && <p className="text-xs text-destructive">{validationErrors.city}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label>LinkedIn</Label>
-                  <Input value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} placeholder="https://linkedin.com/in/..." />
+                  <Input value={linkedinUrl} onChange={(e) => { setLinkedinUrl(e.target.value); setValidationErrors(prev => ({ ...prev, linkedinUrl: undefined })); }} placeholder="https://linkedin.com/in/..." className={validationErrors.linkedinUrl ? "border-destructive" : ""} />
+                  {validationErrors.linkedinUrl && <p className="text-xs text-destructive">{validationErrors.linkedinUrl}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label>Portfólio</Label>
-                  <Input value={portfolioUrl} onChange={(e) => setPortfolioUrl(e.target.value)} placeholder="https://..." />
+                  <Input value={portfolioUrl} onChange={(e) => { setPortfolioUrl(e.target.value); setValidationErrors(prev => ({ ...prev, portfolioUrl: undefined })); }} placeholder="https://..." className={validationErrors.portfolioUrl ? "border-destructive" : ""} />
+                  {validationErrors.portfolioUrl && <p className="text-xs text-destructive">{validationErrors.portfolioUrl}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label>WhatsApp <span className="text-destructive">*</span></Label>
-                  <Input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="(88) 99999-9999" />
+                  <Input value={whatsapp} onChange={(e) => { setWhatsapp(e.target.value); setValidationErrors(prev => ({ ...prev, whatsapp: undefined })); }} placeholder="(88) 99999-9999" className={validationErrors.whatsapp ? "border-destructive" : ""} />
+                  {validationErrors.whatsapp && <p className="text-xs text-destructive">{validationErrors.whatsapp}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label>Instagram <span className="text-destructive">*</span></Label>
-                  <Input value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="@seuinstagram" />
+                  <Input value={instagram} onChange={(e) => { setInstagram(e.target.value); setValidationErrors(prev => ({ ...prev, instagram: undefined })); }} placeholder="@seuinstagram" className={validationErrors.instagram ? "border-destructive" : ""} />
+                  {validationErrors.instagram && <p className="text-xs text-destructive">{validationErrors.instagram}</p>}
                 </div>
               </div>
               <div className="space-y-2">
                 <Label>Sobre você <span className="text-destructive">*</span></Label>
-                <Textarea value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Conte um pouco sobre sua trajetória profissional..." rows={4} />
+                <Textarea value={bio} onChange={(e) => { setBio(e.target.value); setValidationErrors(prev => ({ ...prev, bio: undefined })); }} placeholder="Conte um pouco sobre sua trajetória profissional..." rows={4} className={validationErrors.bio ? "border-destructive" : ""} />
+                {validationErrors.bio && <p className="text-xs text-destructive">{validationErrors.bio}</p>}
               </div>
             </div>
           )}

@@ -98,3 +98,24 @@ export function getScoreBadge(score: number): { label: string; className: string
   if (score >= 50) return { label: "Regular", className: "bg-[hsl(25,95%,53%)]/15 text-[hsl(25,95%,53%)] border-[hsl(25,95%,53%)]/30" };
   return { label: "Baixo", className: "bg-destructive/15 text-destructive border-destructive/30" };
 }
+
+// AI Analysis types
+export interface AiComprehensiveAnalysis {
+  type: "ai_comprehensive";
+  score: number;
+  score_skills: number;
+  score_experience: number;
+  score_education: number;
+  score_resume_context: number;
+  score_behavioral: number;
+  summary: string;
+  strengths: string[];
+  gaps: string[];
+  recommendation: "fortemente_recomendado" | "recomendado" | "considerar" | "nao_recomendado";
+  resume_parse_status: string;
+  processed_at: string;
+}
+
+export function isAiComprehensive(analysis: any): analysis is AiComprehensiveAnalysis {
+  return analysis?.type === "ai_comprehensive";
+}

@@ -1,0 +1,1 @@
+UPDATE profiles SET company_id = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' WHERE id = 'f20ff104-0c18-4762-b548-fe09a2fc385a' AND company_id IS NULL;

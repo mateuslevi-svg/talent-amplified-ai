@@ -169,7 +169,8 @@ const ApplicationModal = ({
       // 3. Build skill responses array
       const skillResponsesArray: SkillResponse[] = validSkills.map((skill) => ({
         skill_name: skill,
-        skill_level: skillResponses[skill] || "nenhum",
+        skill_level: skillResponses[skill] || (isBehavioral(skill) ? "baixo" : "nenhum"),
+        skill_type: isBehavioral(skill) ? "behavioral" : "technical",
       }));
 
       // 4. Insert application

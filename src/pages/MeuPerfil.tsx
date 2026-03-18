@@ -93,8 +93,27 @@ const MeuPerfil = () => {
   const loadProfile = async () => {
     if (!user) return;
     try {
-      const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single();
-      if (profile) {
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (profileError) {
+        throw profileError;
+      }
+
+      if (!profile) {
+        const { error: createProfileError } = await supabase.from("profiles").upsert({
+          id: user.id,
+          email: user.email || null,
+          updated_at: new Date().toISOString(),
+        });
+
+        if (createProfileError) {
+          throw createProfileError;
+        }
+      } else {
         setFullName(profile.full_name || "");
         setPhone(profile.phone || "");
         setCity(profile.city || "");
@@ -162,7 +181,9 @@ const MeuPerfil = () => {
     if (!silent) setSaving(true);
 
     try {
-      const { error: profileError } = await supabase.from("profiles").update({
+      const { error: profileError } = await supabase.from("profiles").upsert({
+        id: user.id,
+        email: user.email || null,
         full_name: fullName || null,
         phone: phone || null,
         city: city || null,
@@ -173,7 +194,7 @@ const MeuPerfil = () => {
         whatsapp: whatsapp || null,
         instagram: instagram || null,
         updated_at: new Date().toISOString(),
-      }).eq("id", user.id);
+      });
 
       if (profileError) {
         console.error("Profile update error:", profileError);
@@ -250,6 +271,7 @@ const MeuPerfil = () => {
         }
       }
 
+      await loadProfile();
       if (!silent) toast.success("Perfil salvo com sucesso!");
       return true;
     } catch (err: any) {
@@ -301,8 +323,12 @@ const MeuPerfil = () => {
 
       const { error: profileError } = await supabase
         .from("profiles")
-        .update({ resume_url: uploadedResumeUrl, updated_at: new Date().toISOString() })
-        .eq("id", user.id);
+        .upsert({
+          id: user.id,
+          email: user.email || null,
+          resume_url: uploadedResumeUrl,
+          updated_at: new Date().toISOString(),
+        });
 
       if (profileError) {
         throw profileError;
@@ -310,6 +336,7 @@ const MeuPerfil = () => {
 
       setResumeUrl(uploadedResumeUrl);
       setResumeFileName(file.name);
+      await loadProfile();
       toast.success("Currículo enviado!");
     } catch (err) {
       console.error("Resume upload error:", err);

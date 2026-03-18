@@ -52,6 +52,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 interface SkillResponse {
   skill_name: string;
   skill_level: string;
+  skill_type: "technical" | "behavioral";
 }
 
 interface ApplicationModalProps {

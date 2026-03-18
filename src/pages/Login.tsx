@@ -59,14 +59,49 @@ const Login = () => {
     }
   };
 
+  // WhatsApp mask: (XX) XXXXX-XXXX
+  const formatWhatsapp = (value: string) => {
+    const digits = value.replace(/\D/g, "").slice(0, 11);
+    if (digits.length <= 2) return digits.length ? `(${digits}` : "";
+    if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+  };
+
+  const handleWhatsappChange = (value: string) => {
+    setSignupWhatsapp(formatWhatsapp(value));
+  };
+
+  const normalizeInstagram = (value: string) => {
+    return value.trim().replace(/^@/, "");
+  };
+
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validate WhatsApp
+    const whatsappDigits = signupWhatsapp.replace(/\D/g, "");
+    if (whatsappDigits.length < 10) {
+      toast.error("Informe um número de WhatsApp válido com DDD");
+      return;
+    }
+
+    // Validate Instagram
+    const normalizedInsta = normalizeInstagram(signupInstagram);
+    if (!normalizedInsta || normalizedInsta.length < 2) {
+      toast.error("Informe um Instagram válido");
+      return;
+    }
+
     setLoading(true);
     const { error } = await supabase.auth.signUp({
       email: signupEmail,
       password: signupPassword,
       options: {
-        data: { full_name: signupName },
+        data: {
+          full_name: signupName,
+          whatsapp: whatsappDigits,
+          instagram: normalizedInsta,
+        },
         emailRedirectTo: window.location.origin,
       },
     });
@@ -76,7 +111,6 @@ const Login = () => {
       toast.error(error.message);
     } else {
       toast.success("Cadastro realizado com sucesso. Bem-vindo(a) à plataforma!");
-      // With auto-confirm enabled, user is automatically logged in — redirect via useEffect
     }
   };
 

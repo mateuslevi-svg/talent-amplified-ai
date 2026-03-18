@@ -234,6 +234,7 @@ const ATSPipeline = () => {
             created_at: n.created_at,
           })),
           assessment: assessmentMap.get(app.candidate_id) || null,
+          evaluation_data: (app as any).evaluation_data || null,
         };
       });
     },

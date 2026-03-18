@@ -322,8 +322,12 @@ const MeuPerfil = () => {
 
       const { error: profileError } = await supabase
         .from("profiles")
-        .update({ resume_url: uploadedResumeUrl, updated_at: new Date().toISOString() })
-        .eq("id", user.id);
+        .upsert({
+          id: user.id,
+          email: user.email || null,
+          resume_url: uploadedResumeUrl,
+          updated_at: new Date().toISOString(),
+        });
 
       if (profileError) {
         throw profileError;
@@ -331,6 +335,7 @@ const MeuPerfil = () => {
 
       setResumeUrl(uploadedResumeUrl);
       setResumeFileName(file.name);
+      await loadProfile();
       toast.success("Currículo enviado!");
     } catch (err) {
       console.error("Resume upload error:", err);

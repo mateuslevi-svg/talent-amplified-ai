@@ -19,7 +19,7 @@ const ProfileIncompleteAlert = ({ missingFields, percentage, onClose }: ProfileI
             Complete seu perfil antes de se candidatar
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Para que possamos avaliar melhor sua compatibilidade com a vaga, preencha todos os dados obrigatórios do perfil.
+            Antes de se candidatar, complete seu perfil para que possamos avaliar melhor sua compatibilidade com a vaga.
           </p>
         </div>
       </div>
@@ -48,7 +48,13 @@ const ProfileIncompleteAlert = ({ missingFields, percentage, onClose }: ProfileI
         <Button variant="outline" size="sm" onClick={onClose}>
           Fechar
         </Button>
-        <Link to="/meu-perfil">
+        <Link
+          to="/meu-perfil"
+          state={{
+            redirectAfterComplete: "/",
+            fromProfileBlock: true,
+          }}
+        >
           <Button size="sm" className="gap-1.5">
             Completar perfil
             <ArrowRight className="h-3.5 w-3.5" />

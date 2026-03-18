@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { User, GraduationCap, Briefcase, Wrench, Upload, ClipboardList, ChevronRight, ChevronLeft, Check } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,8 @@ interface Experience {
 
 const MeuPerfil = () => {
   const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -76,6 +79,15 @@ const MeuPerfil = () => {
   const [assessmentResponses, setAssessmentResponses] = useState<Record<string, string>>({});
   const [assessmentCompleted, setAssessmentCompleted] = useState(false);
   const [assessmentScores, setAssessmentScores] = useState<ReturnType<typeof calculateScores> | null>(null);
+
+  const redirectAfterComplete =
+    typeof location.state === "object" && location.state && "redirectAfterComplete" in location.state
+      ? String((location.state as { redirectAfterComplete?: string }).redirectAfterComplete || "/")
+      : null;
+  const cameFromProfileBlock =
+    typeof location.state === "object" && location.state && "fromProfileBlock" in location.state
+      ? Boolean((location.state as { fromProfileBlock?: boolean }).fromProfileBlock)
+      : false;
 
   // Auth redirect handled by ProtectedRoute in App.tsx
 
@@ -151,8 +163,9 @@ const MeuPerfil = () => {
   };
 
   const saveProfile = useCallback(async (silent = false) => {
-    if (!user) return;
+    if (!user) return false;
     if (!silent) setSaving(true);
+
     try {
       const { error: profileError } = await supabase.from("profiles").update({
         full_name: fullName || null,
@@ -173,7 +186,10 @@ const MeuPerfil = () => {
       }
 
       const { error: delEduError } = await supabase.from("candidate_education").delete().eq("user_id", user.id);
-      if (delEduError) console.error("Delete education error:", delEduError);
+      if (delEduError) {
+        console.error("Delete education error:", delEduError);
+        throw new Error("Erro ao atualizar formação: " + delEduError.message);
+      }
 
       if (educations.length > 0) {
         const validEducations = educations.filter(e => e.institution.trim() && e.degree.trim());
@@ -189,7 +205,10 @@ const MeuPerfil = () => {
       }
 
       const { error: delExpError } = await supabase.from("candidate_experience").delete().eq("user_id", user.id);
-      if (delExpError) console.error("Delete experience error:", delExpError);
+      if (delExpError) {
+        console.error("Delete experience error:", delExpError);
+        throw new Error("Erro ao atualizar experiência: " + delExpError.message);
+      }
 
       if (experiences.length > 0) {
         const validExperiences = experiences.filter(e => e.company_name.trim() && e.title.trim());
@@ -205,29 +224,43 @@ const MeuPerfil = () => {
       }
 
       const { error: delSkillError } = await supabase.from("candidate_skills").delete().eq("user_id", user.id);
-      if (delSkillError) console.error("Delete skills error:", delSkillError);
+      if (delSkillError) {
+        console.error("Delete skills error:", delSkillError);
+        throw new Error("Erro ao atualizar habilidades: " + delSkillError.message);
+      }
 
       if (skills.length > 0) {
         const { error: skillError } = await supabase.from("candidate_skills").insert(
           skills.map((s) => ({ user_id: user.id, skill_name: s }))
         );
-        if (skillError) console.error("Skills insert error:", skillError);
+        if (skillError) {
+          console.error("Skills insert error:", skillError);
+          throw new Error("Erro ao salvar habilidades: " + skillError.message);
+        }
       }
 
       const { error: delLangError } = await supabase.from("candidate_languages").delete().eq("user_id", user.id);
-      if (delLangError) console.error("Delete languages error:", delLangError);
+      if (delLangError) {
+        console.error("Delete languages error:", delLangError);
+        throw new Error("Erro ao atualizar idiomas: " + delLangError.message);
+      }
 
       if (languages.length > 0) {
         const { error: langError } = await supabase.from("candidate_languages").insert(
           languages.map((l) => ({ language: l.language, proficiency: l.proficiency || null, user_id: user.id }))
         );
-        if (langError) console.error("Languages insert error:", langError);
+        if (langError) {
+          console.error("Languages insert error:", langError);
+          throw new Error("Erro ao salvar idiomas: " + langError.message);
+        }
       }
 
       if (!silent) toast.success("Perfil salvo com sucesso!");
+      return true;
     } catch (err: any) {
       console.error("Error saving profile:", err);
       if (!silent) toast.error(err.message || "Erro ao salvar perfil");
+      return false;
     } finally {
       if (!silent) setSaving(false);
     }
@@ -269,13 +302,35 @@ const MeuPerfil = () => {
       if (error) throw error;
 
       const { data: urlData } = supabase.storage.from("resumes").getPublicUrl(filePath);
-      setResumeUrl(urlData.publicUrl);
+      const uploadedResumeUrl = urlData.publicUrl;
+
+      const { error: profileError } = await supabase
+        .from("profiles")
+        .update({ resume_url: uploadedResumeUrl, updated_at: new Date().toISOString() })
+        .eq("id", user.id);
+
+      if (profileError) {
+        throw profileError;
+      }
+
+      setResumeUrl(uploadedResumeUrl);
       setResumeFileName(file.name);
       toast.success("Currículo enviado!");
-    } catch {
+    } catch (err) {
+      console.error("Resume upload error:", err);
       toast.error("Erro ao enviar currículo");
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleFinalizeCadastro = async () => {
+    const saved = await saveProfile(false);
+    if (!saved) return;
+
+    if (cameFromProfileBlock && redirectAfterComplete) {
+      toast.success("Cadastro concluído! Você foi redirecionado para as vagas.");
+      navigate(redirectAfterComplete, { replace: true });
     }
   };
 
@@ -640,7 +695,7 @@ const MeuPerfil = () => {
                 Próximo <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             ) : (
-              <Button onClick={() => { saveProfile(false); }} disabled={saving} className="bg-accent text-accent-foreground hover:bg-accent/90">
+              <Button onClick={handleFinalizeCadastro} disabled={saving} className="bg-accent text-accent-foreground hover:bg-accent/90">
                 {saving ? "Salvando..." : "Finalizar Cadastro"}
               </Button>
             )}

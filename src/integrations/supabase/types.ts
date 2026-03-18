@@ -494,11 +494,13 @@ export type Database = {
           email: string | null
           full_name: string | null
           id: string
+          instagram: string | null
           linkedin_url: string | null
           phone: string | null
           portfolio_url: string | null
           resume_url: string | null
           updated_at: string
+          whatsapp: string | null
         }
         Insert: {
           avatar_url?: string | null
@@ -509,11 +511,13 @@ export type Database = {
           email?: string | null
           full_name?: string | null
           id: string
+          instagram?: string | null
           linkedin_url?: string | null
           phone?: string | null
           portfolio_url?: string | null
           resume_url?: string | null
           updated_at?: string
+          whatsapp?: string | null
         }
         Update: {
           avatar_url?: string | null
@@ -524,11 +528,13 @@ export type Database = {
           email?: string | null
           full_name?: string | null
           id?: string
+          instagram?: string | null
           linkedin_url?: string | null
           phone?: string | null
           portfolio_url?: string | null
           resume_url?: string | null
           updated_at?: string
+          whatsapp?: string | null
         }
         Relationships: [
           {

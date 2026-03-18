@@ -52,6 +52,8 @@ const MeuPerfil = () => {
   const [linkedinUrl, setLinkedinUrl] = useState("");
   const [portfolioUrl, setPortfolioUrl] = useState("");
   const [bio, setBio] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [instagram, setInstagram] = useState("");
 
   // Education
   const [educations, setEducations] = useState<Education[]>([]);
@@ -93,6 +95,8 @@ const MeuPerfil = () => {
         setPortfolioUrl(profile.portfolio_url || "");
         setBio(profile.bio || "");
         setResumeUrl(profile.resume_url || null);
+        setWhatsapp((profile as any).whatsapp || "");
+        setInstagram((profile as any).instagram || "");
       }
 
       const { data: eduData } = await supabase.from("candidate_education").select("*").eq("user_id", user.id);
@@ -158,8 +162,10 @@ const MeuPerfil = () => {
         portfolio_url: portfolioUrl,
         bio,
         resume_url: resumeUrl,
+        whatsapp,
+        instagram,
         updated_at: new Date().toISOString(),
-      }).eq("id", user.id);
+      } as any).eq("id", user.id);
 
       await supabase.from("candidate_education").delete().eq("user_id", user.id);
       if (educations.length > 0) {
@@ -196,7 +202,7 @@ const MeuPerfil = () => {
     } finally {
       if (!silent) setSaving(false);
     }
-  }, [user, fullName, phone, city, linkedinUrl, portfolioUrl, bio, resumeUrl, educations, experiences, skills, languages]);
+  }, [user, fullName, phone, city, linkedinUrl, portfolioUrl, bio, resumeUrl, whatsapp, instagram, educations, experiences, skills, languages]);
 
   // Auto-save when navigating away from the page
   useEffect(() => {
@@ -357,6 +363,14 @@ const MeuPerfil = () => {
                 <div className="space-y-2">
                   <Label>Portfólio</Label>
                   <Input value={portfolioUrl} onChange={(e) => setPortfolioUrl(e.target.value)} placeholder="https://..." />
+                </div>
+                <div className="space-y-2">
+                  <Label>WhatsApp</Label>
+                  <Input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="(88) 99999-9999" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Instagram</Label>
+                  <Input value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="@seuinstagram" />
                 </div>
               </div>
               <div className="space-y-2">

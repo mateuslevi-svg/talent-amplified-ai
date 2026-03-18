@@ -53,6 +53,8 @@ interface CandidateProfile {
   portfolio_url: string | null;
   resume_url: string | null;
   avatar_url: string | null;
+  whatsapp: string | null;
+  instagram: string | null;
 }
 
 interface Education {
@@ -241,7 +243,7 @@ const ATSPipeline = () => {
       const candidateId = selectedApp!.candidate_id;
 
       const [profileRes, eduRes, expRes, skillsRes, certsRes, langsRes] = await Promise.all([
-        supabase.from("profiles").select("full_name, email, phone, city, bio, linkedin_url, portfolio_url, resume_url, avatar_url").eq("id", candidateId).single(),
+        supabase.from("profiles").select("full_name, email, phone, city, bio, linkedin_url, portfolio_url, resume_url, avatar_url, whatsapp, instagram").eq("id", candidateId).single(),
         supabase.from("candidate_education").select("*").eq("user_id", candidateId).order("start_date", { ascending: false }),
         supabase.from("candidate_experience").select("*").eq("user_id", candidateId).order("start_date", { ascending: false }),
         supabase.from("candidate_skills").select("*").eq("user_id", candidateId),
@@ -648,6 +650,18 @@ const ATSPipeline = () => {
                           <a href={candidateDetails.profile.portfolio_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary hover:underline">
                             <Globe className="h-3.5 w-3.5" />
                             <span>Portfólio</span>
+                          </a>
+                        )}
+                        {candidateDetails.profile?.whatsapp && (
+                          <a href={`https://wa.me/55${candidateDetails.profile.whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary hover:underline">
+                            <Phone className="h-3.5 w-3.5" />
+                            <span>WhatsApp: {candidateDetails.profile.whatsapp}</span>
+                          </a>
+                        )}
+                        {candidateDetails.profile?.instagram && (
+                          <a href={`https://instagram.com/${candidateDetails.profile.instagram}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary hover:underline">
+                            <Globe className="h-3.5 w-3.5" />
+                            <span>@{candidateDetails.profile.instagram}</span>
                           </a>
                         )}
                       </div>

@@ -93,8 +93,27 @@ const MeuPerfil = () => {
   const loadProfile = async () => {
     if (!user) return;
     try {
-      const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single();
-      if (profile) {
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (profileError) {
+        throw profileError;
+      }
+
+      if (!profile) {
+        const { error: createProfileError } = await supabase.from("profiles").upsert({
+          id: user.id,
+          email: user.email || null,
+          updated_at: new Date().toISOString(),
+        });
+
+        if (createProfileError) {
+          throw createProfileError;
+        }
+      } else {
         setFullName(profile.full_name || "");
         setPhone(profile.phone || "");
         setCity(profile.city || "");

@@ -594,13 +594,16 @@ const MeuPerfil = () => {
             <ChevronLeft className="mr-1 h-4 w-4" /> Anterior
           </Button>
           <div className="flex gap-3">
+            <Button variant="outline" onClick={() => saveProfile(false)} disabled={saving}>
+              {saving ? "Salvando..." : "Salvar"}
+            </Button>
             {step < STEPS.length - 1 ? (
               <Button onClick={() => changeStep(step + 1)}>
                 Próximo <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             ) : (
-              <Button onClick={() => saveProfile(false)} disabled={saving} className="bg-accent text-accent-foreground hover:bg-accent/90">
-                {saving ? "Salvando..." : "Salvar Perfil"}
+              <Button onClick={() => { saveProfile(false); }} disabled={saving} className="bg-accent text-accent-foreground hover:bg-accent/90">
+                {saving ? "Salvando..." : "Finalizar Cadastro"}
               </Button>
             )}
           </div>

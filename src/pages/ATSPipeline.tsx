@@ -24,6 +24,7 @@ const STAGES = [
   { id: "entrevista", label: "Entrevista", color: "bg-[hsl(280,60%,50%)]" },
   { id: "proposta", label: "Proposta", color: "bg-[hsl(142,71%,45%)]" },
   { id: "contratado", label: "Contratado", color: "bg-[hsl(142,71%,45%)]" },
+  { id: "reprovado", label: "Reprovado", color: "bg-destructive" },
 ] as const;
 
 type StageId = (typeof STAGES)[number]["id"] | "reprovado";

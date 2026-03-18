@@ -12,10 +12,8 @@ import ApplicationModal from "@/components/portal/ApplicationModal";
 const JobDetail = () => {
   const { id } = useParams();
   const { data: job, isLoading } = useJobById(id);
-  const { user, roles } = useAuth();
+  const { user } = useAuth();
   const [applyOpen, setApplyOpen] = useState(false);
-
-  const isCandidato = roles.includes("candidato");
 
   if (isLoading) {
     return (

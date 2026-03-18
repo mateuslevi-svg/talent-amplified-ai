@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList, Filter, UserCircle, FileText, Download, ExternalLink, Mail, Phone, MapPin, Linkedin, Globe, GraduationCap, Briefcase, Award, Languages, BarChart3, AlertCircle } from "lucide-react";
-import { getScoreBadge, isAiComprehensive, type AiComprehensiveAnalysis } from "@/lib/skillScore";
+import { getScoreBadge, isAiComprehensive, isEnterpriseV2, getSeniorityLabel, getAnalysisTypeLabel, type AiComprehensiveAnalysis } from "@/lib/skillScore";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -833,67 +833,162 @@ const ATSPipeline = () => {
                         </div>
                       </div>
 
-                      {/* 5-Pillar Breakdown */}
-                      {comprehensive && (
-                        <div className="rounded-xl border border-border bg-card p-4">
-                          <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            <BarChart3 className="h-4 w-4" /> Breakdown por Pilar
-                          </h3>
-                          <div className="space-y-3">
-                            {[
+                      {/* Pillar Breakdown */}
+                      {comprehensive && (() => {
+                        const isV2 = isEnterpriseV2(analysis);
+                        const pillars = isV2
+                          ? [
+                              { label: "Experiência Profissional", value: analysis.score_experience, weight: "30%" },
+                              { label: "Skills Obrigatórias", value: analysis.score_required_skills, weight: "25%" },
+                              { label: "Match de Senioridade", value: analysis.score_seniority, weight: "20%" },
+                              { label: "Contexto do Currículo", value: analysis.score_resume_context, weight: "15%" },
+                              { label: "Skills Desejáveis", value: analysis.score_desired_skills, weight: "10%" },
+                            ]
+                          : [
                               { label: "Skills da Vaga", value: analysis.score_skills, weight: "30%" },
                               { label: "Experiência Profissional", value: analysis.score_experience, weight: "25%" },
                               { label: "Contexto do Currículo", value: analysis.score_resume_context, weight: "20%" },
                               { label: "Comportamental", value: analysis.score_behavioral, weight: "15%" },
                               { label: "Formação e Cursos", value: analysis.score_education, weight: "10%" },
-                            ].map((pillar) => (
-                              <div key={pillar.label}>
-                                <div className="mb-1 flex items-center justify-between">
-                                  <span className="text-xs font-medium text-foreground">{pillar.label}</span>
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-[10px] text-muted-foreground">peso {pillar.weight}</span>
-                                    <span className={`text-xs font-bold ${getScoreColor(pillar.value)}`}>{pillar.value}%</span>
+                            ];
+
+                        return (
+                          <div className="space-y-4">
+                            {/* Score Pillars */}
+                            <div className="rounded-xl border border-border bg-card p-4">
+                              <div className="mb-3 flex items-center justify-between">
+                                <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                  <BarChart3 className="h-4 w-4" /> Breakdown por Pilar
+                                </h3>
+                                {isV2 && analysis.analysis_type && (
+                                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                                    {getAnalysisTypeLabel(analysis.analysis_type)}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="space-y-3">
+                                {pillars.map((pillar) => (
+                                  <div key={pillar.label}>
+                                    <div className="mb-1 flex items-center justify-between">
+                                      <span className="text-xs font-medium text-foreground">{pillar.label}</span>
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-[10px] text-muted-foreground">peso {pillar.weight}</span>
+                                        <span className={`text-xs font-bold ${getScoreColor(pillar.value)}`}>{pillar.value}%</span>
+                                      </div>
+                                    </div>
+                                    <Progress value={pillar.value} className="h-2" />
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+
+                            {/* Parsed Candidate Profile (V2) */}
+                            {isV2 && analysis.parsed_candidate && (
+                              <div className="rounded-xl border border-border bg-card p-4">
+                                <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                  <UserCircle className="h-4 w-4" /> Perfil Detectado pela IA
+                                </h3>
+                                <div className="grid grid-cols-2 gap-3 text-sm">
+                                  <div>
+                                    <p className="text-[10px] uppercase text-muted-foreground">Área</p>
+                                    <p className="font-medium text-foreground">{analysis.parsed_candidate.detected_area}</p>
+                                  </div>
+                                  <div>
+                                    <p className="text-[10px] uppercase text-muted-foreground">Senioridade</p>
+                                    <p className="font-medium text-foreground">{getSeniorityLabel(analysis.parsed_candidate.detected_seniority)}</p>
+                                  </div>
+                                  <div>
+                                    <p className="text-[10px] uppercase text-muted-foreground">Experiência</p>
+                                    <p className="font-medium text-foreground">~{analysis.parsed_candidate.estimated_years} anos</p>
+                                  </div>
+                                  <div>
+                                    <p className="text-[10px] uppercase text-muted-foreground">Empreendedor</p>
+                                    <p className="font-medium text-foreground">{analysis.parsed_candidate.has_entrepreneurial_exp ? "Sim ✓" : "Não"}</p>
                                   </div>
                                 </div>
-                                <Progress value={pillar.value} className="h-2" />
+                                {analysis.parsed_candidate.detected_skills?.length > 0 && (
+                                  <div className="mt-3">
+                                    <p className="mb-1.5 text-[10px] uppercase text-muted-foreground">Skills Detectadas</p>
+                                    <div className="flex flex-wrap gap-1">
+                                      {analysis.parsed_candidate.detected_skills.slice(0, 12).map((skill: string, i: number) => (
+                                        <span key={i} className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">{skill}</span>
+                                      ))}
+                                      {analysis.parsed_candidate.detected_skills.length > 12 && (
+                                        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">+{analysis.parsed_candidate.detected_skills.length - 12}</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+                                {analysis.parsed_candidate.key_experiences?.length > 0 && (
+                                  <div className="mt-3">
+                                    <p className="mb-1.5 text-[10px] uppercase text-muted-foreground">Experiências-chave</p>
+                                    <div className="space-y-1">
+                                      {analysis.parsed_candidate.key_experiences.slice(0, 4).map((exp: string, i: number) => (
+                                        <p key={i} className="text-xs text-foreground">• {exp}</p>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
                               </div>
-                            ))}
+                            )}
+
+                            {/* Seniority Match (V2) */}
+                            {isV2 && analysis.parsed_job && analysis.parsed_candidate && (
+                              <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+                                <div className="flex-1 text-center">
+                                  <p className="text-[10px] uppercase text-muted-foreground">Candidato</p>
+                                  <p className="font-heading text-sm font-bold text-foreground">{getSeniorityLabel(analysis.parsed_candidate.detected_seniority)}</p>
+                                </div>
+                                <div className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${
+                                  analysis.score_seniority >= 80 ? "bg-[hsl(142,71%,45%)]/15 text-[hsl(142,71%,45%)]" :
+                                  analysis.score_seniority >= 50 ? "bg-[hsl(38,92%,50%)]/15 text-[hsl(38,92%,50%)]" :
+                                  "bg-destructive/15 text-destructive"
+                                }`}>
+                                  {analysis.score_seniority >= 80 ? "✓" : analysis.score_seniority >= 50 ? "~" : "✗"}
+                                </div>
+                                <div className="flex-1 text-center">
+                                  <p className="text-[10px] uppercase text-muted-foreground">Vaga espera</p>
+                                  <p className="font-heading text-sm font-bold text-foreground">{getSeniorityLabel(analysis.parsed_job.expected_seniority)}</p>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Resume extraction status */}
+                            {analysis.resume_parse_status === "parsed" && analysis.resume_text_extracted && (
+                              <div className="flex items-center gap-2 rounded-md bg-[hsl(142,71%,45%)]/10 px-3 py-2 text-xs text-[hsl(142,71%,45%)]">
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                Currículo lido com sucesso
+                                {analysis.extraction_method === "ai_multimodal" && " (OCR/IA)"}
+                              </div>
+                            )}
+                            {analysis.resume_parse_status && !analysis.resume_text_extracted && analysis.resume_parse_status !== "not_available" && (
+                              <div className="flex items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                                {analysis.resume_parse_status === "parse_failed" || analysis.resume_parse_status === "parse_error"
+                                  ? "Falha na leitura do currículo — candidato NÃO foi penalizado"
+                                  : analysis.resume_parse_status === "download_failed"
+                                  ? "Não foi possível baixar o currículo"
+                                  : analysis.resume_parse_status === "low_quality"
+                                  ? "Extração parcial do currículo"
+                                  : "Currículo não disponível"}
+                              </div>
+                            )}
+                            {analysis.resume_parse_status === "not_available" && (
+                              <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                                Currículo não anexado — análise baseada nos dados do perfil
+                              </div>
+                            )}
+
+                            {analysis.processed_at && (
+                              <p className="text-[10px] text-muted-foreground">
+                                Analisado em {new Date(analysis.processed_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                                {isV2 && " • Enterprise v2"}
+                              </p>
+                            )}
                           </div>
-
-                          {/* Resume extraction status */}
-                          {analysis.resume_parse_status === "parsed" && analysis.resume_text_extracted && (
-                            <div className="mt-3 flex items-center gap-2 rounded-md bg-[hsl(142,71%,45%)]/10 px-3 py-2 text-xs text-[hsl(142,71%,45%)]">
-                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                              Currículo lido com sucesso
-                              {analysis.extraction_method === "ai_multimodal" && " (OCR/IA)"}
-                            </div>
-                          )}
-                          {analysis.resume_parse_status && !analysis.resume_text_extracted && analysis.resume_parse_status !== "not_available" && (
-                            <div className="mt-3 flex items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                              {analysis.resume_parse_status === "parse_failed" || analysis.resume_parse_status === "parse_error"
-                                ? "Falha na leitura do currículo — candidato NÃO foi penalizado por isso"
-                                : analysis.resume_parse_status === "download_failed"
-                                ? "Não foi possível baixar o currículo — análise baseada nos dados do perfil"
-                                : analysis.resume_parse_status === "low_quality"
-                                ? "Extração parcial do currículo — análise pode estar incompleta"
-                                : "Currículo não disponível — análise baseada nos dados do perfil"}
-                            </div>
-                          )}
-                          {analysis.resume_parse_status === "not_available" && (
-                            <div className="mt-3 flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-                              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                              Currículo não anexado — análise baseada nos dados do perfil
-                            </div>
-                          )}
-
-                          {analysis.processed_at && (
-                            <p className="mt-2 text-[10px] text-muted-foreground">
-                              Analisado em {new Date(analysis.processed_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
-                            </p>
-                          )}
-                        </div>
-                      )}
+                        );
+                      })()}
 
                       {/* Strengths */}
                       {(analysis as any).strengths?.length > 0 && (
@@ -923,6 +1018,23 @@ const ATSPipeline = () => {
                               <div key={i} className="flex items-start gap-2 rounded-md bg-[hsl(38,92%,50%)]/5 px-3 py-2 text-sm text-foreground">
                                 <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(38,92%,50%)]" />
                                 {g}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Risks (Enterprise V2) */}
+                      {(analysis as any).risks?.length > 0 && (
+                        <div>
+                          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-destructive">
+                            <XCircle className="h-3.5 w-3.5" /> Riscos
+                          </p>
+                          <div className="space-y-1.5">
+                            {(analysis as any).risks.map((r: string, i: number) => (
+                              <div key={i} className="flex items-start gap-2 rounded-md bg-destructive/5 px-3 py-2 text-sm text-foreground">
+                                <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+                                {r}
                               </div>
                             ))}
                           </div>

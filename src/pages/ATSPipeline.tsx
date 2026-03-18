@@ -985,6 +985,40 @@ const ATSPipeline = () => {
                   </div>
                 )}
 
+                {/* Score Breakdown */}
+                {selectedApp.ai_score != null && selectedApp.ai_score > 0 && (
+                  <div className="rounded-xl border border-border bg-secondary/30 p-4">
+                    <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      <BarChart3 className="h-4 w-4" /> Score de Aderência
+                    </h3>
+                    <div className="mb-3 flex items-center gap-3">
+                      {(() => {
+                        const badge = getScoreBadge(selectedApp.ai_score!);
+                        return (
+                          <>
+                            <span className="text-3xl font-bold text-foreground">{selectedApp.ai_score}%</span>
+                            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${badge.className}`}>
+                              {badge.label}
+                            </span>
+                          </>
+                        );
+                      })()}
+                    </div>
+                    {selectedApp.ai_analysis && (selectedApp.ai_analysis as any).type === "skill_score" && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="rounded-lg bg-background p-2.5">
+                          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Técnico</p>
+                          <p className="text-lg font-bold text-foreground">{(selectedApp.ai_analysis as any).score_tecnico ?? 0}%</p>
+                        </div>
+                        <div className="rounded-lg bg-background p-2.5">
+                          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Comportamental</p>
+                          <p className="text-lg font-bold text-foreground">{(selectedApp.ai_analysis as any).score_comportamental ?? 0}%</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Skill Responses from Application */}
                 {selectedApp.skill_responses && selectedApp.skill_responses.length > 0 && (
                   <div>
@@ -996,16 +1030,31 @@ const ATSPipeline = () => {
                           iniciante: "Iniciante",
                           intermediario: "Intermediário",
                           avancado: "Avançado",
+                          baixo: "Baixo",
+                          medio: "Médio",
+                          alto: "Alto",
+                          muito_alto: "Muito alto",
                         };
                         const levelColors: Record<string, string> = {
                           nenhum: "text-muted-foreground",
+                          baixo: "text-muted-foreground",
                           iniciante: "text-[hsl(38,92%,50%)]",
+                          medio: "text-[hsl(38,92%,50%)]",
                           intermediario: "text-primary",
+                          alto: "text-primary",
                           avancado: "text-[hsl(142,71%,45%)]",
+                          muito_alto: "text-[hsl(142,71%,45%)]",
                         };
                         return (
                           <div key={i} className="flex items-center justify-between rounded-md bg-secondary px-3 py-2">
-                            <span className="text-sm text-foreground">{sr.skill_name}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-foreground">{sr.skill_name}</span>
+                              {sr.skill_type && (
+                                <span className="rounded bg-background px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground">
+                                  {sr.skill_type === "behavioral" ? "Comp." : "Téc."}
+                                </span>
+                              )}
+                            </div>
                             <span className={`text-sm font-semibold ${levelColors[sr.skill_level] || "text-foreground"}`}>
                               {levelLabels[sr.skill_level] || sr.skill_level}
                             </span>

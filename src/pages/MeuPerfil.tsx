@@ -181,7 +181,9 @@ const MeuPerfil = () => {
     if (!silent) setSaving(true);
 
     try {
-      const { error: profileError } = await supabase.from("profiles").update({
+      const { error: profileError } = await supabase.from("profiles").upsert({
+        id: user.id,
+        email: user.email || null,
         full_name: fullName || null,
         phone: phone || null,
         city: city || null,
@@ -192,7 +194,7 @@ const MeuPerfil = () => {
         whatsapp: whatsapp || null,
         instagram: instagram || null,
         updated_at: new Date().toISOString(),
-      }).eq("id", user.id);
+      });
 
       if (profileError) {
         console.error("Profile update error:", profileError);

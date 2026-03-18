@@ -7,9 +7,10 @@ interface ProfileIncompleteAlertProps {
   missingFields: string[];
   percentage: number;
   onClose: () => void;
+  jobId?: string;
 }
 
-const ProfileIncompleteAlert = ({ missingFields, percentage, onClose }: ProfileIncompleteAlertProps) => {
+const ProfileIncompleteAlert = ({ missingFields, percentage, onClose, jobId }: ProfileIncompleteAlertProps) => {
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
@@ -51,7 +52,7 @@ const ProfileIncompleteAlert = ({ missingFields, percentage, onClose }: ProfileI
         <Link
           to="/meu-perfil"
           state={{
-            redirectAfterComplete: "/",
+            redirectAfterComplete: jobId ? `/vaga/${jobId}?autoApply=true` : "/",
             fromProfileBlock: true,
           }}
         >

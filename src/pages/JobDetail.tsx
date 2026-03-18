@@ -1,19 +1,28 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, MapPin, Clock, Briefcase, GraduationCap } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useJobById } from "@/hooks/useJobs";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import PortalHeader from "@/components/portal/PortalHeader";
 import PortalFooter from "@/components/portal/PortalFooter";
 import ApplicationModal from "@/components/portal/ApplicationModal";
 
 const JobDetail = () => {
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { data: job, isLoading } = useJobById(id);
   const { user } = useAuth();
   const [applyOpen, setApplyOpen] = useState(false);
+
+  // Auto-open application modal when redirected back after completing profile
+  useEffect(() => {
+    if (searchParams.get("autoApply") === "true" && user && job && !isLoading) {
+      setApplyOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, user, job, isLoading]);
 
   if (isLoading) {
     return (

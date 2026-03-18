@@ -347,6 +347,7 @@ const ApplicationModal = ({
                 missingFields={profileCheck.missingFields}
                 percentage={profileCheck.percentage}
                 onClose={() => handleClose(false)}
+                jobId={jobId}
               />
             ) : null
           )}

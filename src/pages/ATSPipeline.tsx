@@ -119,7 +119,7 @@ const RECOMMENDATION_MAP: Record<string, { label: string; color: string; icon: t
 };
 
 const ATSPipeline = () => {
-  const { user, roles, loading: authLoading } = useAuth();
+  const { user, isEmpresa } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedApp, setSelectedApp] = useState<AppWithDetails | null>(null);
@@ -127,8 +127,6 @@ const ATSPipeline = () => {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [scoreFilter, setScoreFilter] = useState<string>("todos");
-
-  const isEmpresa = roles.includes("empresa") || roles.includes("admin");
 
   const { data: applications = [], isLoading } = useQuery({
     queryKey: ["ats-applications"],

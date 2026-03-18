@@ -283,7 +283,7 @@ const ApplicationModal = ({
                 Avaliação rápida de habilidades
               </h3>
               <p className="mb-4 text-xs text-muted-foreground">
-                Responda seu nível em cada habilidade relacionada à vaga.
+                Responda com sinceridade seu nível em cada habilidade.
               </p>
 
               <div className="space-y-3">

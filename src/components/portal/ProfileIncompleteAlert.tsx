@@ -52,7 +52,7 @@ const ProfileIncompleteAlert = ({ missingFields, percentage, onClose, jobId }: P
         <Link
           to="/meu-perfil"
           state={{
-            redirectAfterComplete: "/",
+            redirectAfterComplete: jobId ? `/vaga/${jobId}?autoApply=true` : "/",
             fromProfileBlock: true,
           }}
         >

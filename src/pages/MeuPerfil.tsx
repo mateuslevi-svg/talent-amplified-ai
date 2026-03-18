@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { motion } from "framer-motion";
 import { User, GraduationCap, Briefcase, Wrench, Upload, ClipboardList, ChevronRight, ChevronLeft, Check, CheckCircle2, AlertCircle } from "lucide-react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,7 @@ interface Experience {
 const MeuPerfil = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -81,14 +81,8 @@ const MeuPerfil = () => {
   const [assessmentCompleted, setAssessmentCompleted] = useState(false);
   const [assessmentScores, setAssessmentScores] = useState<ReturnType<typeof calculateScores> | null>(null);
 
-  const redirectAfterComplete =
-    typeof location.state === "object" && location.state && "redirectAfterComplete" in location.state
-      ? String((location.state as { redirectAfterComplete?: string }).redirectAfterComplete || "/")
-      : null;
-  const cameFromProfileBlock =
-    typeof location.state === "object" && location.state && "fromProfileBlock" in location.state
-      ? Boolean((location.state as { fromProfileBlock?: boolean }).fromProfileBlock)
-      : false;
+  const redirectAfterComplete = searchParams.get("redirect");
+  const cameFromProfileBlock = searchParams.get("fromProfileBlock") === "true";
 
   // Auth redirect handled by ProtectedRoute in App.tsx
 
@@ -332,7 +326,10 @@ const MeuPerfil = () => {
     if (cameFromProfileBlock && redirectAfterComplete) {
       toast.success("Cadastro concluído! Você foi redirecionado para as vagas.");
       navigate(redirectAfterComplete, { replace: true });
+      return;
     }
+
+    navigate("/", { replace: true });
   };
 
   const addEducation = () => {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList, Filter, UserCircle, FileText, Download, ExternalLink, Mail, Phone, MapPin, Linkedin, Globe, GraduationCap, Briefcase, Award, Languages, BarChart3, AlertCircle } from "lucide-react";
-import { getScoreBadge, isAiComprehensive, type AiComprehensiveAnalysis } from "@/lib/skillScore";
+import { getScoreBadge, isAiComprehensive, isEnterpriseV2, getSeniorityLabel, getAnalysisTypeLabel, type AiComprehensiveAnalysis } from "@/lib/skillScore";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

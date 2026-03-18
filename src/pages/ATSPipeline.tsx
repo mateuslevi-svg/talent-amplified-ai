@@ -121,6 +121,7 @@ interface AppWithDetails {
   skills: string[];
   notes: { id: string; content: string; created_at: string }[];
   assessment: AssessmentScores | null;
+  evaluation_data: any;
 }
 
 const RECOMMENDATION_MAP: Record<string, { label: string; color: string; icon: typeof CheckCircle2 }> = {

@@ -327,7 +327,10 @@ const MeuPerfil = () => {
     if (cameFromProfileBlock && redirectAfterComplete) {
       toast.success("Cadastro concluído! Você foi redirecionado para as vagas.");
       navigate(redirectAfterComplete, { replace: true });
+      return;
     }
+
+    navigate("/", { replace: true });
   };
 
   const addEducation = () => {

@@ -50,11 +50,7 @@ const ProfileIncompleteAlert = ({ missingFields, percentage, onClose, jobId }: P
           Fechar
         </Button>
         <Link
-          to="/meu-perfil"
-          state={{
-            redirectAfterComplete: jobId ? `/vaga/${jobId}?autoApply=true` : "/",
-            fromProfileBlock: true,
-          }}
+          to={jobId ? `/meu-perfil?fromProfileBlock=true&redirect=${encodeURIComponent(`/vaga/${jobId}?autoApply=true`)}` : "/meu-perfil?fromProfileBlock=true&redirect=%2F"}
         >
           <Button size="sm" className="gap-1.5">
             Completar perfil

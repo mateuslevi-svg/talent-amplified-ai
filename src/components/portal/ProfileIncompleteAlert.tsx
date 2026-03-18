@@ -10,7 +10,7 @@ interface ProfileIncompleteAlertProps {
   jobId?: string;
 }
 
-const ProfileIncompleteAlert = ({ missingFields, percentage, onClose }: ProfileIncompleteAlertProps) => {
+const ProfileIncompleteAlert = ({ missingFields, percentage, onClose, jobId }: ProfileIncompleteAlertProps) => {
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">

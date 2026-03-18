@@ -667,17 +667,40 @@ const ATSPipeline = () => {
                     )}
 
                     {isRejected && (
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          moveCandidate(selectedApp.id, "candidatura_recebida");
-                          setSelectedApp({ ...selectedApp, stage: "candidatura_recebida" });
-                        }}
-                        className="gap-1.5"
-                      >
-                        <ArrowRight className="h-3.5 w-3.5" />
-                        Reativar candidatura
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            moveCandidate(selectedApp.id, "candidatura_recebida");
+                            setSelectedApp({ ...selectedApp, stage: "candidatura_recebida" });
+                          }}
+                          className="gap-1.5"
+                        >
+                          <ArrowRight className="h-3.5 w-3.5" />
+                          Reativar candidatura
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={async () => {
+                            if (!confirm("Tem certeza que deseja dispensar (excluir) esta candidatura? Esta ação não pode ser desfeita.")) return;
+                            // Delete notes first, then application
+                            await supabase.from("application_notes").delete().eq("application_id", selectedApp.id);
+                            const { error } = await supabase.from("applications").delete().eq("id", selectedApp.id);
+                            if (error) {
+                              toast.error("Erro ao dispensar candidato");
+                              return;
+                            }
+                            toast.success("Candidatura dispensada com sucesso");
+                            setSelectedApp(null);
+                            queryClient.invalidateQueries({ queryKey: ["ats-applications"] });
+                          }}
+                          className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/5"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          Dispensar
+                        </Button>
+                      </>
                     )}
 
                     {/* Talent Bank */}

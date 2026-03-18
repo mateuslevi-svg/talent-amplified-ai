@@ -406,28 +406,7 @@ const ATSPipeline = () => {
     return new Date(date).toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
   };
 
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <PortalHeader />
-        <div className="container py-16 text-center">
-          <p className="text-muted-foreground">Carregando...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isEmpresa) {
-    return (
-      <div className="min-h-screen bg-background">
-        <PortalHeader />
-        <div className="container py-16 text-center">
-          <h1 className="font-heading text-2xl font-bold text-foreground">Acesso Restrito</h1>
-          <p className="mt-2 text-muted-foreground">Pipeline exclusivo para empresas.</p>
-        </div>
-      </div>
-    );
-  }
+  // Auth guard handled by ProtectedRoute in App.tsx
 
   return (
     <div className="min-h-screen bg-background">

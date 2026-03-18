@@ -223,6 +223,28 @@ const Login = () => {
                       minLength={6}
                     />
                   </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-whatsapp">WhatsApp</Label>
+                    <Input
+                      id="signup-whatsapp"
+                      type="tel"
+                      placeholder="(88) 99999-9999"
+                      value={signupWhatsapp}
+                      onChange={(e) => handleWhatsappChange(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-instagram">Instagram</Label>
+                    <Input
+                      id="signup-instagram"
+                      type="text"
+                      placeholder="@seuinstagram"
+                      value={signupInstagram}
+                      onChange={(e) => setSignupInstagram(e.target.value)}
+                      required
+                    />
+                  </div>
                   <Button type="submit" className="w-full" disabled={loading}>
                     {loading ? "Criando conta..." : "Criar Conta"}
                   </Button>

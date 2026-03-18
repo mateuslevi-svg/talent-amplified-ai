@@ -652,6 +652,18 @@ const ATSPipeline = () => {
                             <span>Portfólio</span>
                           </a>
                         )}
+                        {candidateDetails.profile?.whatsapp && (
+                          <a href={`https://wa.me/55${candidateDetails.profile.whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary hover:underline">
+                            <Phone className="h-3.5 w-3.5" />
+                            <span>WhatsApp: {candidateDetails.profile.whatsapp}</span>
+                          </a>
+                        )}
+                        {candidateDetails.profile?.instagram && (
+                          <a href={`https://instagram.com/${candidateDetails.profile.instagram}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary hover:underline">
+                            <Globe className="h-3.5 w-3.5" />
+                            <span>@{candidateDetails.profile.instagram}</span>
+                          </a>
+                        )}
                       </div>
                       {candidateDetails.profile?.bio && (
                         <p className="mt-3 text-sm text-muted-foreground">{candidateDetails.profile.bio}</p>

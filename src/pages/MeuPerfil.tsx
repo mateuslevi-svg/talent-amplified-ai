@@ -52,6 +52,8 @@ const MeuPerfil = () => {
   const [linkedinUrl, setLinkedinUrl] = useState("");
   const [portfolioUrl, setPortfolioUrl] = useState("");
   const [bio, setBio] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [instagram, setInstagram] = useState("");
 
   // Education
   const [educations, setEducations] = useState<Education[]>([]);

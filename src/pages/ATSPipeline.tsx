@@ -803,13 +803,139 @@ const ATSPipeline = () => {
 
               {/* AI Analysis Tab */}
               <TabsContent value="analise" className="space-y-4 pt-2">
-                {selectedApp.ai_analysis ? (
-                  <>
-                    {/* Score + Recommendation */}
-                    <div className="flex items-center gap-4 rounded-xl border border-border bg-secondary/50 p-4">
-                      <div className="text-center">
-                        <p className={`font-heading text-3xl font-bold ${getScoreColor(selectedApp.ai_score)}`}>
-                          {selectedApp.ai_score}%
+                {selectedApp.ai_analysis ? (() => {
+                  const analysis = selectedApp.ai_analysis;
+                  const comprehensive = isAiComprehensive(analysis);
+                  const score = selectedApp.ai_score || (analysis as any).score || 0;
+                  const badge = getScoreBadge(score);
+                  const rec = RECOMMENDATION_MAP[(analysis as any).recommendation];
+                  const RecIcon = rec?.icon || TrendingUp;
+
+                  return (
+                    <>
+                      {/* Score Header */}
+                      <div className="flex items-center gap-4 rounded-xl border border-border bg-secondary/50 p-4">
+                        <div className="text-center">
+                          <p className={`font-heading text-3xl font-bold ${getScoreColor(score)}`}>
+                            {score}%
+                          </p>
+                          <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.className}`}>
+                            {badge.label}
+                          </span>
+                        </div>
+                        <div className="h-12 w-px bg-border" />
+                        <div className="flex-1">
+                          <div className={`flex items-center gap-2 ${rec?.color || "text-muted-foreground"}`}>
+                            <RecIcon className="h-5 w-5" />
+                            <span className="font-heading text-sm font-bold">{rec?.label || (analysis as any).recommendation}</span>
+                          </div>
+                          <p className="mt-1 text-sm text-muted-foreground">{(analysis as any).summary}</p>
+                        </div>
+                      </div>
+
+                      {/* 5-Pillar Breakdown */}
+                      {comprehensive && (
+                        <div className="rounded-xl border border-border bg-card p-4">
+                          <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            <BarChart3 className="h-4 w-4" /> Breakdown por Pilar
+                          </h3>
+                          <div className="space-y-3">
+                            {[
+                              { label: "Skills da Vaga", value: analysis.score_skills, weight: "30%" },
+                              { label: "Experiência Profissional", value: analysis.score_experience, weight: "25%" },
+                              { label: "Contexto do Currículo", value: analysis.score_resume_context, weight: "20%" },
+                              { label: "Comportamental", value: analysis.score_behavioral, weight: "15%" },
+                              { label: "Formação e Cursos", value: analysis.score_education, weight: "10%" },
+                            ].map((pillar) => (
+                              <div key={pillar.label}>
+                                <div className="mb-1 flex items-center justify-between">
+                                  <span className="text-xs font-medium text-foreground">{pillar.label}</span>
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[10px] text-muted-foreground">peso {pillar.weight}</span>
+                                    <span className={`text-xs font-bold ${getScoreColor(pillar.value)}`}>{pillar.value}%</span>
+                                  </div>
+                                </div>
+                                <Progress value={pillar.value} className="h-2" />
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Resume parse status */}
+                          {analysis.resume_parse_status && analysis.resume_parse_status !== "parsed" && (
+                            <div className="mt-3 flex items-center gap-2 rounded-md bg-[hsl(38,92%,50%)]/10 px-3 py-2 text-xs text-[hsl(38,92%,50%)]">
+                              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                              {analysis.resume_parse_status === "not_available"
+                                ? "Currículo não disponível — análise baseada nos dados do perfil"
+                                : analysis.resume_parse_status === "parse_failed"
+                                ? "Não foi possível extrair texto do currículo — score de contexto pode ser impreciso"
+                                : "Falha na leitura do currículo — análise parcial"}
+                            </div>
+                          )}
+
+                          {analysis.processed_at && (
+                            <p className="mt-2 text-[10px] text-muted-foreground">
+                              Analisado em {new Date(analysis.processed_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Strengths */}
+                      {(analysis as any).strengths?.length > 0 && (
+                        <div>
+                          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[hsl(142,71%,45%)]">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Pontos Fortes
+                          </p>
+                          <div className="space-y-1.5">
+                            {(analysis as any).strengths.map((s: string, i: number) => (
+                              <div key={i} className="flex items-start gap-2 rounded-md bg-[hsl(142,71%,45%)]/5 px-3 py-2 text-sm text-foreground">
+                                <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(142,71%,45%)]" />
+                                {s}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Gaps */}
+                      {(analysis as any).gaps?.length > 0 && (
+                        <div>
+                          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[hsl(38,92%,50%)]">
+                            <AlertTriangle className="h-3.5 w-3.5" /> Pontos de Atenção
+                          </p>
+                          <div className="space-y-1.5">
+                            {(analysis as any).gaps.map((g: string, i: number) => (
+                              <div key={i} className="flex items-start gap-2 rounded-md bg-[hsl(38,92%,50%)]/5 px-3 py-2 text-sm text-foreground">
+                                <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(38,92%,50%)]" />
+                                {g}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <Button variant="outline" size="sm" onClick={runAiAnalysis} disabled={analyzing} className="w-full">
+                        {analyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                        {comprehensive ? "Reanalisar com IA" : "Analisar com IA Completa"}
+                      </Button>
+                    </>
+                  );
+                })() : (
+                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
+                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
+                      <Sparkles className="h-7 w-7 text-primary" />
+                    </div>
+                    <h3 className="font-heading text-base font-bold text-foreground">Análise IA não realizada</h3>
+                    <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+                      A IA analisa currículo, skills, experiência, formação e perfil comportamental para gerar um score de compatibilidade com a vaga.
+                    </p>
+                    <Button className="mt-4" onClick={runAiAnalysis} disabled={analyzing}>
+                      {analyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                      {analyzing ? "Analisando..." : "Analisar Candidato com IA"}
+                    </Button>
+                  </div>
+                )}
+              </TabsContent>
                         </p>
                         <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Score</p>
                       </div>

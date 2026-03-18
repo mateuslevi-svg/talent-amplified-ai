@@ -1404,30 +1404,6 @@ const ATSPipeline = () => {
                   </div>
                 )}
 
-                {/* Move Stage */}
-                <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Mover para etapa</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {STAGES.map((stage) => (
-                      <button
-                        key={stage.id}
-                        disabled={stage.id === selectedApp.stage}
-                        onClick={() => {
-                          moveCandidate(selectedApp.id, stage.id);
-                          setSelectedApp({ ...selectedApp, stage: stage.id });
-                        }}
-                        className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                          stage.id === selectedApp.stage
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
-                        }`}
-                      >
-                        <div className={`h-1.5 w-1.5 rounded-full ${stage.color}`} />
-                        {stage.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </TabsContent>
 
               {/* Notes Tab */}
@@ -1458,7 +1434,9 @@ const ATSPipeline = () => {
                 </div>
               </TabsContent>
             </Tabs>
-          )}
+              </>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>

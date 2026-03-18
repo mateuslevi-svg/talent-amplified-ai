@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { motion } from "framer-motion";
-import { User, GraduationCap, Briefcase, Wrench, Upload, ClipboardList, ChevronRight, ChevronLeft, Check } from "lucide-react";
+import { User, GraduationCap, Briefcase, Wrench, Upload, ClipboardList, ChevronRight, ChevronLeft, Check, CheckCircle2, AlertCircle } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 import AssessmentForm, { calculateScores } from "@/components/profile/AssessmentForm";
@@ -375,6 +376,24 @@ const MeuPerfil = () => {
   };
   const removeLanguage = (i: number) => setLanguages(languages.filter((_, idx) => idx !== i));
 
+  // Real-time completeness calculation from local state
+  const profileCompleteness = useMemo(() => {
+    const checks: { label: string; done: boolean }[] = [
+      { label: "Nome completo", done: !!fullName.trim() },
+      { label: "E-mail", done: !!(user?.email) },
+      { label: "WhatsApp", done: !!whatsapp.trim() },
+      { label: "Instagram", done: !!instagram.trim() },
+      { label: "Cidade / Localização", done: !!city.trim() },
+      { label: "Resumo profissional", done: !!bio.trim() },
+      { label: "Formação acadêmica", done: educations.some(e => e.institution.trim() && e.degree.trim()) },
+      { label: "Experiência profissional", done: experiences.some(e => e.company_name.trim() && e.title.trim()) },
+    ];
+    const filled = checks.filter(c => c.done).length;
+    const percentage = Math.round((filled / checks.length) * 100);
+    const missing = checks.filter(c => !c.done).map(c => c.label);
+    return { percentage, missing, isComplete: missing.length === 0 };
+  }, [fullName, whatsapp, instagram, city, bio, educations, experiences, user?.email]);
+
   if (authLoading) {
     return (
       <div className="min-h-screen bg-background">
@@ -390,9 +409,44 @@ const MeuPerfil = () => {
     <div className="min-h-screen bg-background">
       <PortalHeader />
       <main className="container py-8">
-        <div className="mb-8">
+        <div className="mb-4">
           <h1 className="font-heading text-2xl font-bold text-foreground">Meu Perfil</h1>
           <p className="text-sm text-muted-foreground">Complete seu cadastro para se candidatar às vagas</p>
+        </div>
+
+        {/* Real-time completeness bar */}
+        <div className="mb-8 rounded-xl border border-border bg-card p-4 shadow-card">
+          <div className="flex items-center gap-3">
+            {profileCompleteness.isComplete ? (
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" />
+            ) : (
+              <AlertCircle className="h-5 w-5 shrink-0 text-primary" />
+            )}
+            <div className="flex-1">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-sm font-semibold text-foreground">
+                  {profileCompleteness.isComplete
+                    ? "Perfil completo — você pode se candidatar!"
+                    : "Complete seu perfil para liberar candidaturas"}
+                </span>
+                <span className="text-sm font-bold text-foreground">{profileCompleteness.percentage}%</span>
+              </div>
+              <Progress value={profileCompleteness.percentage} className="h-2" />
+              {profileCompleteness.missing.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {profileCompleteness.missing.map((field) => (
+                    <span
+                      key={field}
+                      className="inline-flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive"
+                    >
+                      <span className="h-1 w-1 rounded-full bg-destructive" />
+                      {field}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Steps indicator */}

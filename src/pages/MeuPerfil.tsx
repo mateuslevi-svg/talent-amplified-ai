@@ -162,8 +162,10 @@ const MeuPerfil = () => {
         portfolio_url: portfolioUrl,
         bio,
         resume_url: resumeUrl,
+        whatsapp,
+        instagram,
         updated_at: new Date().toISOString(),
-      }).eq("id", user.id);
+      } as any).eq("id", user.id);
 
       await supabase.from("candidate_education").delete().eq("user_id", user.id);
       if (educations.length > 0) {

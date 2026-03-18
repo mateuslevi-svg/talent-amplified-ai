@@ -243,7 +243,7 @@ const ATSPipeline = () => {
       const candidateId = selectedApp!.candidate_id;
 
       const [profileRes, eduRes, expRes, skillsRes, certsRes, langsRes] = await Promise.all([
-        supabase.from("profiles").select("full_name, email, phone, city, bio, linkedin_url, portfolio_url, resume_url, avatar_url").eq("id", candidateId).single(),
+        supabase.from("profiles").select("full_name, email, phone, city, bio, linkedin_url, portfolio_url, resume_url, avatar_url, whatsapp, instagram").eq("id", candidateId).single(),
         supabase.from("candidate_education").select("*").eq("user_id", candidateId).order("start_date", { ascending: false }),
         supabase.from("candidate_experience").select("*").eq("user_id", candidateId).order("start_date", { ascending: false }),
         supabase.from("candidate_skills").select("*").eq("user_id", candidateId),

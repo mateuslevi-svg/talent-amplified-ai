@@ -77,30 +77,7 @@ const GestaoVagas = () => {
   const [responsibilitiesText, setResponsibilitiesText] = useState("");
   const [jobType, setJobType] = useState("aberta");
 
-  const isEmpresa = roles.includes("empresa") || roles.includes("admin");
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <PortalHeader />
-        <div className="container py-16 text-center">
-          <p className="text-muted-foreground">Carregando...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isEmpresa) {
-    return (
-      <div className="min-h-screen bg-background">
-        <PortalHeader />
-        <div className="container py-16 text-center">
-          <h1 className="font-heading text-2xl font-bold text-foreground">Acesso Restrito</h1>
-          <p className="mt-2 text-muted-foreground">Esta página é exclusiva para empresas.</p>
-        </div>
-      </div>
-    );
-  }
+  // Auth guard handled by ProtectedRoute in App.tsx
 
   const openCreateDialog = () => {
     setEditingJob(null);

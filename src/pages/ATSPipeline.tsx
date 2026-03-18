@@ -539,19 +539,15 @@ const ATSPipeline = () => {
                             ))}
                           </div>
                           <div className="flex items-center gap-2">
-                            {app.assessment && app.assessment.score_total > 0 && (
-                              <span className={`flex items-center gap-0.5 text-[10px] font-bold ${getScoreColor(app.assessment.score_total)}`}>
-                                <ClipboardList className="h-3 w-3" />
-                                {app.assessment.score_total}
-                              </span>
-                            )}
-                            {app.ai_score != null ? (
-                              <span className={`flex items-center gap-0.5 text-xs font-bold ${getScoreColor(app.ai_score)}`}>
-                                <Sparkles className="h-3 w-3" />
-                                {app.ai_score}%
-                              </span>
-                            ) : (
-                              <span className="text-[10px] text-muted-foreground/50">Sem análise</span>
+                            {app.ai_score != null && app.ai_score > 0 ? (() => {
+                              const badge = getScoreBadge(app.ai_score);
+                              return (
+                                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.className}`}>
+                                  {app.ai_score}%
+                                </span>
+                              );
+                            })() : (
+                              <span className="text-[10px] text-muted-foreground/50">Sem score</span>
                             )}
                           </div>
                         </div>

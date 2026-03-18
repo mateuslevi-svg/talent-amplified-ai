@@ -49,6 +49,7 @@ const MeuPerfil = () => {
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<ProfileFormErrors>({});
 
   // Personal
   const [fullName, setFullName] = useState("");

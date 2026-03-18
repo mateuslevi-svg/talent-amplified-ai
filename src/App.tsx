@@ -4,6 +4,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
+import ProtectedRoute from "@/components/ProtectedRoute";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import Index from "./pages/Index.tsx";
 import JobDetail from "./pages/JobDetail.tsx";
 import DashboardRH from "./pages/DashboardRH.tsx";
@@ -17,7 +19,7 @@ import NotFound from "./pages/NotFound.tsx";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 2 * 60 * 1000, // 2 min - avoid unnecessary refetches
+      staleTime: 2 * 60 * 1000,
       retry: 1,
     },
   },
@@ -31,16 +33,57 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/vaga/:id" element={<JobDetail />} />
-            <Route path="/dashboard" element={<DashboardRH />} />
+            {/* Public routes */}
+            <Route path="/" element={<ErrorBoundary fallbackTitle="Erro ao carregar portal"><Index /></ErrorBoundary>} />
+            <Route path="/vaga/:id" element={<ErrorBoundary fallbackTitle="Erro ao carregar vaga"><JobDetail /></ErrorBoundary>} />
             <Route path="/login" element={<Login />} />
             <Route path="/cadastro" element={<Login />} />
-            <Route path="/meu-perfil" element={<MeuPerfil />} />
-            <Route path="/ats" element={<ATSPipeline />} />
-            <Route path="/gestao-vagas" element={<GestaoVagas />} />
-            <Route path="/sobre" element={<Sobre />} />
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+            <Route path="/sobre" element={<ErrorBoundary fallbackTitle="Erro ao carregar página"><Sobre /></ErrorBoundary>} />
+
+            {/* Protected: empresa/admin only */}
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={["empresa", "admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Dashboard">
+                    <DashboardRH />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/gestao-vagas"
+              element={
+                <ProtectedRoute allowedRoles={["empresa", "admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Gestão de Vagas">
+                    <GestaoVagas />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ats"
+              element={
+                <ProtectedRoute allowedRoles={["empresa", "admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Pipeline ATS">
+                    <ATSPipeline />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Protected: any authenticated user */}
+            <Route
+              path="/meu-perfil"
+              element={
+                <ProtectedRoute>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Perfil">
+                    <MeuPerfil />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>

@@ -1,16 +1,20 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
+import { Loader2 } from "lucide-react";
 
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user, loading: authLoading, initialized, isEmpresa } = useAuth();
   const [loading, setLoading] = useState(false);
 
   // Login state
@@ -22,6 +26,20 @@ const Login = () => {
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
 
+  // Redirect if already logged in
+  useEffect(() => {
+    if (initialized && user) {
+      const from = (location.state as any)?.from;
+      if (from) {
+        navigate(from, { replace: true });
+      } else if (isEmpresa) {
+        navigate("/dashboard", { replace: true });
+      } else {
+        navigate("/", { replace: true });
+      }
+    }
+  }, [initialized, user, isEmpresa, navigate, location.state]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -31,10 +49,11 @@ const Login = () => {
     });
     setLoading(false);
     if (error) {
+      console.error("[Login] Error:", error.message);
       toast.error(error.message);
     } else {
       toast.success("Login realizado com sucesso!");
-      navigate("/");
+      // Redirect will happen via useEffect above
     }
   };
 
@@ -51,11 +70,30 @@ const Login = () => {
     });
     setLoading(false);
     if (error) {
+      console.error("[Signup] Error:", error.message);
       toast.error(error.message);
     } else {
       toast.success("Conta criada! Verifique seu email para confirmar.");
     }
   };
+
+  // Show loader while auth is resolving
+  if (authLoading || !initialized) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // Already logged in — will redirect via useEffect
+  if (user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -109,12 +147,6 @@ const Login = () => {
                   <Button type="submit" className="w-full" disabled={loading}>
                     {loading ? "Entrando..." : "Entrar"}
                   </Button>
-                  <Link
-                    to="/esqueci-senha"
-                    className="mt-2 block text-center text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    Esqueceu sua senha?
-                  </Link>
                 </form>
               </TabsContent>
 

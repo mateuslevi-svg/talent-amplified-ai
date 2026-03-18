@@ -1,12 +1,16 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Upload, X, FileText, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Upload, X, FileText, Loader2, AlertCircle, CheckCircle2, ChevronRight, ChevronLeft } from "lucide-react";
 import { calculateSkillScore } from "@/lib/skillScore";
+import { checkProfileCompleteness, type ProfileCheckResult } from "@/lib/profileCompleteness";
+import ProfileIncompleteAlert from "./ProfileIncompleteAlert";
+import AssessmentQuiz, { type QuizQuestion, type QuizResult } from "./AssessmentQuiz";
+import { Progress } from "@/components/ui/progress";
 
 const TECHNICAL_LEVELS = [
   { value: "nenhum", label: "Não possuo conhecimento" },
@@ -31,8 +35,7 @@ const SOFT_SKILLS = new Set([
   "responsabilidade", "comprometimento", "negociação",
 ]);
 
-const isBehavioral = (skill: string) =>
-  SOFT_SKILLS.has(skill.toLowerCase().trim());
+const isBehavioral = (skill: string) => SOFT_SKILLS.has(skill.toLowerCase().trim());
 
 const getSkillQuestion = (skill: string) =>
   isBehavioral(skill)
@@ -48,7 +51,7 @@ const ACCEPTED_TYPES = [
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
 const ACCEPTED_EXTENSIONS = ".pdf,.doc,.docx";
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 interface SkillResponse {
   skill_name: string;
@@ -66,6 +69,15 @@ interface ApplicationModalProps {
   userId: string;
 }
 
+type Step = "profile_check" | "resume_skills" | "assessment" | "cover_letter";
+
+const STEPS: { id: Step; label: string }[] = [
+  { id: "profile_check", label: "Perfil" },
+  { id: "resume_skills", label: "Currículo & Skills" },
+  { id: "assessment", label: "Avaliação" },
+  { id: "cover_letter", label: "Finalizar" },
+];
+
 const ApplicationModal = ({
   open,
   onOpenChange,
@@ -75,23 +87,70 @@ const ApplicationModal = ({
   skills,
   userId,
 }: ApplicationModalProps) => {
+  const [step, setStep] = useState<Step>("profile_check");
+  const [profileCheck, setProfileCheck] = useState<ProfileCheckResult | null>(null);
+  const [checkingProfile, setCheckingProfile] = useState(false);
+
+  // Resume & skills
   const [coverLetter, setCoverLetter] = useState("");
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [skillResponses, setSkillResponses] = useState<Record<string, string>>({});
-  const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Clean/normalize skills
+  // Assessment
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
+  const [loadingQuestions, setLoadingQuestions] = useState(false);
+  const [quizResult, setQuizResult] = useState<QuizResult | null>(null);
+
+  const [submitting, setSubmitting] = useState(false);
+
   const validSkills = (skills || [])
     .map((s) => s.trim())
     .filter((s) => s.length > 0)
-    .filter((s, i, arr) => arr.indexOf(s) === i); // deduplicate
+    .filter((s, i, arr) => arr.indexOf(s) === i);
+
+  // Check profile on open
+  useEffect(() => {
+    if (open && userId) {
+      setCheckingProfile(true);
+      checkProfileCompleteness(userId).then((result) => {
+        setProfileCheck(result);
+        setCheckingProfile(false);
+        if (result.isComplete) {
+          setStep("resume_skills");
+        }
+      });
+    }
+  }, [open, userId]);
+
+  // Load quiz questions when entering assessment step
+  useEffect(() => {
+    if (step === "assessment" && quizQuestions.length === 0 && !loadingQuestions) {
+      loadQuizQuestions();
+    }
+  }, [step]);
+
+  const loadQuizQuestions = async () => {
+    setLoadingQuestions(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-assessment", {
+        body: { job_id: jobId },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setQuizQuestions(data.questions || []);
+    } catch (err: any) {
+      console.error("Failed to load quiz:", err);
+      toast.error("Erro ao gerar avaliação. Tente novamente.");
+    } finally {
+      setLoadingQuestions(false);
+    }
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     if (!ACCEPTED_TYPES.includes(file.type)) {
       setErrors((prev) => ({ ...prev, resume: "Formato não permitido. Envie PDF, DOC ou DOCX." }));
       return;
@@ -100,12 +159,8 @@ const ApplicationModal = ({
       setErrors((prev) => ({ ...prev, resume: "O arquivo deve ter no máximo 10 MB." }));
       return;
     }
-
     setResumeFile(file);
-    setErrors((prev) => {
-      const { resume, ...rest } = prev;
-      return rest;
-    });
+    setErrors((prev) => { const { resume, ...rest } = prev; return rest; });
   };
 
   const removeFile = () => {
@@ -115,35 +170,38 @@ const ApplicationModal = ({
 
   const setSkillLevel = (skill: string, level: string) => {
     setSkillResponses((prev) => ({ ...prev, [skill]: level }));
-    setErrors((prev) => {
-      const { [`skill_${skill}`]: _, ...rest } = prev;
-      return rest;
-    });
+    setErrors((prev) => { const { [`skill_${skill}`]: _, ...rest } = prev; return rest; });
   };
 
-  const validate = (): boolean => {
+  const validateResumeSkills = (): boolean => {
     const newErrors: Record<string, string> = {};
-
-    if (!resumeFile) {
-      newErrors.resume = "O currículo é obrigatório.";
-    }
-
+    if (!resumeFile) newErrors.resume = "O currículo é obrigatório.";
     validSkills.forEach((skill) => {
-      if (!skillResponses[skill]) {
-        newErrors[`skill_${skill}`] = "Selecione seu nível.";
-      }
+      if (!skillResponses[skill]) newErrors[`skill_${skill}`] = "Selecione seu nível.";
     });
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
+  const handleNextFromResumeSkills = () => {
+    if (!validateResumeSkills()) return;
+    setStep("assessment");
+  };
+
+  const handleQuizComplete = (result: QuizResult) => {
+    setQuizResult(result);
+    setStep("cover_letter");
+  };
+
   const handleSubmit = async () => {
-    if (!validate()) return;
+    if (!quizResult) {
+      toast.error("Complete a avaliação antes de enviar.");
+      return;
+    }
 
     setSubmitting(true);
     try {
-      // 1. Check for duplicate application
+      // 1. Check duplicate
       const { data: existing } = await supabase
         .from("applications")
         .select("id")
@@ -160,14 +218,12 @@ const ApplicationModal = ({
       // 2. Upload resume
       const fileExt = resumeFile!.name.split(".").pop() || "pdf";
       const filePath = `${userId}/${jobId}_${Date.now()}.${fileExt}`;
-
       const { error: uploadError } = await supabase.storage
         .from("resumes")
         .upload(filePath, resumeFile!, { upsert: false });
-
       if (uploadError) throw new Error("Erro ao enviar currículo: " + uploadError.message);
 
-      // 3. Build skill responses array
+      // 3. Build skill responses
       const skillResponsesArray: SkillResponse[] = validSkills.map((skill) => ({
         skill_name: skill,
         skill_level: skillResponses[skill] || (isBehavioral(skill) ? "baixo" : "nenhum"),
@@ -177,8 +233,20 @@ const ApplicationModal = ({
       // 4. Calculate skill score
       const scoreBreakdown = calculateSkillScore(skillResponsesArray);
 
-      // 5. Insert application
-      const { error: insertError } = await supabase.from("applications").insert({
+      // 5. Build evaluation data
+      const evaluationData = {
+        status: quizResult.status,
+        questions: quizResult.questions,
+        answers: quizResult.answers,
+        started_at: quizResult.started_at,
+        finished_at: quizResult.finished_at,
+        time_used_seconds: quizResult.time_used_seconds,
+        questions_answered: quizResult.questions_answered,
+        questions_total: quizResult.questions_total,
+      };
+
+      // 6. Insert application
+      const { data: insertedApp, error: insertError } = await supabase.from("applications").insert({
         job_id: jobId,
         candidate_id: userId,
         cover_letter: coverLetter.trim() || null,
@@ -193,10 +261,18 @@ const ApplicationModal = ({
           total_skills_avaliadas: scoreBreakdown.total_skills_avaliadas,
           type: "skill_score",
         },
+        evaluation_data: evaluationData,
         stage: "candidatura_recebida",
-      } as any);
+      } as any).select("id").single();
 
       if (insertError) throw insertError;
+
+      // 7. Trigger assessment analysis async (don't wait)
+      if (insertedApp) {
+        supabase.functions.invoke("analyze-assessment", {
+          body: { application_id: insertedApp.id },
+        }).catch((err) => console.error("Assessment analysis failed:", err));
+      }
 
       toast.success("Candidatura enviada com sucesso!");
       resetForm();
@@ -214,6 +290,10 @@ const ApplicationModal = ({
     setResumeFile(null);
     setSkillResponses({});
     setErrors({});
+    setQuizQuestions([]);
+    setQuizResult(null);
+    setStep("profile_check");
+    setProfileCheck(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -221,6 +301,9 @@ const ApplicationModal = ({
     if (!value) resetForm();
     onOpenChange(value);
   };
+
+  const currentStepIndex = STEPS.findIndex((s) => s.id === step);
+  const stepProgress = ((currentStepIndex + 1) / STEPS.length) * 100;
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -232,142 +315,188 @@ const ApplicationModal = ({
           <p className="text-sm text-muted-foreground">Empresa: {companyName}</p>
         </DialogHeader>
 
-        <div className="space-y-6 pt-2">
-          {/* Resume Upload */}
-          <div>
-            <label className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-foreground">
-              <FileText className="h-4 w-4" />
-              Anexar currículo <span className="text-destructive">*</span>
-            </label>
-            <p className="mb-2 text-xs text-muted-foreground">
-              Formatos aceitos: PDF, DOC, DOCX · Máximo: 10 MB
-            </p>
-
-            {!resumeFile ? (
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border bg-secondary/30 px-4 py-6 transition-colors hover:border-primary/40 hover:bg-secondary/50"
-              >
-                <Upload className="h-6 w-6 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">
-                  Clique para selecionar o arquivo
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
-                <FileText className="h-5 w-5 shrink-0 text-primary" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">{resumeFile.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {(resumeFile.size / 1024 / 1024).toFixed(2)} MB
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={removeFile}
-                  className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+        {/* Step indicator */}
+        {step !== "profile_check" && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              {STEPS.filter(s => s.id !== "profile_check").map((s, i) => (
+                <span
+                  key={s.id}
+                  className={`text-[10px] font-medium ${
+                    s.id === step ? "text-primary" : currentStepIndex > STEPS.findIndex(st => st.id === s.id) ? "text-primary/60" : "text-muted-foreground"
+                  }`}
                 >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept={ACCEPTED_EXTENSIONS}
-              onChange={handleFileChange}
-              className="hidden"
-            />
-
-            {errors.resume && (
-              <p className="mt-1.5 flex items-center gap-1 text-xs text-destructive">
-                <AlertCircle className="h-3.5 w-3.5" />
-                {errors.resume}
-              </p>
-            )}
+                  {i + 1}. {s.label}
+                </span>
+              ))}
+            </div>
+            <Progress value={stepProgress} className="h-1" />
           </div>
+        )}
 
-          {/* Dynamic Skill Questions */}
-          {validSkills.length > 0 && (
-            <div>
-              <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                <CheckCircle2 className="h-4 w-4 text-primary" />
-                Avaliação rápida de habilidades
-              </h3>
-              <p className="mb-4 text-xs text-muted-foreground">
-                Responda com sinceridade seu nível em cada habilidade.
-              </p>
+        <div className="pt-2">
+          {/* STEP: Profile check */}
+          {step === "profile_check" && (
+            checkingProfile ? (
+              <div className="flex flex-col items-center py-8">
+                <Loader2 className="mb-2 h-6 w-6 animate-spin text-primary" />
+                <p className="text-sm text-muted-foreground">Verificando perfil...</p>
+              </div>
+            ) : profileCheck && !profileCheck.isComplete ? (
+              <ProfileIncompleteAlert
+                missingFields={profileCheck.missingFields}
+                percentage={profileCheck.percentage}
+                onClose={() => handleClose(false)}
+              />
+            ) : null
+          )}
 
-              <div className="space-y-3">
-                {validSkills.map((skill) => {
-                  const levels = getSkillLevels(skill);
-                  return (
-                    <div key={skill} className="rounded-lg border border-border bg-card p-3">
-                      <label className="mb-1.5 block text-sm font-medium text-foreground">
-                        {getSkillQuestion(skill)}
-                      </label>
-                      <Select
-                        value={skillResponses[skill] || ""}
-                        onValueChange={(val) => setSkillLevel(skill, val)}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Selecione seu nível" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {levels.map((level) => (
-                            <SelectItem key={level.value} value={level.value}>
-                              {level.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {errors[`skill_${skill}`] && (
-                        <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
-                          <AlertCircle className="h-3 w-3" />
-                          {errors[`skill_${skill}`]}
-                        </p>
-                      )}
+          {/* STEP: Resume & Skills */}
+          {step === "resume_skills" && (
+            <div className="space-y-6">
+              {/* Resume Upload */}
+              <div>
+                <label className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <FileText className="h-4 w-4" />
+                  Anexar currículo <span className="text-destructive">*</span>
+                </label>
+                <p className="mb-2 text-xs text-muted-foreground">PDF, DOC, DOCX · Máximo: 10 MB</p>
+
+                {!resumeFile ? (
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border bg-secondary/30 px-4 py-6 transition-colors hover:border-primary/40"
+                  >
+                    <Upload className="h-6 w-6 text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground">Clique para selecionar</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+                    <FileText className="h-5 w-5 shrink-0 text-primary" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-foreground">{resumeFile.name}</p>
+                      <p className="text-xs text-muted-foreground">{(resumeFile.size / 1024 / 1024).toFixed(2)} MB</p>
                     </div>
-                  );
-                })}
+                    <button type="button" onClick={removeFile} className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+
+                <input ref={fileInputRef} type="file" accept={ACCEPTED_EXTENSIONS} onChange={handleFileChange} className="hidden" />
+                {errors.resume && (
+                  <p className="mt-1.5 flex items-center gap-1 text-xs text-destructive">
+                    <AlertCircle className="h-3.5 w-3.5" />{errors.resume}
+                  </p>
+                )}
+              </div>
+
+              {/* Skills */}
+              {validSkills.length > 0 && (
+                <div>
+                  <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                    <CheckCircle2 className="h-4 w-4 text-primary" />
+                    Autoavaliação de habilidades
+                  </h3>
+                  <p className="mb-4 text-xs text-muted-foreground">Responda com sinceridade.</p>
+                  <div className="space-y-3">
+                    {validSkills.map((skill) => {
+                      const levels = getSkillLevels(skill);
+                      return (
+                        <div key={skill} className="rounded-lg border border-border bg-card p-3">
+                          <label className="mb-1.5 block text-sm font-medium text-foreground">{getSkillQuestion(skill)}</label>
+                          <Select value={skillResponses[skill] || ""} onValueChange={(val) => setSkillLevel(skill, val)}>
+                            <SelectTrigger className="w-full"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                            <SelectContent>
+                              {levels.map((level) => (
+                                <SelectItem key={level.value} value={level.value}>{level.label}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {errors[`skill_${skill}`] && (
+                            <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
+                              <AlertCircle className="h-3 w-3" />{errors[`skill_${skill}`]}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 border-t border-border pt-4">
+                <Button variant="outline" onClick={() => handleClose(false)}>Cancelar</Button>
+                <Button onClick={handleNextFromResumeSkills}>
+                  Próximo: Avaliação
+                  <ChevronRight className="ml-1 h-4 w-4" />
+                </Button>
               </div>
             </div>
           )}
 
-          {/* Cover Letter */}
-          <div>
-            <label className="mb-1.5 block text-sm font-semibold text-foreground">
-              Carta de apresentação <span className="text-muted-foreground font-normal">(opcional)</span>
-            </label>
-            <Textarea
-              value={coverLetter}
-              onChange={(e) => setCoverLetter(e.target.value)}
-              rows={4}
-              placeholder="Conte resumidamente por que você acredita que combina com esta vaga..."
-              maxLength={2000}
+          {/* STEP: Assessment quiz */}
+          {step === "assessment" && (
+            <AssessmentQuiz
+              questions={quizQuestions}
+              onComplete={handleQuizComplete}
+              loading={loadingQuestions}
             />
-            <p className="mt-1 text-right text-xs text-muted-foreground">
-              {coverLetter.length}/2000
-            </p>
-          </div>
+          )}
 
-          {/* Actions */}
-          <div className="flex justify-end gap-2 border-t border-border pt-4">
-            <Button variant="outline" onClick={() => handleClose(false)} disabled={submitting}>
-              Cancelar
-            </Button>
-            <Button onClick={handleSubmit} disabled={submitting}>
-              {submitting ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Enviando...
-                </>
-              ) : (
-                "Enviar candidatura"
+          {/* STEP: Cover letter + submit */}
+          {step === "cover_letter" && (
+            <div className="space-y-6">
+              {/* Quiz result summary */}
+              {quizResult && (
+                <div className="rounded-xl border border-border bg-secondary/30 p-4">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <CheckCircle2 className="h-4 w-4 text-primary" />
+                    Avaliação {quizResult.status === "completed" ? "finalizada" : "encerrada por tempo"}
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
+                    <div className="rounded-lg bg-background p-2">
+                      <p className="text-muted-foreground">Respondidas</p>
+                      <p className="font-bold text-foreground">{quizResult.questions_answered}/{quizResult.questions_total}</p>
+                    </div>
+                    <div className="rounded-lg bg-background p-2">
+                      <p className="text-muted-foreground">Tempo</p>
+                      <p className="font-bold text-foreground">{quizResult.time_used_seconds}s</p>
+                    </div>
+                    <div className="rounded-lg bg-background p-2">
+                      <p className="text-muted-foreground">Status</p>
+                      <p className="font-bold text-foreground">{quizResult.status === "completed" ? "✓" : "⏱"}</p>
+                    </div>
+                  </div>
+                </div>
               )}
-            </Button>
-          </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-foreground">
+                  Carta de apresentação <span className="text-muted-foreground font-normal">(opcional)</span>
+                </label>
+                <Textarea
+                  value={coverLetter}
+                  onChange={(e) => setCoverLetter(e.target.value)}
+                  rows={4}
+                  placeholder="Conte resumidamente por que você combina com esta vaga..."
+                  maxLength={2000}
+                />
+                <p className="mt-1 text-right text-xs text-muted-foreground">{coverLetter.length}/2000</p>
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-border pt-4">
+                <Button variant="outline" onClick={() => handleClose(false)} disabled={submitting}>Cancelar</Button>
+                <Button onClick={handleSubmit} disabled={submitting}>
+                  {submitting ? (
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Enviando...</>
+                  ) : (
+                    "Enviar candidatura"
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

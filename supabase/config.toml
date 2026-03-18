@@ -1,1 +1,10 @@
 project_id = "bjnzbvflcxvaiuxfxuqr"
+
+[functions.analyze-candidate]
+verify_jwt = false
+
+[functions.generate-assessment]
+verify_jwt = false
+
+[functions.analyze-assessment]
+verify_jwt = false

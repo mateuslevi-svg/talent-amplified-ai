@@ -31,36 +31,29 @@ const values = [
 
 
 const Sobre = () => {
-  const { data: jobCount = 0 } = useQuery({
-    queryKey: ["stats-jobs"],
+  const { data: statsData } = useQuery({
+    queryKey: ["public-platform-stats"],
     queryFn: async () => {
-      const { count } = await supabase.from("jobs").select("*", { count: "exact", head: true }).eq("status", "publicada");
-      return count ?? 0;
-    },
-  });
+      const { data, error } = await supabase.rpc("get_public_platform_stats");
 
-  const { data: candidateCount = 0 } = useQuery({
-    queryKey: ["stats-candidates"],
-    queryFn: async () => {
-      const { count } = await supabase
-        .from("profiles")
-        .select("*", { count: "exact", head: true });
-      return count ?? 0;
-    },
-  });
+      if (error) {
+        throw error;
+      }
 
-  const { data: companyCount = 0 } = useQuery({
-    queryKey: ["stats-companies"],
-    queryFn: async () => {
-      const { count } = await supabase.from("companies").select("*", { count: "exact", head: true });
-      return count ?? 0;
+      const stats = Array.isArray(data) ? data[0] : data;
+
+      return {
+        jobCount: Number(stats?.job_count ?? 0),
+        candidateCount: Number(stats?.candidate_count ?? 0),
+        companyCount: Number(stats?.company_count ?? 0),
+      };
     },
   });
 
   const stats = [
-    { value: jobCount.toString(), label: "Vagas publicadas" },
-    { value: candidateCount.toString(), label: "Candidatos cadastrados" },
-    { value: companyCount.toString(), label: "Empresas parceiras" },
+    { value: String(statsData?.jobCount ?? 0), label: "Vagas publicadas" },
+    { value: String(statsData?.candidateCount ?? 0), label: "Candidatos cadastrados" },
+    { value: String(statsData?.companyCount ?? 0), label: "Empresas parceiras" },
   ];
 
   return (

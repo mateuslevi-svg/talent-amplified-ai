@@ -128,12 +128,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setRoles([]);
   }, []);
 
-  const isAdmin = roles.includes("admin");
+  const isSuperAdmin = roles.includes("super_admin");
+  const isAdmin = roles.includes("admin") || isSuperAdmin;
   const isEmpresa = roles.includes("empresa") || isAdmin;
   const isCandidato = roles.includes("candidato");
 
   return (
-    <AuthContext.Provider value={{ session, user, roles, loading, initialized, isEmpresa, isCandidato, isAdmin, signOut }}>
+    <AuthContext.Provider value={{ session, user, roles, loading, initialized, isEmpresa, isCandidato, isAdmin, isSuperAdmin, signOut }}>
       {children}
     </AuthContext.Provider>
   );

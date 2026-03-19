@@ -14,6 +14,7 @@ interface AuthContextType {
   isEmpresa: boolean;
   isCandidato: boolean;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   signOut: () => Promise<void>;
 }
 

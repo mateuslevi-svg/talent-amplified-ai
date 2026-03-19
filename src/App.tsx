@@ -13,6 +13,7 @@ import Login from "./pages/Login.tsx";
 import MeuPerfil from "./pages/MeuPerfil.tsx";
 import ATSPipeline from "./pages/ATSPipeline.tsx";
 import GestaoVagas from "./pages/GestaoVagas.tsx";
+import GestaoUsuarios from "./pages/GestaoUsuarios.tsx";
 import Sobre from "./pages/Sobre.tsx";
 import NotFound from "./pages/NotFound.tsx";
 

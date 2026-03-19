@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/NotificationBell";
 
 const PortalHeader = () => {
-  const { user, isEmpresa, isCandidato, loading, initialized, signOut } = useAuth();
+  const { user, isEmpresa, isCandidato, isSuperAdmin, loading, initialized, signOut } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, useRef, ReactNode, useC
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
-export type AppRole = 'admin' | 'empresa' | 'candidato';
+export type AppRole = 'super_admin' | 'admin' | 'empresa' | 'candidato';
 
 interface AuthContextType {
   session: Session | null;

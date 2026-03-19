@@ -31,7 +31,7 @@ interface AssessmentQuizProps {
   loading?: boolean;
 }
 
-const TOTAL_TIME_SECONDS = 60; // 1 minute
+const TOTAL_TIME_SECONDS = 300; // 5 minutes
 
 const AssessmentQuiz = ({ questions, onComplete, loading }: AssessmentQuizProps) => {
   const [currentIndex, setCurrentIndex] = useState(0);

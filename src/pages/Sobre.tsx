@@ -42,7 +42,10 @@ const Sobre = () => {
   const { data: candidateCount = 0 } = useQuery({
     queryKey: ["stats-candidates"],
     queryFn: async () => {
-      const { count } = await supabase.from("profiles").select("*", { count: "exact", head: true });
+      const { count } = await supabase
+        .from("user_roles")
+        .select("*", { count: "exact", head: true })
+        .eq("role", "candidato");
       return count ?? 0;
     },
   });

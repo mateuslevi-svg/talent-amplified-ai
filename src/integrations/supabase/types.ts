@@ -604,6 +604,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_public_platform_stats: {
+        Args: never
+        Returns: {
+          candidate_count: number
+          company_count: number
+          job_count: number
+        }[]
+      }
       get_user_company_id: { Args: { _user_id: string }; Returns: string }
       has_role: {
         Args: {

@@ -42,12 +42,9 @@ const Sobre = () => {
   const { data: candidateCount = 0 } = useQuery({
     queryKey: ["stats-candidates"],
     queryFn: async () => {
-      // user_roles has RLS restrictions; count distinct candidate_ids from applications as public proxy,
-      // or use profiles count minus empresa/admin users as fallback
       const { count } = await supabase
         .from("profiles")
-        .select("*", { count: "exact", head: true })
-        .is("company_id", null);
+        .select("*", { count: "exact", head: true });
       return count ?? 0;
     },
   });

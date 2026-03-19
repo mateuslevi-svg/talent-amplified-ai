@@ -27,6 +27,7 @@ const AuthContext = createContext<AuthContextType>({
   isEmpresa: false,
   isCandidato: false,
   isAdmin: false,
+  isSuperAdmin: false,
   signOut: async () => {},
 });
 

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/NotificationBell";
 
 const PortalHeader = () => {
-  const { user, isEmpresa, isCandidato, loading, initialized, signOut } = useAuth();
+  const { user, isEmpresa, isCandidato, isSuperAdmin, loading, initialized, signOut } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -44,6 +44,9 @@ const PortalHeader = () => {
               <Link to="/dashboard" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Dashboard</Link>
               <Link to="/gestao-vagas" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Gestão de Vagas</Link>
               <Link to="/ats" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Pipeline ATS</Link>
+              {isSuperAdmin && (
+                <Link to="/gestao-usuarios" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Usuários</Link>
+              )}
             </>
           )}
           {showRoleNav && isCandidato && (
@@ -91,6 +94,9 @@ const PortalHeader = () => {
                 <Link to="/dashboard" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Dashboard</Link>
                 <Link to="/gestao-vagas" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Gestão de Vagas</Link>
                 <Link to="/ats" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Pipeline ATS</Link>
+                {isSuperAdmin && (
+                  <Link to="/gestao-usuarios" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Usuários</Link>
+                )}
               </>
             )}
             {showRoleNav && isCandidato && (

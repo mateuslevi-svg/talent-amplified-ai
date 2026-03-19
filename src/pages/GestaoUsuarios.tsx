@@ -1,0 +1,446 @@
+import { useState, useEffect, useCallback } from "react";
+import { motion } from "framer-motion";
+import { Users, Shield, Building2, Search, Pencil, Save, X, Plus, Trash2, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth, AppRole } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+import PortalHeader from "@/components/portal/PortalHeader";
+
+interface UserProfile {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  city: string | null;
+  company_id: string | null;
+  created_at: string;
+}
+
+interface UserRole {
+  id: string;
+  user_id: string;
+  role: AppRole;
+}
+
+interface Company {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+const ALL_ROLES: AppRole[] = ["super_admin", "admin", "empresa", "candidato"];
+
+const ROLE_LABELS: Record<AppRole, string> = {
+  super_admin: "Super Admin",
+  admin: "Administrador",
+  empresa: "Empresa",
+  candidato: "Candidato",
+};
+
+const ROLE_COLORS: Record<AppRole, string> = {
+  super_admin: "bg-destructive/10 text-destructive border-destructive/20",
+  admin: "bg-primary/10 text-primary border-primary/20",
+  empresa: "bg-accent/10 text-accent border-accent/20",
+  candidato: "bg-muted text-muted-foreground border-border",
+};
+
+const PAGES = [
+  { key: "dashboard", label: "Dashboard RH", path: "/dashboard" },
+  { key: "gestao-vagas", label: "Gestão de Vagas", path: "/gestao-vagas" },
+  { key: "ats", label: "Pipeline ATS", path: "/ats" },
+  { key: "gestao-usuarios", label: "Gestão de Usuários", path: "/gestao-usuarios" },
+];
+
+const GestaoUsuarios = () => {
+  const { isSuperAdmin } = useAuth();
+  const [users, setUsers] = useState<(UserProfile & { roles: UserRole[] })[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [editingUser, setEditingUser] = useState<(UserProfile & { roles: UserRole[] }) | null>(null);
+  const [editRoles, setEditRoles] = useState<AppRole[]>([]);
+  const [editCompanyId, setEditCompanyId] = useState<string | null>(null);
+  const [editAllowedPages, setEditAllowedPages] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [profilesRes, rolesRes, companiesRes] = await Promise.all([
+        supabase.from("profiles").select("id, full_name, email, phone, city, company_id, created_at"),
+        supabase.from("user_roles").select("id, user_id, role"),
+        supabase.from("companies").select("id, name, slug"),
+      ]);
+
+      const profiles = profilesRes.data || [];
+      const roles = rolesRes.data || [];
+      const comps = companiesRes.data || [];
+
+      const merged = profiles.map((p) => ({
+        ...p,
+        roles: roles.filter((r) => r.user_id === p.id) as UserRole[],
+      }));
+
+      merged.sort((a, b) => (a.full_name || a.email || "").localeCompare(b.full_name || b.email || ""));
+
+      setUsers(merged);
+      setCompanies(comps);
+    } catch (err) {
+      console.error("Error fetching users:", err);
+      toast.error("Erro ao carregar usuários");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const openEdit = (user: (typeof users)[0]) => {
+    setEditingUser(user);
+    setEditRoles(user.roles.map((r) => r.role));
+    setEditCompanyId(user.company_id);
+    setEditAllowedPages(PAGES.map((p) => p.key)); // default all pages
+    setDialogOpen(true);
+  };
+
+  const handleSave = async () => {
+    if (!editingUser) return;
+    setSaving(true);
+    try {
+      // 1. Update roles — remove old, add new
+      const currentRoles = editingUser.roles.map((r) => r.role);
+      const toRemove = currentRoles.filter((r) => !editRoles.includes(r));
+      const toAdd = editRoles.filter((r) => !currentRoles.includes(r));
+
+      for (const role of toRemove) {
+        const roleRecord = editingUser.roles.find((r) => r.role === role);
+        if (roleRecord) {
+          await supabase.from("user_roles").delete().eq("id", roleRecord.id);
+        }
+      }
+
+      for (const role of toAdd) {
+        await supabase.from("user_roles").insert({
+          user_id: editingUser.id,
+          role: role as any,
+        });
+      }
+
+      // 2. Update company assignment
+      if (editCompanyId !== editingUser.company_id) {
+        await supabase
+          .from("profiles")
+          .update({ company_id: editCompanyId, updated_at: new Date().toISOString() })
+          .eq("id", editingUser.id);
+      }
+
+      toast.success("Permissões atualizadas com sucesso!");
+      setDialogOpen(false);
+      await fetchData();
+    } catch (err) {
+      console.error("Error saving user:", err);
+      toast.error("Erro ao salvar alterações");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleRole = (role: AppRole) => {
+    setEditRoles((prev) =>
+      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]
+    );
+  };
+
+  const filteredUsers = users.filter((u) => {
+    const term = search.toLowerCase();
+    return (
+      (u.full_name || "").toLowerCase().includes(term) ||
+      (u.email || "").toLowerCase().includes(term) ||
+      (u.city || "").toLowerCase().includes(term)
+    );
+  });
+
+  const stats = {
+    total: users.length,
+    superAdmins: users.filter((u) => u.roles.some((r) => r.role === "super_admin")).length,
+    admins: users.filter((u) => u.roles.some((r) => r.role === "admin")).length,
+    empresas: users.filter((u) => u.roles.some((r) => r.role === "empresa")).length,
+    candidatos: users.filter((u) => u.roles.some((r) => r.role === "candidato")).length,
+  };
+
+  if (!isSuperAdmin) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="text-center">
+          <Shield className="mx-auto h-12 w-12 text-destructive" />
+          <h1 className="mt-4 font-heading text-2xl font-bold text-foreground">Acesso Restrito</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Apenas Super Administradores podem acessar esta página.
+          </p>
+          <a href="/" className="mt-4 inline-block text-sm font-medium text-primary hover:underline">
+            ← Voltar ao início
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <PortalHeader />
+      <div className="container mx-auto px-4 py-8">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+          <div className="mb-8 flex items-center gap-3">
+            <Shield className="h-8 w-8 text-primary" />
+            <div>
+              <h1 className="font-heading text-3xl font-bold text-foreground">Gestão de Usuários</h1>
+              <p className="text-sm text-muted-foreground">Gerencie permissões, papéis e empresas dos usuários</p>
+            </div>
+          </div>
+
+          {/* Stats Cards */}
+          <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-5">
+            {[
+              { label: "Total", value: stats.total, icon: Users },
+              { label: "Super Admin", value: stats.superAdmins, icon: Shield },
+              { label: "Admin", value: stats.admins, icon: Shield },
+              { label: "Empresa", value: stats.empresas, icon: Building2 },
+              { label: "Candidato", value: stats.candidatos, icon: Users },
+            ].map((s) => (
+              <Card key={s.label}>
+                <CardContent className="flex items-center gap-3 p-4">
+                  <s.icon className="h-5 w-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-2xl font-bold text-foreground">{s.value}</p>
+                    <p className="text-xs text-muted-foreground">{s.label}</p>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          {/* Search */}
+          <div className="relative mb-6">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por nome, email ou cidade..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+
+          {/* Users Table */}
+          {loading ? (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Usuário</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Cidade</TableHead>
+                      <TableHead>Empresa</TableHead>
+                      <TableHead>Papéis</TableHead>
+                      <TableHead className="text-right">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredUsers.map((u) => {
+                      const company = companies.find((c) => c.id === u.company_id);
+                      return (
+                        <TableRow key={u.id}>
+                          <TableCell className="font-medium">{u.full_name || "—"}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">{u.email || "—"}</TableCell>
+                          <TableCell className="text-sm">{u.city || "—"}</TableCell>
+                          <TableCell>
+                            {company ? (
+                              <Badge variant="outline" className="text-xs">
+                                <Building2 className="mr-1 h-3 w-3" />
+                                {company.name}
+                              </Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">Sem empresa</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-wrap gap-1">
+                              {u.roles.map((r) => (
+                                <Badge
+                                  key={r.id}
+                                  variant="outline"
+                                  className={`text-[10px] ${ROLE_COLORS[r.role] || ""}`}
+                                >
+                                  {ROLE_LABELS[r.role] || r.role}
+                                </Badge>
+                              ))}
+                              {u.roles.length === 0 && (
+                                <span className="text-xs text-muted-foreground">Nenhum</span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button size="sm" variant="outline" onClick={() => openEdit(u)}>
+                              <Pencil className="mr-1 h-3 w-3" />
+                              Editar
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                    {filteredUsers.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
+                          Nenhum usuário encontrado.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
+        </motion.div>
+      </div>
+
+      {/* Edit Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-primary" />
+              Editar Permissões
+            </DialogTitle>
+          </DialogHeader>
+
+          {editingUser && (
+            <Tabs defaultValue="roles" className="mt-2">
+              <TabsList className="w-full">
+                <TabsTrigger value="roles" className="flex-1">Papéis</TabsTrigger>
+                <TabsTrigger value="company" className="flex-1">Empresa</TabsTrigger>
+                <TabsTrigger value="pages" className="flex-1">Telas</TabsTrigger>
+              </TabsList>
+
+              <div className="mt-4 space-y-2">
+                <p className="text-sm font-medium text-foreground">
+                  {editingUser.full_name || "Sem nome"}
+                </p>
+                <p className="text-xs text-muted-foreground">{editingUser.email}</p>
+              </div>
+
+              {/* Roles Tab */}
+              <TabsContent value="roles" className="mt-4 space-y-3">
+                <p className="text-sm text-muted-foreground">Selecione os papéis do usuário:</p>
+                {ALL_ROLES.map((role) => (
+                  <div key={role} className="flex items-center gap-3 rounded-lg border p-3">
+                    <Checkbox
+                      id={`role-${role}`}
+                      checked={editRoles.includes(role)}
+                      onCheckedChange={() => toggleRole(role)}
+                    />
+                    <Label htmlFor={`role-${role}`} className="flex-1 cursor-pointer">
+                      <span className="font-medium">{ROLE_LABELS[role]}</span>
+                      <p className="text-xs text-muted-foreground">
+                        {role === "super_admin" && "Acesso total ao sistema, incluindo gestão de usuários"}
+                        {role === "admin" && "Acesso administrativo ao painel e configurações"}
+                        {role === "empresa" && "Acesso à gestão de vagas e pipeline ATS"}
+                        {role === "candidato" && "Acesso ao portal de vagas e candidaturas"}
+                      </p>
+                    </Label>
+                  </div>
+                ))}
+              </TabsContent>
+
+              {/* Company Tab */}
+              <TabsContent value="company" className="mt-4 space-y-3">
+                <p className="text-sm text-muted-foreground">Vincule o usuário a uma empresa:</p>
+                <Select
+                  value={editCompanyId || "none"}
+                  onValueChange={(v) => setEditCompanyId(v === "none" ? null : v)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione uma empresa" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sem empresa</SelectItem>
+                    {companies.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </TabsContent>
+
+              {/* Pages Tab */}
+              <TabsContent value="pages" className="mt-4 space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Telas que este usuário pode acessar (baseado nos papéis):
+                </p>
+                {PAGES.map((page) => {
+                  const canAccess =
+                    editRoles.includes("super_admin") ||
+                    editRoles.includes("admin") ||
+                    (page.key !== "gestao-usuarios" && editRoles.includes("empresa"));
+                  return (
+                    <div
+                      key={page.key}
+                      className={`flex items-center gap-3 rounded-lg border p-3 ${
+                        canAccess ? "border-primary/30 bg-primary/5" : "opacity-50"
+                      }`}
+                    >
+                      <div
+                        className={`h-3 w-3 rounded-full ${
+                          canAccess ? "bg-green-500" : "bg-muted-foreground/30"
+                        }`}
+                      />
+                      <div>
+                        <p className="text-sm font-medium">{page.label}</p>
+                        <p className="text-xs text-muted-foreground">{page.path}</p>
+                      </div>
+                      <Badge variant="outline" className="ml-auto text-[10px]">
+                        {canAccess ? "Permitido" : "Bloqueado"}
+                      </Badge>
+                    </div>
+                  );
+                })}
+                <p className="text-[11px] text-muted-foreground">
+                  O acesso às telas é controlado pelos papéis atribuídos ao usuário.
+                </p>
+              </TabsContent>
+            </Tabs>
+          )}
+
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+              Salvar
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default GestaoUsuarios;

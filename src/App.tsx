@@ -13,6 +13,7 @@ import Login from "./pages/Login.tsx";
 import MeuPerfil from "./pages/MeuPerfil.tsx";
 import ATSPipeline from "./pages/ATSPipeline.tsx";
 import GestaoVagas from "./pages/GestaoVagas.tsx";
+import GestaoUsuarios from "./pages/GestaoUsuarios.tsx";
 import Sobre from "./pages/Sobre.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
@@ -67,6 +68,16 @@ const App = () => (
                 <ProtectedRoute allowedRoles={["empresa", "admin"]}>
                   <ErrorBoundary fallbackTitle="Erro ao carregar Pipeline ATS">
                     <ATSPipeline />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/gestao-usuarios"
+              element={
+                <ProtectedRoute allowedRoles={["super_admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Gestão de Usuários">
+                    <GestaoUsuarios />
                   </ErrorBoundary>
                 </ProtectedRoute>
               }

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, useRef, ReactNode, useC
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
-export type AppRole = 'admin' | 'empresa' | 'candidato';
+export type AppRole = 'super_admin' | 'admin' | 'empresa' | 'candidato';
 
 interface AuthContextType {
   session: Session | null;
@@ -14,6 +14,7 @@ interface AuthContextType {
   isEmpresa: boolean;
   isCandidato: boolean;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   signOut: () => Promise<void>;
 }
 
@@ -26,6 +27,7 @@ const AuthContext = createContext<AuthContextType>({
   isEmpresa: false,
   isCandidato: false,
   isAdmin: false,
+  isSuperAdmin: false,
   signOut: async () => {},
 });
 
@@ -126,12 +128,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setRoles([]);
   }, []);
 
-  const isAdmin = roles.includes("admin");
+  const isSuperAdmin = roles.includes("super_admin");
+  const isAdmin = roles.includes("admin") || isSuperAdmin;
   const isEmpresa = roles.includes("empresa") || isAdmin;
   const isCandidato = roles.includes("candidato");
 
   return (
-    <AuthContext.Provider value={{ session, user, roles, loading, initialized, isEmpresa, isCandidato, isAdmin, signOut }}>
+    <AuthContext.Provider value={{ session, user, roles, loading, initialized, isEmpresa, isCandidato, isAdmin, isSuperAdmin, signOut }}>
       {children}
     </AuthContext.Provider>
   );

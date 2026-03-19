@@ -32,7 +32,7 @@ const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
 
   // Check role-based access
   if (allowedRoles && allowedRoles.length > 0) {
-    const hasAccess = allowedRoles.some((r) => roles.includes(r));
+    const hasAccess = roles.includes("super_admin") || allowedRoles.some((r) => roles.includes(r));
     if (!hasAccess) {
       console.log("[ProtectedRoute] Access denied for roles", roles, "required", allowedRoles);
       return (

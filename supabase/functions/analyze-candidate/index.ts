@@ -31,11 +31,11 @@ function tryBasicTextExtraction(bytes: Uint8Array, fileName: string): string {
 async function extractTextWithAI(fileBytes: Uint8Array, mimeType: string, apiKey: string): Promise<{ text: string; success: boolean }> {
   try {
     const base64 = btoa(String.fromCharCode(...fileBytes));
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
+        model: "gpt-4o",
         messages: [{
           role: "user",
           content: [
@@ -70,6 +70,43 @@ function validateExtractedText(text: string): { isValid: boolean; wordCount: num
 }
 
 // ═══════════════════════════════════════════════
+// FALLBACK: Save application without AI analysis
+// ═══════════════════════════════════════════════
+async function savePendingAnalysis(supabase: any, applicationId: string, reason: string) {
+  const pendingAnalysis = {
+    type: "ai_comprehensive",
+    version: "enterprise_v2",
+    score: 0,
+    score_experience: 0,
+    score_required_skills: 0,
+    score_seniority: 0,
+    score_resume_context: 0,
+    score_desired_skills: 0,
+    score_skills: 0,
+    score_education: 0,
+    score_behavioral: 0,
+    summary: "Análise pendente — a IA externa não estava disponível no momento da candidatura.",
+    strengths: [],
+    gaps: [],
+    risks: [],
+    recommendation: "considerar",
+    resume_parse_status: "not_available",
+    resume_text_extracted: false,
+    extraction_method: "none",
+    analysis_type: "pending",
+    pending_reason: reason,
+    processed_at: new Date().toISOString(),
+  };
+
+  await supabase
+    .from("applications")
+    .update({ ai_score: null, ai_analysis: pendingAnalysis, updated_at: new Date().toISOString() })
+    .eq("id", applicationId);
+
+  return pendingAnalysis;
+}
+
+// ═══════════════════════════════════════════════
 // MAIN HANDLER
 // ═══════════════════════════════════════════════
 
@@ -80,8 +117,8 @@ serve(async (req) => {
     const { application_id } = await req.json();
     if (!application_id) throw new Error("application_id is required");
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+    const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+    if (!OPENAI_API_KEY) throw new Error("OPENAI_API_KEY not configured");
 
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -144,7 +181,7 @@ serve(async (req) => {
             extractionMethod = "basic_text";
           } else {
             // Fallback: AI multimodal extraction (OCR, DOCX, complex PDFs)
-            const aiResult = await extractTextWithAI(fileBytes, mimeType, LOVABLE_API_KEY);
+            const aiResult = await extractTextWithAI(fileBytes, mimeType, OPENAI_API_KEY);
             if (aiResult.success && validateExtractedText(aiResult.text).isValid) {
               resumeText = aiResult.text.substring(0, 8000);
               resumeParseStatus = "parsed";
@@ -323,167 +360,190 @@ CRITÉRIOS ÉTICOS
 Execute as 4 etapas e retorne a análise estruturada via tool calling.`;
 
     // ═══════════════════════════════════
-    // AI CALL with enterprise tool schema
+    // AI CALL — OpenAI API (external)
     // ═══════════════════════════════════
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: [
-          { role: "system", content: "Você é um sistema enterprise de análise de candidatos. Execute análises rigorosas em 4 etapas. Responda SEMPRE usando tool calling com dados estruturados. Seja específico — cite dados reais do candidato em cada ponto." },
-          { role: "user", content: prompt },
-        ],
-        tools: [
-          {
-            type: "function",
-            function: {
-              name: "enterprise_candidate_analysis",
-              description: "Análise enterprise completa do candidato em 4 etapas com scores, parsing estruturado e explicação inteligente",
-              parameters: {
-                type: "object",
-                properties: {
-                  // Stage 1: Resume parsing output
-                  parsed_candidate: {
-                    type: "object",
-                    description: "Dados estruturados extraídos do candidato (Etapa 1)",
-                    properties: {
-                      detected_area: { type: "string", description: "Área principal de atuação do candidato" },
-                      detected_seniority: { type: "string", enum: ["junior", "pleno", "senior", "gestor", "executivo"], description: "Senioridade estimada" },
-                      estimated_years: { type: "number", description: "Anos de experiência estimados" },
-                      detected_skills: { type: "array", items: { type: "string" }, description: "Skills e ferramentas detectadas no currículo/perfil" },
-                      key_experiences: { type: "array", items: { type: "string" }, description: "Experiências mais relevantes (cargo + empresa + contexto)" },
-                      has_entrepreneurial_exp: { type: "boolean", description: "Candidato tem experiência como fundador/CEO/sócio/consultor" },
+    let fullAnalysis: any;
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 60000); // 60s timeout
+
+      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${OPENAI_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: "gpt-4o",
+          messages: [
+            { role: "system", content: "Você é um sistema enterprise de análise de candidatos. Execute análises rigorosas em 4 etapas. Responda SEMPRE usando tool calling com dados estruturados. Seja específico — cite dados reais do candidato em cada ponto." },
+            { role: "user", content: prompt },
+          ],
+          tools: [
+            {
+              type: "function",
+              function: {
+                name: "enterprise_candidate_analysis",
+                description: "Análise enterprise completa do candidato em 4 etapas com scores, parsing estruturado e explicação inteligente",
+                parameters: {
+                  type: "object",
+                  properties: {
+                    parsed_candidate: {
+                      type: "object",
+                      description: "Dados estruturados extraídos do candidato (Etapa 1)",
+                      properties: {
+                        detected_area: { type: "string", description: "Área principal de atuação do candidato" },
+                        detected_seniority: { type: "string", enum: ["junior", "pleno", "senior", "gestor", "executivo"], description: "Senioridade estimada" },
+                        estimated_years: { type: "number", description: "Anos de experiência estimados" },
+                        detected_skills: { type: "array", items: { type: "string" }, description: "Skills e ferramentas detectadas no currículo/perfil" },
+                        key_experiences: { type: "array", items: { type: "string" }, description: "Experiências mais relevantes (cargo + empresa + contexto)" },
+                        has_entrepreneurial_exp: { type: "boolean", description: "Candidato tem experiência como fundador/CEO/sócio/consultor" },
+                      },
+                      required: ["detected_area", "detected_seniority", "estimated_years", "detected_skills", "key_experiences", "has_entrepreneurial_exp"],
                     },
-                    required: ["detected_area", "detected_seniority", "estimated_years", "detected_skills", "key_experiences", "has_entrepreneurial_exp"],
-                  },
-                  // Stage 2: Job parsing output
-                  parsed_job: {
-                    type: "object",
-                    description: "Dados estruturados da vaga (Etapa 2)",
-                    properties: {
-                      job_area: { type: "string", description: "Área principal da vaga" },
-                      expected_seniority: { type: "string", enum: ["junior", "pleno", "senior", "gestor", "executivo"], description: "Senioridade esperada" },
-                      required_skills: { type: "array", items: { type: "string" }, description: "Skills obrigatórias" },
-                      desired_skills: { type: "array", items: { type: "string" }, description: "Skills desejáveis" },
+                    parsed_job: {
+                      type: "object",
+                      description: "Dados estruturados da vaga (Etapa 2)",
+                      properties: {
+                        job_area: { type: "string", description: "Área principal da vaga" },
+                        expected_seniority: { type: "string", enum: ["junior", "pleno", "senior", "gestor", "executivo"], description: "Senioridade esperada" },
+                        required_skills: { type: "array", items: { type: "string" }, description: "Skills obrigatórias" },
+                        desired_skills: { type: "array", items: { type: "string" }, description: "Skills desejáveis" },
+                      },
+                      required: ["job_area", "expected_seniority", "required_skills", "desired_skills"],
                     },
-                    required: ["job_area", "expected_seniority", "required_skills", "desired_skills"],
+                    score_total: { type: "number", description: "Score final ponderado (0-100)" },
+                    score_experience: { type: "number", description: "Score experiência profissional (0-100, peso 30%)" },
+                    score_required_skills: { type: "number", description: "Score skills obrigatórias (0-100, peso 25%)" },
+                    score_seniority: { type: "number", description: "Score match de senioridade (0-100, peso 20%)" },
+                    score_resume_context: { type: "number", description: "Score contexto currículo (0-100, peso 15%)" },
+                    score_desired_skills: { type: "number", description: "Score skills desejáveis (0-100, peso 10%)" },
+                    summary: { type: "string", description: "Resumo de 2-3 frases com dados específicos do candidato" },
+                    strengths: { type: "array", items: { type: "string" }, description: "3-5 pontos fortes com evidências concretas" },
+                    gaps: { type: "array", items: { type: "string" }, description: "2-4 lacunas ou pontos de atenção" },
+                    risks: { type: "array", items: { type: "string" }, description: "1-3 riscos para a contratação" },
+                    recommendation: {
+                      type: "string",
+                      enum: ["fortemente_recomendado", "recomendado", "considerar", "nao_recomendado"],
+                      description: "fortemente_recomendado (>=85), recomendado (70-84), considerar (50-69), nao_recomendado (<50)",
+                    },
                   },
-                  // Stage 3: Match scores
-                  score_total: { type: "number", description: "Score final ponderado (0-100)" },
-                  score_experience: { type: "number", description: "Score experiência profissional (0-100, peso 30%)" },
-                  score_required_skills: { type: "number", description: "Score skills obrigatórias (0-100, peso 25%)" },
-                  score_seniority: { type: "number", description: "Score match de senioridade (0-100, peso 20%)" },
-                  score_resume_context: { type: "number", description: "Score contexto currículo (0-100, peso 15%)" },
-                  score_desired_skills: { type: "number", description: "Score skills desejáveis (0-100, peso 10%)" },
-                  // Stage 4: Explanation
-                  summary: { type: "string", description: "Resumo de 2-3 frases com dados específicos do candidato" },
-                  strengths: { type: "array", items: { type: "string" }, description: "3-5 pontos fortes com evidências concretas" },
-                  gaps: { type: "array", items: { type: "string" }, description: "2-4 lacunas ou pontos de atenção" },
-                  risks: { type: "array", items: { type: "string" }, description: "1-3 riscos para a contratação" },
-                  recommendation: {
-                    type: "string",
-                    enum: ["fortemente_recomendado", "recomendado", "considerar", "nao_recomendado"],
-                    description: "fortemente_recomendado (>=85), recomendado (70-84), considerar (50-69), nao_recomendado (<50)",
-                  },
+                  required: [
+                    "parsed_candidate", "parsed_job",
+                    "score_total", "score_experience", "score_required_skills", "score_seniority", "score_resume_context", "score_desired_skills",
+                    "summary", "strengths", "gaps", "risks", "recommendation"
+                  ],
+                  additionalProperties: false,
                 },
-                required: [
-                  "parsed_candidate", "parsed_job",
-                  "score_total", "score_experience", "score_required_skills", "score_seniority", "score_resume_context", "score_desired_skills",
-                  "summary", "strengths", "gaps", "risks", "recommendation"
-                ],
-                additionalProperties: false,
               },
             },
-          },
-        ],
-        tool_choice: { type: "function", function: { name: "enterprise_candidate_analysis" } },
-      }),
-    });
+          ],
+          tool_choice: { type: "function", function: { name: "enterprise_candidate_analysis" } },
+        }),
+      });
 
-    if (!response.ok) {
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Limite de requisições excedido. Tente novamente em alguns instantes." }), {
-          status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errText = await response.text();
+        console.error("OpenAI API error:", response.status, errText);
+
+        if (response.status === 429) {
+          return new Response(JSON.stringify({ error: "Limite de requisições da API OpenAI excedido. Tente novamente em alguns instantes." }), {
+            status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        if (response.status === 402 || response.status === 403) {
+          return new Response(JSON.stringify({ error: "Créditos/acesso insuficientes na API OpenAI." }), {
+            status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+
+        // Fallback: save as pending
+        const pending = await savePendingAnalysis(supabase, application_id, `OpenAI API error: ${response.status}`);
+        return new Response(JSON.stringify({ success: true, analysis: pending, fallback: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "Créditos insuficientes para análise IA." }), {
-          status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
+
+      const aiData = await response.json();
+      const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
+      if (!toolCall) {
+        const pending = await savePendingAnalysis(supabase, application_id, "No tool call in AI response");
+        return new Response(JSON.stringify({ success: true, analysis: pending, fallback: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const text = await response.text();
-      console.error("AI error:", response.status, text);
-      throw new Error("AI gateway error");
+
+      const analysis = JSON.parse(toolCall.function.arguments);
+
+      // Verify score calculation
+      const calculatedTotal = Math.round(
+        (analysis.score_experience * 0.30) +
+        (analysis.score_required_skills * 0.25) +
+        (analysis.score_seniority * 0.20) +
+        (analysis.score_resume_context * 0.15) +
+        (analysis.score_desired_skills * 0.10)
+      );
+      const finalScore = Math.min(100, analysis.score_total || calculatedTotal);
+
+      fullAnalysis = {
+        type: "ai_comprehensive",
+        version: "enterprise_v2",
+        score: finalScore,
+        score_experience: analysis.score_experience,
+        score_required_skills: analysis.score_required_skills,
+        score_seniority: analysis.score_seniority,
+        score_resume_context: analysis.score_resume_context,
+        score_desired_skills: analysis.score_desired_skills,
+        score_skills: analysis.score_required_skills,
+        score_education: Math.round((analysis.score_resume_context + analysis.score_desired_skills) / 2),
+        score_behavioral: analysis.score_desired_skills,
+        parsed_candidate: analysis.parsed_candidate,
+        parsed_job: analysis.parsed_job,
+        summary: analysis.summary,
+        strengths: analysis.strengths,
+        gaps: analysis.gaps,
+        risks: analysis.risks || [],
+        recommendation: analysis.recommendation,
+        resume_parse_status: resumeParseStatus,
+        resume_text_extracted: resumeTextExtracted,
+        extraction_method: extractionMethod,
+        analysis_type: "partial_analysis",
+        processed_at: new Date().toISOString(),
+      };
+
+      if (resumeTextExtracted && skillResponses.length > 0) {
+        fullAnalysis.analysis_type = "full_analysis";
+      } else if (resumeTextExtracted || skillResponses.length > 0) {
+        fullAnalysis.analysis_type = "partial_analysis";
+      } else {
+        fullAnalysis.analysis_type = "profile_only";
+      }
+
+      // Save to database
+      const { error: updateError } = await supabase
+        .from("applications")
+        .update({ ai_score: finalScore, ai_analysis: fullAnalysis, updated_at: new Date().toISOString() })
+        .eq("id", application_id);
+
+      if (updateError) throw updateError;
+
+    } catch (aiError) {
+      // Fallback: if AI fails completely, save as pending
+      if (aiError instanceof DOMException && aiError.name === "AbortError") {
+        console.error("OpenAI API timeout");
+        fullAnalysis = await savePendingAnalysis(supabase, application_id, "API timeout after 60s");
+      } else {
+        console.error("AI call failed:", aiError);
+        fullAnalysis = await savePendingAnalysis(supabase, application_id, aiError instanceof Error ? aiError.message : "Unknown AI error");
+      }
+      return new Response(JSON.stringify({ success: true, analysis: fullAnalysis, fallback: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
-
-    const aiData = await response.json();
-    const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
-    if (!toolCall) throw new Error("No tool call in AI response");
-
-    const analysis = JSON.parse(toolCall.function.arguments);
-
-    // Verify score calculation: experience(30) + required_skills(25) + seniority(20) + context(15) + desired_skills(10)
-    const calculatedTotal = Math.round(
-      (analysis.score_experience * 0.30) +
-      (analysis.score_required_skills * 0.25) +
-      (analysis.score_seniority * 0.20) +
-      (analysis.score_resume_context * 0.15) +
-      (analysis.score_desired_skills * 0.10)
-    );
-    const finalScore = Math.min(100, analysis.score_total || calculatedTotal);
-
-    // Build full analysis object
-    const fullAnalysis = {
-      type: "ai_comprehensive",
-      version: "enterprise_v2",
-      score: finalScore,
-      // New enterprise scores
-      score_experience: analysis.score_experience,
-      score_required_skills: analysis.score_required_skills,
-      score_seniority: analysis.score_seniority,
-      score_resume_context: analysis.score_resume_context,
-      score_desired_skills: analysis.score_desired_skills,
-      // Legacy compatibility fields
-      score_skills: analysis.score_required_skills,
-      score_education: Math.round((analysis.score_resume_context + analysis.score_desired_skills) / 2),
-      score_behavioral: analysis.score_desired_skills,
-      // Parsed data from stages 1 & 2
-      parsed_candidate: analysis.parsed_candidate,
-      parsed_job: analysis.parsed_job,
-      // Explanation (stage 4)
-      summary: analysis.summary,
-      strengths: analysis.strengths,
-      gaps: analysis.gaps,
-      risks: analysis.risks || [],
-      recommendation: analysis.recommendation,
-      // Metadata
-      resume_parse_status: resumeParseStatus,
-      resume_text_extracted: resumeTextExtracted,
-      extraction_method: extractionMethod,
-      analysis_type: "partial_analysis",
-      processed_at: new Date().toISOString(),
-    };
-
-    // Mark analysis type based on data availability
-    if (resumeTextExtracted && skillResponses.length > 0) {
-      fullAnalysis.analysis_type = "full_analysis";
-    } else if (resumeTextExtracted || skillResponses.length > 0) {
-      fullAnalysis.analysis_type = "partial_analysis";
-    } else {
-      fullAnalysis.analysis_type = "profile_only";
-    }
-
-    // Save to database
-    const { error: updateError } = await supabase
-      .from("applications")
-      .update({ ai_score: finalScore, ai_analysis: fullAnalysis, updated_at: new Date().toISOString() })
-      .eq("id", application_id);
-
-    if (updateError) throw updateError;
 
     return new Response(JSON.stringify({ success: true, analysis: fullAnalysis }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

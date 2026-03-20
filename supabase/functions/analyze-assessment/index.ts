@@ -14,8 +14,8 @@ serve(async (req) => {
     const { application_id } = await req.json();
     if (!application_id) throw new Error("application_id is required");
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+    const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+    if (!OPENAI_API_KEY) throw new Error("OPENAI_API_KEY not configured");
 
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -97,51 +97,65 @@ ${questionDetails.map((q: any) => {
 
 Retorne uma análise via tool calling.`;
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: [
-          { role: "system", content: "Você é um analista de RH enterprise. Analise respostas de avaliação e gere insights específicos e acionáveis. Seja objetivo." },
-          { role: "user", content: prompt },
-        ],
-        tools: [{
-          type: "function",
-          function: {
-            name: "assessment_analysis",
-            description: "Análise da avaliação rápida do candidato",
-            parameters: {
-              type: "object",
-              properties: {
-                summary: { type: "string", description: "Resumo de 2-3 frases sobre o desempenho" },
-                strengths: { type: "array", items: { type: "string" }, description: "2-4 pontos fortes" },
-                weaknesses: { type: "array", items: { type: "string" }, description: "2-4 pontos de atenção" },
-                recommendation: {
-                  type: "string",
-                  enum: ["forte_para_entrevista", "bom_potencial", "perfil_promissor", "baixa_aderencia"],
-                },
-                recommendation_text: { type: "string", description: "Texto da recomendação em 1 frase" },
-              },
-              required: ["summary", "strengths", "weaknesses", "recommendation", "recommendation_text"],
-              additionalProperties: false,
-            },
-          },
-        }],
-        tool_choice: { type: "function", function: { name: "assessment_analysis" } },
-      }),
-    });
-
     let aiAnalysis = null;
-    if (response.ok) {
-      const aiData = await response.json();
-      const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
-      if (toolCall) {
-        aiAnalysis = JSON.parse(toolCall.function.arguments);
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000); // 30s timeout
+
+      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${OPENAI_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: "gpt-4o",
+          messages: [
+            { role: "system", content: "Você é um analista de RH enterprise. Analise respostas de avaliação e gere insights específicos e acionáveis. Seja objetivo." },
+            { role: "user", content: prompt },
+          ],
+          tools: [{
+            type: "function",
+            function: {
+              name: "assessment_analysis",
+              description: "Análise da avaliação rápida do candidato",
+              parameters: {
+                type: "object",
+                properties: {
+                  summary: { type: "string", description: "Resumo de 2-3 frases sobre o desempenho" },
+                  strengths: { type: "array", items: { type: "string" }, description: "2-4 pontos fortes" },
+                  weaknesses: { type: "array", items: { type: "string" }, description: "2-4 pontos de atenção" },
+                  recommendation: {
+                    type: "string",
+                    enum: ["forte_para_entrevista", "bom_potencial", "perfil_promissor", "baixa_aderencia"],
+                  },
+                  recommendation_text: { type: "string", description: "Texto da recomendação em 1 frase" },
+                },
+                required: ["summary", "strengths", "weaknesses", "recommendation", "recommendation_text"],
+                additionalProperties: false,
+              },
+            },
+          }],
+          tool_choice: { type: "function", function: { name: "assessment_analysis" } },
+        }),
+      });
+
+      clearTimeout(timeout);
+
+      if (response.ok) {
+        const aiData = await response.json();
+        const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
+        if (toolCall) {
+          aiAnalysis = JSON.parse(toolCall.function.arguments);
+        }
+      } else {
+        console.error("OpenAI API error in assessment analysis:", response.status);
       }
+    } catch (aiError) {
+      console.error("AI analysis failed (non-blocking):", aiError);
+      // Continue without AI analysis — scores are still saved
     }
 
     // Build final evaluation data

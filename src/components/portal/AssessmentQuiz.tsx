@@ -132,7 +132,7 @@ const AssessmentQuiz = ({ questions, onComplete, loading }: AssessmentQuizProps)
         </div>
         <h3 className="font-heading text-lg font-bold text-foreground">Avaliação Rápida</h3>
         <div className="mx-auto max-w-sm space-y-2 text-sm text-muted-foreground">
-          <p>Você terá <strong className="text-foreground">1 minuto</strong> para responder <strong className="text-foreground">10 perguntas</strong>.</p>
+          <p>Você terá <strong className="text-foreground">5 minutos</strong> para responder <strong className="text-foreground">10 perguntas</strong>.</p>
           <p>A avaliação mede seu raciocínio sob pressão e conhecimento prático para a vaga.</p>
           <p className="text-xs">⏱ O cronômetro inicia ao clicar em "Iniciar". Respostas não marcadas serão consideradas em branco.</p>
         </div>

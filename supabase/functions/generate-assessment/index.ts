@@ -49,7 +49,7 @@ async function callAI(systemPrompt: string, userPrompt: string, tools: any[], to
       },
       signal: controller.signal,
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: "google/gemini-2.5-flash-lite",
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },

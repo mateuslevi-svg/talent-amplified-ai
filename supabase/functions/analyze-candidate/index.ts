@@ -376,7 +376,12 @@ Retorne análise via tool calling.`;
         .update({ ai_score: finalScore, ai_analysis: fullAnalysis, updated_at: new Date().toISOString() })
         .eq("id", application_id);
     } else {
-      fullAnalysis = await savePendingAnalysis(supabase, application_id, "AI Gateway unavailable");
+      fullAnalysis = localScoring(job, profile, skills, experience, education, skillResponses, resumeTextExtracted, resumeParseStatus, extractionMethod);
+      const fallbackScore = fullAnalysis.score;
+      await supabase
+        .from("applications")
+        .update({ ai_score: fallbackScore, ai_analysis: fullAnalysis, updated_at: new Date().toISOString() })
+        .eq("id", application_id);
       return new Response(JSON.stringify({ success: true, analysis: fullAnalysis, fallback: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

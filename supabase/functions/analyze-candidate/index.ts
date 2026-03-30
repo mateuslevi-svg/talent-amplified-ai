@@ -92,38 +92,71 @@ async function callAI(systemPrompt: string, userPrompt: string, tools: any[], to
 // ═══════════════════════════════════════════════
 // Fallback: Save pending analysis
 // ═══════════════════════════════════════════════
-async function savePendingAnalysis(supabase: any, applicationId: string, reason: string) {
-  const pendingAnalysis = {
+// ═══════════════════════════════════════════════
+// Local scoring fallback when AI is unavailable
+// ═══════════════════════════════════════════════
+function localScoring(
+  job: any, profile: any, skills: any[], experience: any[], education: any[],
+  skillResponses: any[], resumeTextExtracted: boolean, resumeParseStatus: string, extractionMethod: string,
+) {
+  const jobSkills = (job.skills || []).map((s: string) => s.toLowerCase());
+  const candidateSkills = skills.map(s => s.skill_name.toLowerCase());
+  const matchedSkills = jobSkills.filter((js: string) => candidateSkills.some(cs => cs.includes(js) || js.includes(cs)));
+  const scoreRequiredSkills = jobSkills.length > 0 ? Math.round((matchedSkills.length / jobSkills.length) * 100) : 50;
+
+  const totalYears = experience.reduce((sum: number, e: any) => {
+    const start = e.start_date ? new Date(e.start_date).getTime() : 0;
+    const end = e.is_current ? Date.now() : (e.end_date ? new Date(e.end_date).getTime() : Date.now());
+    return sum + Math.max(0, (end - start) / (365.25 * 24 * 60 * 60 * 1000));
+  }, 0);
+  const scoreExperience = Math.min(100, Math.round(totalYears * 15));
+
+  const seniorityMap: Record<string, number> = { Estagio: 1, Junior: 2, Pleno: 3, Senior: 4, Especialista: 5, Gestor: 5 };
+  const jobLevel = seniorityMap[job.experience_level] || 3;
+  const candidateLevel = totalYears <= 1 ? 1 : totalYears <= 3 ? 2 : totalYears <= 6 ? 3 : totalYears <= 10 ? 4 : 5;
+  const scoreSeniority = Math.max(0, 100 - Math.abs(jobLevel - candidateLevel) * 25);
+
+  const scoreResumeContext = resumeTextExtracted ? 70 : (experience.length > 0 ? 50 : 20);
+  const scoreDesiredSkills = Math.min(100, candidateSkills.length * 15);
+
+  const total = Math.round(
+    scoreExperience * 0.30 + scoreRequiredSkills * 0.25 +
+    scoreSeniority * 0.20 + scoreResumeContext * 0.15 + scoreDesiredSkills * 0.10
+  );
+
+  const strengths: string[] = [];
+  const gaps: string[] = [];
+  if (matchedSkills.length > 0) strengths.push(`Skills compatíveis: ${matchedSkills.join(", ")}`);
+  if (experience.length > 0) strengths.push(`${experience.length} experiência(s) profissional(is)`);
+  if (education.length > 0) strengths.push(`Formação acadêmica registrada`);
+  const missingSkills = jobSkills.filter((js: string) => !matchedSkills.includes(js));
+  if (missingSkills.length > 0) gaps.push(`Skills não encontradas: ${missingSkills.join(", ")}`);
+
+  const rec = total >= 80 ? "recomendado" : total >= 50 ? "considerar" : "nao_recomendado";
+
+  return {
     type: "ai_comprehensive",
     version: "enterprise_v2",
-    score: 0,
-    score_experience: 0,
-    score_required_skills: 0,
-    score_seniority: 0,
-    score_resume_context: 0,
-    score_desired_skills: 0,
-    score_skills: 0,
-    score_education: 0,
-    score_behavioral: 0,
-    summary: "Análise pendente — a IA não estava disponível no momento da candidatura.",
-    strengths: [],
-    gaps: [],
-    risks: [],
-    recommendation: "considerar",
-    resume_parse_status: "not_available",
-    resume_text_extracted: false,
-    extraction_method: "none",
-    analysis_type: "pending",
-    pending_reason: reason,
+    score: total,
+    score_experience: scoreExperience,
+    score_required_skills: scoreRequiredSkills,
+    score_seniority: scoreSeniority,
+    score_resume_context: scoreResumeContext,
+    score_desired_skills: scoreDesiredSkills,
+    score_skills: scoreRequiredSkills,
+    score_education: education.length > 0 ? 60 : 20,
+    score_behavioral: scoreDesiredSkills,
+    summary: `Análise local (IA indisponível). Score baseado em dados do perfil${resumeTextExtracted ? " e currículo" : ""}.`,
+    strengths,
+    gaps,
+    risks: ["Análise feita sem IA — reanalisar quando disponível"],
+    recommendation: rec,
+    resume_parse_status: resumeParseStatus,
+    resume_text_extracted: resumeTextExtracted,
+    extraction_method: extractionMethod,
+    analysis_type: "local_fallback",
     processed_at: new Date().toISOString(),
   };
-
-  await supabase
-    .from("applications")
-    .update({ ai_score: null, ai_analysis: pendingAnalysis, updated_at: new Date().toISOString() })
-    .eq("id", applicationId);
-
-  return pendingAnalysis;
 }
 
 // ═══════════════════════════════════════════════
@@ -343,7 +376,12 @@ Retorne análise via tool calling.`;
         .update({ ai_score: finalScore, ai_analysis: fullAnalysis, updated_at: new Date().toISOString() })
         .eq("id", application_id);
     } else {
-      fullAnalysis = await savePendingAnalysis(supabase, application_id, "AI Gateway unavailable");
+      fullAnalysis = localScoring(job, profile, skills, experience, education, skillResponses, resumeTextExtracted, resumeParseStatus, extractionMethod);
+      const fallbackScore = fullAnalysis.score;
+      await supabase
+        .from("applications")
+        .update({ ai_score: fallbackScore, ai_analysis: fullAnalysis, updated_at: new Date().toISOString() })
+        .eq("id", application_id);
       return new Response(JSON.stringify({ success: true, analysis: fullAnalysis, fallback: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

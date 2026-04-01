@@ -16,7 +16,26 @@ interface HeroSectionProps {
 
 const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSectionProps) => {
   const [query, setQuery] = useState("");
-  const { user } = useAuth();
+  const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
+  const { user, subscription, isEmpresa } = useAuth();
+
+  const handleCheckout = async (priceId: string) => {
+    if (!user) return;
+    setCheckoutLoading(priceId);
+    try {
+      const { data, error } = await supabase.functions.invoke('create-checkout', {
+        body: { priceId },
+      });
+      if (error) throw error;
+      if (data?.url) {
+        window.open(data.url, '_blank');
+      }
+    } catch (err: any) {
+      toast.error("Erro ao iniciar checkout: " + (err.message || "Tente novamente"));
+    } finally {
+      setCheckoutLoading(null);
+    }
+  };
 
   const { data: stats } = useQuery({
     queryKey: ["public-platform-stats"],

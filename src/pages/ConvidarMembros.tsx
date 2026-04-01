@@ -38,7 +38,7 @@ const roleLabels: Record<string, string> = {
 
 const ConvidarMembros = () => {
   const { user } = useAuth();
-  const { companyId } = useCompanyId();
+  const { data: companyId } = useCompanyId();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("empresa");
   const [sending, setSending] = useState(false);

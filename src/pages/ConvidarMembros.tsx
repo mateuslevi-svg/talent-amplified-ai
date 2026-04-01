@@ -226,6 +226,63 @@ const ConvidarMembros = () => {
             </CardContent>
           </Card>
 
+          {/* Team Members */}
+          <Card className="mb-8">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Users className="h-5 w-5 text-primary" />
+                Membros da Equipe
+              </CardTitle>
+              <CardDescription>
+                Usuários vinculados à sua empresa
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingMembers ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : members.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  Nenhum membro encontrado
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Nome</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Função</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {members.map((member) => (
+                        <TableRow key={member.id}>
+                          <TableCell className="font-medium">
+                            {member.full_name || "—"}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {member.email || "—"}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex gap-1 flex-wrap">
+                              {member.roles.map((r) => (
+                                <Badge key={r} variant={r === "admin" ? "default" : "secondary"}>
+                                  {roleLabels[r] || r}
+                                </Badge>
+                              ))}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           {/* Invitations List */}
           <Card>
             <CardHeader>

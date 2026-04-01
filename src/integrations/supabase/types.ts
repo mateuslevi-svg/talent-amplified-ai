@@ -725,6 +725,7 @@ export type Database = {
         }
         Returns: string
       }
+      reset_ai_analyses_monthly: { Args: never; Returns: undefined }
     }
     Enums: {
       app_role: "admin" | "empresa" | "candidato" | "super_admin"

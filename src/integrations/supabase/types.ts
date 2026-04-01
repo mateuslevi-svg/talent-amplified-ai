@@ -377,6 +377,53 @@ export type Database = {
           },
         ]
       }
+      company_invitations: {
+        Row: {
+          company_id: string
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string
+          role: Database["public"]["Enums"]["app_role"]
+          status: Database["public"]["Enums"]["invitation_status"]
+          token: string
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          email: string
+          expires_at?: string
+          id?: string
+          invited_by: string
+          role?: Database["public"]["Enums"]["app_role"]
+          status?: Database["public"]["Enums"]["invitation_status"]
+          token?: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          status?: Database["public"]["Enums"]["invitation_status"]
+          token?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_invitations_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       company_plans: {
         Row: {
           ai_analyses_used: number
@@ -698,6 +745,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_invitation: { Args: { _token: string }; Returns: Json }
       get_public_platform_stats: {
         Args: never
         Returns: {
@@ -746,6 +794,7 @@ export type Database = {
         | "Senior"
         | "Especialista"
         | "Gestor"
+      invitation_status: "pending" | "accepted" | "expired" | "cancelled"
       job_status: "rascunho" | "publicada" | "pausada" | "fechada"
     }
     CompositeTypes: {
@@ -894,6 +943,7 @@ export const Constants = {
         "Especialista",
         "Gestor",
       ],
+      invitation_status: ["pending", "accepted", "expired", "cancelled"],
       job_status: ["rascunho", "publicada", "pausada", "fechada"],
     },
   },

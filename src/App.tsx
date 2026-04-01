@@ -20,6 +20,7 @@ import GestaoPlanos from "./pages/GestaoPlanos.tsx";
 import ConfigEmpresa from "./pages/ConfigEmpresa.tsx";
 import ConvidarMembros from "./pages/ConvidarMembros.tsx";
 import AceitarConvite from "./pages/AceitarConvite.tsx";
+import OnboardingEmpresa from "./pages/OnboardingEmpresa.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient({
@@ -52,6 +53,16 @@ const App = () => (
                 <ProtectedRoute>
                   <ErrorBoundary fallbackTitle="Erro ao registrar empresa">
                     <CadastroEmpresa />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/onboarding-empresa"
+              element={
+                <ProtectedRoute allowedRoles={["empresa", "admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Onboarding">
+                    <OnboardingEmpresa />
                   </ErrorBoundary>
                 </ProtectedRoute>
               }

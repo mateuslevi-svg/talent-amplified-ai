@@ -68,15 +68,15 @@ const CadastroEmpresa = () => {
         return;
       }
 
-      toast.success("Empresa registrada com sucesso! Redirecionando para o dashboard...");
+      toast.success("Empresa registrada com sucesso!");
       
       // Force session refresh to pick up new role
       await supabase.auth.refreshSession();
       
-      // Small delay then redirect
+      // Redirect to guided onboarding
       setTimeout(() => {
-        window.location.href = "/dashboard";
-      }, 1000);
+        window.location.href = "/onboarding-empresa";
+      }, 800);
     } catch (err: any) {
       console.error("[RegisterCompany] Unexpected error:", err);
       toast.error("Erro inesperado. Tente novamente.");

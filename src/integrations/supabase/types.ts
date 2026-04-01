@@ -762,6 +762,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      manage_team_member: {
+        Args: {
+          _action: string
+          _new_role?: Database["public"]["Enums"]["app_role"]
+          _target_user_id: string
+        }
+        Returns: Json
+      }
       register_company: {
         Args: {
           _city?: string

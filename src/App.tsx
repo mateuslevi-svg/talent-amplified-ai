@@ -18,6 +18,8 @@ import Sobre from "./pages/Sobre.tsx";
 import CadastroEmpresa from "./pages/CadastroEmpresa.tsx";
 import GestaoPlanos from "./pages/GestaoPlanos.tsx";
 import ConfigEmpresa from "./pages/ConfigEmpresa.tsx";
+import ConvidarMembros from "./pages/ConvidarMembros.tsx";
+import AceitarConvite from "./pages/AceitarConvite.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient({
@@ -43,6 +45,7 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/cadastro" element={<Login />} />
             <Route path="/sobre" element={<ErrorBoundary fallbackTitle="Erro ao carregar página"><Sobre /></ErrorBoundary>} />
+            <Route path="/aceitar-convite" element={<ErrorBoundary fallbackTitle="Erro ao carregar convite"><AceitarConvite /></ErrorBoundary>} />
             <Route
               path="/cadastro-empresa"
               element={
@@ -61,6 +64,16 @@ const App = () => (
                 <ProtectedRoute allowedRoles={["empresa", "admin"]}>
                   <ErrorBoundary fallbackTitle="Erro ao carregar Configurações">
                     <ConfigEmpresa />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/convidar-membros"
+              element={
+                <ProtectedRoute allowedRoles={["empresa", "admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Convites">
+                    <ConvidarMembros />
                   </ErrorBoundary>
                 </ProtectedRoute>
               }

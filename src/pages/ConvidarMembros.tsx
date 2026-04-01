@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Loader2, Send, UserPlus, Copy, X, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { Loader2, Send, UserPlus, Copy, X, Clock, CheckCircle2, XCircle, Users } from "lucide-react";
 import { motion } from "framer-motion";
 
 interface Invitation {
@@ -22,6 +22,14 @@ interface Invitation {
   token: string;
   expires_at: string;
   created_at: string;
+}
+
+interface TeamMember {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  avatar_url: string | null;
+  roles: string[];
 }
 
 const statusLabels: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {

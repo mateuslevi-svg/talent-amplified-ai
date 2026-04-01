@@ -38,6 +38,7 @@ const PortalHeader = () => {
         {/* Desktop Nav */}
         <nav className="hidden items-center gap-6 md:flex">
           <Link to="/" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Vagas</Link>
+          <Link to="/planos" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Planos</Link>
           <Link to="/sobre" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Sobre</Link>
           {showRoleNav && isEmpresa && (
             <>

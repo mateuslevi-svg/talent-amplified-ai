@@ -173,18 +173,20 @@ serve(async (req) => {
 
     const { data: app, error: appError } = await supabase
       .from("applications")
-      .select("*, jobs(title, description, requirements, responsibilities, skills, experience_level, area, contract_type, is_remote, location)")
+      .select("*, jobs(title, description, requirements, responsibilities, skills, experience_level, area, contract_type, is_remote, location, company_id)")
       .eq("id", application_id)
       .single();
     if (appError || !app) throw new Error("Application not found");
 
     // ═══ Check company plan AI limit ═══
-    const job0 = (app as any).jobs;
-    const { data: planData } = await supabase
-      .from("company_plans")
-      .select("id, ai_analyses_used, max_ai_analyses_per_month, is_active")
-      .eq("company_id", job0?.company_id || (await supabase.from("jobs").select("company_id").eq("id", app.job_id).single()).data?.company_id)
-      .single();
+    const companyId = (app as any).jobs?.company_id;
+    const { data: planData } = companyId
+      ? await supabase
+          .from("company_plans")
+          .select("id, ai_analyses_used, max_ai_analyses_per_month, is_active")
+          .eq("company_id", companyId)
+          .single()
+      : { data: null };
 
     if (planData && !planData.is_active) {
       return new Response(JSON.stringify({ error: "Empresa suspensa. Entre em contato com o suporte." }), {

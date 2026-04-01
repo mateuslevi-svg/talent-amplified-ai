@@ -70,8 +70,44 @@ const ConvidarMembros = () => {
     setLoadingInvitations(false);
   };
 
+  const fetchMembers = async () => {
+    if (!companyId) return;
+    setLoadingMembers(true);
+    const { data: profilesData } = await supabase
+      .from("profiles")
+      .select("id, full_name, email, avatar_url")
+      .eq("company_id", companyId);
+
+    if (profilesData && profilesData.length > 0) {
+      const userIds = profilesData.map((p) => p.id);
+      const { data: rolesData } = await supabase
+        .from("user_roles")
+        .select("user_id, role")
+        .in("user_id", userIds);
+
+      const rolesMap: Record<string, string[]> = {};
+      rolesData?.forEach((r) => {
+        if (!rolesMap[r.user_id]) rolesMap[r.user_id] = [];
+        rolesMap[r.user_id].push(r.role);
+      });
+
+      setMembers(
+        profilesData.map((p) => ({
+          ...p,
+          roles: rolesMap[p.id] || [],
+        }))
+      );
+    } else {
+      setMembers([]);
+    }
+    setLoadingMembers(false);
+  };
+
   useEffect(() => {
-    if (companyId) fetchInvitations();
+    if (companyId) {
+      fetchInvitations();
+      fetchMembers();
+    }
   }, [companyId]);
 
   const handleInvite = async (e: React.FormEvent) => {

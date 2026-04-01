@@ -50,7 +50,6 @@ const PortalHeader = () => {
                   <Link to="/gestao-planos" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Planos</Link>
                 </>
               )}
-              )}
             </>
           )}
           {showRoleNav && isCandidato && (

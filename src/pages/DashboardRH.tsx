@@ -8,8 +8,10 @@ import KpiCard from "@/components/dashboard/KpiCard";
 import CandidatosPorVagaChart from "@/components/dashboard/CandidatosPorVagaChart";
 import PipelineFunnel from "@/components/dashboard/PipelineFunnel";
 import RankingTalentos from "@/components/dashboard/RankingTalentos";
+import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { toast } from "sonner";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 const DashboardRH = () => {
   const { isEmpresa, subscription } = useAuth();

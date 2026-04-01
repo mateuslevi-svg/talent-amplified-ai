@@ -312,22 +312,22 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
           <div className="mt-12 grid gap-6 sm:grid-cols-3 max-w-4xl mx-auto">
             {[
               {
-                name: "Free",
+                name: "Starter",
                 price: "R$ 0",
                 desc: "Para testar a plataforma",
                 features: ["3 vagas ativas", "50 candidatos/vaga", "10 análises IA/mês"],
                 highlighted: false,
-                priceId: null,
-                isCurrent: isEmpresa && subscription.plan === 'free',
+                priceId: null as string | null,
+                isCurrent: isEmpresa && subscription.plan === 'starter',
               },
               {
-                name: "Pro",
+                name: "Growth",
                 price: "R$ 199",
                 desc: "Para empresas em crescimento",
-                features: ["10 vagas ativas", "200 candidatos/vaga", "50 análises IA/mês", "Suporte prioritário"],
+                features: ["20 vagas ativas", "500 candidatos/vaga", "100 análises IA/mês", "Suporte prioritário"],
                 highlighted: true,
-                priceId: STRIPE_PLANS.pro.price_id,
-                isCurrent: subscription.plan === 'pro',
+                priceId: STRIPE_PLANS.growth.price_id as string | null,
+                isCurrent: subscription.plan === 'growth',
               },
               {
                 name: "Enterprise",
@@ -335,7 +335,7 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                 desc: "Para grandes operações",
                 features: ["Vagas ilimitadas", "Candidatos ilimitados", "IA ilimitada", "SLA dedicado"],
                 highlighted: false,
-                priceId: STRIPE_PLANS.enterprise.price_id,
+                priceId: STRIPE_PLANS.enterprise.price_id as string | null,
                 isCurrent: subscription.plan === 'enterprise',
               },
             ].map((plan, i) => (

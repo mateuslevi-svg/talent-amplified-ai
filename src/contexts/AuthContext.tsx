@@ -3,12 +3,25 @@ import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 export type AppRole = 'super_admin' | 'admin' | 'empresa' | 'candidato';
-export type SubscriptionPlan = 'free' | 'pro' | 'enterprise';
+export type PlanCode = 'starter' | 'growth' | 'enterprise';
 
-interface SubscriptionState {
+interface SubscriptionLimits {
+  max_jobs: number;
+  max_candidates_per_job: number;
+  max_ai: number;
+  ai_used: number;
+}
+
+export interface SubscriptionState {
   subscribed: boolean;
-  plan: SubscriptionPlan;
-  subscriptionEnd: string | null;
+  plan: PlanCode;
+  subscription_status: string;
+  subscription_active: boolean;
+  current_period_end: string | null;
+  canceled_at: string | null;
+  trial_ends_at: string | null;
+  can_access: boolean;
+  limits: SubscriptionLimits | null;
   loading: boolean;
 }
 
@@ -27,6 +40,19 @@ interface AuthContextType {
   signOut: () => Promise<void>;
 }
 
+const defaultSubscription: SubscriptionState = {
+  subscribed: false,
+  plan: 'starter',
+  subscription_status: 'free',
+  subscription_active: false,
+  current_period_end: null,
+  canceled_at: null,
+  trial_ends_at: null,
+  can_access: true,
+  limits: null,
+  loading: false,
+};
+
 const AuthContext = createContext<AuthContextType>({
   session: null,
   user: null,
@@ -37,7 +63,7 @@ const AuthContext = createContext<AuthContextType>({
   isCandidato: false,
   isAdmin: false,
   isSuperAdmin: false,
-  subscription: { subscribed: false, plan: 'free', subscriptionEnd: null, loading: false },
+  subscription: defaultSubscription,
   checkSubscription: async () => {},
   signOut: async () => {},
 });
@@ -45,17 +71,19 @@ const AuthContext = createContext<AuthContextType>({
 export const useAuth = () => useContext(AuthContext);
 
 export const STRIPE_PLANS = {
-  pro: {
+  growth: {
     price_id: "price_1THFlUCXR5sNBWQD8RUkn5up",
     product_id: "prod_UFlIs7sl0Uq0FJ",
-    name: "Pro",
+    name: "Growth",
     price: 199,
+    features: ["20 vagas ativas", "500 candidatos/vaga", "100 análises IA/mês", "Suporte prioritário"],
   },
   enterprise: {
     price_id: "price_1THG0eCXR5sNBWQDvt46WYp2",
     product_id: "prod_UFlXVBNcbEmZEL",
     name: "Enterprise",
     price: 499,
+    features: ["Vagas ilimitadas", "Candidatos ilimitados", "IA ilimitada", "SLA dedicado", "White-label futuro"],
   },
 } as const;
 
@@ -65,9 +93,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [loading, setLoading] = useState(true);
   const [initialized, setInitialized] = useState(false);
-  const [subscription, setSubscription] = useState<SubscriptionState>({
-    subscribed: false, plan: 'free', subscriptionEnd: null, loading: false,
-  });
+  const [subscription, setSubscription] = useState<SubscriptionState>(defaultSubscription);
   const initRef = useRef(false);
 
   const fetchRoles = useCallback(async (userId: string): Promise<AppRole[]> => {
@@ -98,8 +124,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
       setSubscription({
         subscribed: data?.subscribed ?? false,
-        plan: (data?.plan as SubscriptionPlan) ?? 'free',
-        subscriptionEnd: data?.subscription_end ?? null,
+        plan: (data?.plan as PlanCode) ?? 'starter',
+        subscription_status: data?.subscription_status ?? 'free',
+        subscription_active: data?.subscription_active ?? false,
+        current_period_end: data?.current_period_end ?? null,
+        canceled_at: data?.canceled_at ?? null,
+        trial_ends_at: data?.trial_ends_at ?? null,
+        can_access: data?.can_access ?? true,
+        limits: data?.limits ?? null,
         loading: false,
       });
     } catch (err) {
@@ -130,7 +162,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               setRoles(fetchedRoles);
               setLoading(false);
               setInitialized(true);
-              // Check subscription for empresa/admin users
               if (fetchedRoles.some(r => ['empresa', 'admin', 'super_admin'].includes(r))) {
                 checkSubscription();
               }
@@ -138,7 +169,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           }, 0);
         } else {
           setRoles([]);
-          setSubscription({ subscribed: false, plan: 'free', subscriptionEnd: null, loading: false });
+          setSubscription(defaultSubscription);
           setLoading(false);
           setInitialized(true);
         }
@@ -172,12 +203,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const signOut = useCallback(async () => {
-    console.log("[Auth] Signing out");
     await supabase.auth.signOut();
     setSession(null);
     setUser(null);
     setRoles([]);
-    setSubscription({ subscribed: false, plan: 'free', subscriptionEnd: null, loading: false });
+    setSubscription(defaultSubscription);
   }, []);
 
   const isSuperAdmin = roles.includes("super_admin");

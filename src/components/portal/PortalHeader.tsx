@@ -46,6 +46,7 @@ const PortalHeader = () => {
               <Link to="/ats" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Pipeline ATS</Link>
               <Link to="/config-empresa" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Empresa</Link>
               <Link to="/convidar-membros" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Equipe</Link>
+              <Link to="/minha-assinatura" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Assinatura</Link>
               {isSuperAdmin && (
                 <>
                   <Link to="/gestao-usuarios" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Usuários</Link>
@@ -104,6 +105,7 @@ const PortalHeader = () => {
                 <Link to="/ats" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Pipeline ATS</Link>
                 <Link to="/config-empresa" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Empresa</Link>
                 <Link to="/convidar-membros" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Equipe</Link>
+                <Link to="/minha-assinatura" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Assinatura</Link>
                 {isSuperAdmin && (
                   <>
                     <Link to="/gestao-usuarios" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Usuários</Link>

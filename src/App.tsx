@@ -49,6 +49,7 @@ const App = () => (
             <Route path="/cadastro" element={<Login />} />
             <Route path="/sobre" element={<ErrorBoundary fallbackTitle="Erro ao carregar página"><Sobre /></ErrorBoundary>} />
             <Route path="/aceitar-convite" element={<ErrorBoundary fallbackTitle="Erro ao carregar convite"><AceitarConvite /></ErrorBoundary>} />
+            <Route path="/planos" element={<ErrorBoundary fallbackTitle="Erro ao carregar planos"><Planos /></ErrorBoundary>} />
             <Route
               path="/cadastro-empresa"
               element={

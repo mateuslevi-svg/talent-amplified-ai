@@ -66,6 +66,10 @@ const MinhaAssinatura = () => {
   const PlanIcon = plan.icon;
   const isDelinquent = ['past_due', 'unpaid', 'incomplete'].includes(subscription.subscription_status);
   const isCanceled = subscription.subscription_status === 'canceled';
+  const isTrialing = subscription.subscription_status === 'trialing';
+  const trialDaysLeft = subscription.trial_ends_at
+    ? Math.max(0, Math.ceil((new Date(subscription.trial_ends_at).getTime() - Date.now()) / 86400000))
+    : 0;
 
   return (
     <div className="min-h-screen bg-background">

@@ -106,6 +106,34 @@ const DashboardRH = () => {
       <PortalHeader />
       <SubscriptionGuard softBlock>
       <main className="container py-8">
+        {/* Trial Banner */}
+        {subscription.subscription_status === 'trialing' && subscription.trial_ends_at && (
+          <div className="mb-6 rounded-xl border border-primary/30 bg-primary/5 p-4">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
+                  <Clock className="h-4 w-4 text-primary" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-foreground">
+                    Período de teste gratuito — {Math.max(0, Math.ceil((new Date(subscription.trial_ends_at).getTime() - Date.now()) / 86400000))} dias restantes
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Você tem acesso completo ao plano Growth. Assine antes do fim do trial para não perder seus recursos.
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/planos"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 shrink-0"
+              >
+                <CreditCard className="h-3 w-3" />
+                Assinar agora
+              </Link>
+            </div>
+          </div>
+        )}
+
         <div className="mb-8 flex items-end justify-between">
           <div>
             <h1 className="font-heading text-2xl font-bold text-foreground">Dashboard RH</h1>
@@ -113,7 +141,7 @@ const DashboardRH = () => {
           </div>
           <div className="flex items-center gap-3">
             <Link to="/minha-assinatura" className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary capitalize hover:bg-primary/20 transition-colors">
-              Plano {subscription.plan}
+              {subscription.subscription_status === 'trialing' ? '🎁 Trial Growth' : `Plano ${subscription.plan}`}
             </Link>
           </div>
         </div>

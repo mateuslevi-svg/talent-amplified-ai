@@ -293,44 +293,68 @@ export type Database = {
       }
       companies: {
         Row: {
+          canceled_at: string | null
           city: string | null
           created_at: string
+          current_period_end: string | null
           description: string | null
           employee_count: string | null
           id: string
           industry: string | null
           logo_url: string | null
           name: string
+          plan_code: string
           slug: string
           state: string | null
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          subscription_active: boolean
+          subscription_status: string
+          trial_ends_at: string | null
           updated_at: string
           website: string | null
         }
         Insert: {
+          canceled_at?: string | null
           city?: string | null
           created_at?: string
+          current_period_end?: string | null
           description?: string | null
           employee_count?: string | null
           id?: string
           industry?: string | null
           logo_url?: string | null
           name: string
+          plan_code?: string
           slug: string
           state?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          subscription_active?: boolean
+          subscription_status?: string
+          trial_ends_at?: string | null
           updated_at?: string
           website?: string | null
         }
         Update: {
+          canceled_at?: string | null
           city?: string | null
           created_at?: string
+          current_period_end?: string | null
           description?: string | null
           employee_count?: string | null
           id?: string
           industry?: string | null
           logo_url?: string | null
           name?: string
+          plan_code?: string
           slug?: string
           state?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          subscription_active?: boolean
+          subscription_status?: string
+          trial_ends_at?: string | null
           updated_at?: string
           website?: string | null
         }
@@ -690,6 +714,103 @@ export type Database = {
           },
         ]
       }
+      subscription_events: {
+        Row: {
+          company_id: string | null
+          created_at: string
+          id: string
+          payload_summary: Json | null
+          processed: boolean
+          stripe_event_id: string
+          stripe_event_type: string
+        }
+        Insert: {
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          payload_summary?: Json | null
+          processed?: boolean
+          stripe_event_id: string
+          stripe_event_type: string
+        }
+        Update: {
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          payload_summary?: Json | null
+          processed?: boolean
+          stripe_event_id?: string
+          stripe_event_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_events_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscriptions: {
+        Row: {
+          cancel_at_period_end: boolean
+          canceled_at: string | null
+          company_id: string
+          created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          last_payment_status: string | null
+          latest_invoice_id: string | null
+          status: string
+          stripe_customer_id: string
+          stripe_price_id: string | null
+          stripe_subscription_id: string
+          updated_at: string
+        }
+        Insert: {
+          cancel_at_period_end?: boolean
+          canceled_at?: string | null
+          company_id: string
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          last_payment_status?: string | null
+          latest_invoice_id?: string | null
+          status?: string
+          stripe_customer_id: string
+          stripe_price_id?: string | null
+          stripe_subscription_id: string
+          updated_at?: string
+        }
+        Update: {
+          cancel_at_period_end?: boolean
+          canceled_at?: string | null
+          company_id?: string
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          last_payment_status?: string | null
+          latest_invoice_id?: string | null
+          status?: string
+          stripe_customer_id?: string
+          stripe_price_id?: string | null
+          stripe_subscription_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       talent_tags: {
         Row: {
           candidate_id: string
@@ -746,6 +867,7 @@ export type Database = {
     }
     Functions: {
       accept_invitation: { Args: { _token: string }; Returns: Json }
+      can_company_access: { Args: { _company_id: string }; Returns: boolean }
       get_public_platform_stats: {
         Args: never
         Returns: {

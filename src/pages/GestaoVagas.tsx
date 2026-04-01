@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink } from "lucide-react";
+import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyJobs } from "@/hooks/useJobs";
+import { useCompanyPlan } from "@/hooks/useCompanyPlan";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +26,7 @@ const GestaoVagas = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: jobs = [], isLoading, error: jobsError } = useCompanyJobs();
+  const { data: plan } = useCompanyPlan();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [saving, setSaving] = useState(false);
@@ -79,7 +81,16 @@ const GestaoVagas = () => {
 
   // Auth guard handled by ProtectedRoute in App.tsx
 
+  // Plan limits
+  const activeJobsCount = jobs.filter(j => j.status !== "fechada").length;
+  const jobLimitReached = plan ? activeJobsCount >= plan.max_jobs : false;
+  const aiLimitReached = plan ? plan.ai_analyses_used >= plan.max_ai_analyses_per_month : false;
+
   const openCreateDialog = () => {
+    if (jobLimitReached) {
+      toast.error(`Limite de ${plan?.max_jobs} vagas ativas atingido. Faça upgrade do seu plano.`);
+      return;
+    }
     setEditingJob(null);
     setTitle(""); setDescription(""); setArea(""); setLocation("");
     setIsRemote(false); setContractType(""); setExperienceLevel("");
@@ -221,11 +232,40 @@ const GestaoVagas = () => {
             <h1 className="font-heading text-2xl font-bold text-foreground">Gestão de Vagas</h1>
             <p className="text-sm text-muted-foreground">{jobs.length} vagas cadastradas</p>
           </div>
-          <Button onClick={openCreateDialog}>
+          <Button onClick={openCreateDialog} disabled={jobLimitReached}>
             <Plus className="mr-2 h-4 w-4" />
             Nova Vaga
           </Button>
         </div>
+
+        {/* Plan limits banner */}
+        {plan && (jobLimitReached || aiLimitReached) && (
+          <div className="mb-5 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950/30">
+            <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
+            <div className="text-sm">
+              {jobLimitReached && (
+                <p className="text-amber-800 dark:text-amber-200">
+                  <strong>Limite de vagas atingido:</strong> {activeJobsCount}/{plan.max_jobs} vagas ativas (plano {plan.plan_name}).
+                </p>
+              )}
+              {aiLimitReached && (
+                <p className="text-amber-800 dark:text-amber-200">
+                  <strong>Limite de análises IA atingido:</strong> {plan.ai_analyses_used}/{plan.max_ai_analyses_per_month} este mês.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {plan && !jobLimitReached && !aiLimitReached && (
+          <div className="mb-5 flex items-center gap-4 text-xs text-muted-foreground">
+            <span>Vagas ativas: {activeJobsCount}/{plan.max_jobs}</span>
+            <span>·</span>
+            <span>Análises IA: {plan.ai_analyses_used}/{plan.max_ai_analyses_per_month}</span>
+            <span>·</span>
+            <span className="capitalize">Plano {plan.plan_name}</span>
+          </div>
+        )}
 
         {/* Filters */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">

@@ -173,10 +173,32 @@ serve(async (req) => {
 
     const { data: app, error: appError } = await supabase
       .from("applications")
-      .select("*, jobs(title, description, requirements, responsibilities, skills, experience_level, area, contract_type, is_remote, location)")
+      .select("*, jobs(title, description, requirements, responsibilities, skills, experience_level, area, contract_type, is_remote, location, company_id)")
       .eq("id", application_id)
       .single();
     if (appError || !app) throw new Error("Application not found");
+
+    // ═══ Check company plan AI limit ═══
+    const companyId = (app as any).jobs?.company_id;
+    const { data: planData } = companyId
+      ? await supabase
+          .from("company_plans")
+          .select("id, ai_analyses_used, max_ai_analyses_per_month, is_active")
+          .eq("company_id", companyId)
+          .single()
+      : { data: null };
+
+    if (planData && !planData.is_active) {
+      return new Response(JSON.stringify({ error: "Empresa suspensa. Entre em contato com o suporte." }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (planData && planData.ai_analyses_used >= planData.max_ai_analyses_per_month) {
+      return new Response(JSON.stringify({ error: "Limite de análises IA do plano atingido este mês.", limit_reached: true }), {
+        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const [profileRes, skillsRes, expRes, eduRes, certsRes] = await Promise.all([
       supabase.from("profiles").select("full_name, bio, city, linkedin_url, portfolio_url").eq("id", app.candidate_id).single(),
@@ -385,6 +407,14 @@ Retorne análise via tool calling.`;
       return new Response(JSON.stringify({ success: true, analysis: fullAnalysis, fallback: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    // Increment AI usage counter
+    if (planData?.id) {
+      await supabase
+        .from("company_plans")
+        .update({ ai_analyses_used: (planData.ai_analyses_used || 0) + 1, updated_at: new Date().toISOString() })
+        .eq("id", planData.id);
     }
 
     return new Response(JSON.stringify({ success: true, analysis: fullAnalysis }), {

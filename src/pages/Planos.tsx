@@ -5,15 +5,12 @@ import {
   Sparkles,
   Zap,
   BarChart3,
-  Users,
-  Shield,
   Brain,
   Target,
-  Clock,
-  ChevronDown,
   Loader2,
   Star,
   MessageCircle,
+  X,
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -29,164 +26,138 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
-/* ─── Plan Data (single source of truth) ─── */
+/* ─── Plan Data ─── */
 const PLANS = [
   {
     key: "starter" as const,
     name: "Starter",
-    tagline: "Para empresas começando a organizar o recrutamento",
-    price: 0,
-    priceLabel: "Grátis",
-    period: "",
-    priceId: null as string | null,
+    tagline: "Para empresas começando a organizar recrutamento",
+    price: 197,
+    priceLabel: "R$ 197",
+    period: "/mês",
+    priceId: STRIPE_PLANS.growth.price_id, // uses growth price for now — update when starter price exists
     highlighted: false,
     badge: null as string | null,
+    cta: "Assinar plano",
     features: [
       "Até 3 vagas ativas",
-      "Até 2 usuários da empresa",
-      "50 candidatos por vaga",
-      "Pipeline básico (Kanban)",
-      "Perfil completo do candidato",
-      "Avaliação rápida padronizada",
-      "10 análises IA por mês",
-      "Suporte por email",
+      "Até 2 usuários",
+      "Cadastro de candidatos",
+      "Perfil completo obrigatório",
+      "Avaliação rápida por vaga",
+      "Pipeline básico",
     ],
-    limits: { jobs: 3, users: 2, candidates: 50, ai: 10 },
   },
   {
     key: "growth" as const,
     name: "Growth",
-    tagline: "Para empresas que contratam com frequência",
-    price: 199,
-    priceLabel: "R$ 199",
+    tagline: "Mais escolhido pelas empresas",
+    price: 297,
+    priceLabel: "R$ 297",
     period: "/mês",
     priceId: STRIPE_PLANS.growth.price_id,
     highlighted: true,
-    badge: "Mais escolhido",
+    badge: "🔥 Mais escolhido",
+    cta: "Assinar plano",
     features: [
-      "Até 20 vagas ativas",
-      "Até 5 usuários da empresa",
-      "500 candidatos por vaga",
-      "Pipeline completo com notas",
-      "Score de compatibilidade IA",
-      "100 análises IA por mês",
-      "Relatórios de recrutamento",
+      "Até 10 vagas ativas",
+      "Até 5 usuários",
+      "Pipeline completo",
+      "Score de candidatos",
+      "Análise inteligente",
+      "Relatórios básicos",
       "Suporte prioritário",
     ],
-    limits: { jobs: 20, users: 5, candidates: 500, ai: 100 },
   },
   {
     key: "enterprise" as const,
     name: "Enterprise",
-    tagline: "Para operações maiores com necessidades avançadas",
-    price: 499,
-    priceLabel: "R$ 499",
-    period: "/mês",
-    priceId: STRIPE_PLANS.enterprise.price_id,
+    tagline: "Para operações mais robustas e escaláveis",
+    price: 0,
+    priceLabel: "Sob consulta",
+    period: "",
+    priceId: null as string | null,
     highlighted: false,
     badge: null,
+    cta: "Falar com especialista",
     features: [
-      "Vagas ilimitadas",
-      "Usuários ilimitados",
-      "Candidatos ilimitados",
-      "IA avançada ilimitada",
+      "Vagas ampliadas ou ilimitadas",
+      "Usuários ampliados",
+      "IA avançada",
       "Dashboard executivo",
       "Fluxos personalizados",
       "Onboarding assistido",
-      "SLA dedicado",
+      "Suporte dedicado",
     ],
-    limits: { jobs: 9999, users: 999, candidates: 9999, ai: 9999 },
   },
 ];
 
 const BENEFITS = [
   {
-    icon: Target,
-    title: "Centralize vagas e candidatos",
-    desc: "Publique vagas, receba candidaturas e organize tudo em um único painel. Chega de planilhas e emails perdidos.",
-  },
-  {
-    icon: Brain,
-    title: "Score de compatibilidade por IA",
-    desc: "Cada candidato recebe um score automático baseado nas competências da vaga. Priorize quem realmente se encaixa.",
-  },
-  {
     icon: BarChart3,
-    title: "Pipeline visual estilo Kanban",
-    desc: "Acompanhe candidatos da candidatura até a contratação em um fluxo visual com drag-and-drop.",
+    title: "Centralização total",
+    desc: "Gerencie vagas, candidatos e etapas em um único ambiente.",
   },
   {
     icon: Zap,
-    title: "Avaliação padronizada",
-    desc: "Aplique questionários automáticos que avaliam habilidades técnicas e comportamentais antes da entrevista.",
+    title: "Mais velocidade na triagem",
+    desc: "Veja rapidamente quem realmente faz sentido para a vaga.",
   },
   {
-    icon: Users,
-    title: "Equipe colaborativa",
-    desc: "Convide RH, gestores e diretores com diferentes níveis de acesso e permissões definidas.",
+    icon: Brain,
+    title: "Avaliação estruturada",
+    desc: "Aplique critérios consistentes para todos os candidatos.",
   },
   {
-    icon: Clock,
-    title: "Reduza o tempo de contratação",
-    desc: "Automação, IA e fluxos organizados significam decisões mais rápidas e menos retrabalho no processo seletivo.",
+    icon: Target,
+    title: "Melhor tomada de decisão",
+    desc: "Tenha mais segurança para escolher quem avançar no processo.",
   },
 ];
 
-const AI_DIFFERENTIALS = [
-  {
-    title: "Score automático de compatibilidade",
-    desc: "O Amplify analisa o perfil do candidato e compara com os requisitos da vaga, gerando um score objetivo.",
-  },
-  {
-    title: "Avaliação rápida por vaga",
-    desc: "Questionários gerados por IA avaliam habilidades específicas antes mesmo de você analisar o currículo.",
-  },
-  {
-    title: "Análise de respostas e aderência",
-    desc: "Cada resposta do candidato é analisada para identificar pontos fortes e gaps em relação à vaga.",
-  },
-  {
-    title: "Menos subjetividade, mais dados",
-    desc: "Reduza viés na triagem inicial com dados estruturados e comparáveis entre candidatos.",
-  },
+const AI_POINTS = [
+  "Score automático de compatibilidade",
+  "Avaliação rápida e padronizada",
+  "Análise de respostas dos candidatos",
+  "Mais clareza na triagem inicial",
+  "Apoio na priorização de perfis",
+];
+
+const COMPARISON = [
+  { without: "Currículos desorganizados", with: "Pipeline estruturado" },
+  { without: "Avaliação subjetiva", with: "Critérios padronizados" },
+  { without: "Demora na triagem", with: "Decisão mais rápida" },
+  { without: "Dificuldade de priorização", with: "Score e análise clara" },
 ];
 
 const FAQ_ITEMS = [
   {
-    q: "Posso testar antes de assinar?",
-    a: "Sim! O plano Starter é gratuito e não precisa de cartão de crédito. Você pode usar a plataforma com até 3 vagas ativas e experimentar os principais recursos.",
-  },
-  {
-    q: "O que acontece quando meu plano atinge o limite?",
-    a: "Você receberá um aviso e não poderá criar novos recursos acima do limite. Os dados existentes continuam acessíveis. Basta fazer upgrade para liberar mais capacidade.",
+    q: "Posso testar antes de contratar?",
+    a: "Sim, você pode começar e validar na prática como funciona dentro da sua operação.",
   },
   {
     q: "Posso mudar de plano depois?",
-    a: "Sim. Você pode fazer upgrade ou downgrade a qualquer momento. Mudanças de plano são proporcionais ao período restante da sua assinatura.",
+    a: "Sim, você pode fazer upgrade ou downgrade conforme sua necessidade.",
   },
   {
     q: "Como funciona a cobrança?",
-    a: "A cobrança é mensal e recorrente via Stripe. Aceitamos cartão de crédito e débito. Você pode gerenciar pagamento e faturas a qualquer momento.",
+    a: "A cobrança é mensal e recorrente. Você pode cancelar quando quiser.",
   },
   {
-    q: "Como funciona a IA da plataforma?",
-    a: "Nossa IA analisa perfis de candidatos, gera scores de compatibilidade com cada vaga e avalia respostas de questionários. Tudo para priorizar os perfis mais aderentes sem viés.",
+    q: "O que acontece se eu atingir o limite do plano?",
+    a: "Você pode fazer upgrade para continuar utilizando sem restrições.",
   },
   {
     q: "Posso cadastrar minha equipe?",
-    a: "Sim! Cada plano tem um limite de usuários. Você pode convidar membros da equipe com diferentes papéis e permissões (RH, gestores, administradores).",
+    a: "Sim, você pode adicionar usuários conforme o limite do plano.",
   },
   {
-    q: "A plataforma serve para qualquer tipo de empresa?",
-    a: "Sim. O Amplify Talentos funciona para empresas de qualquer porte e setor. Desde startups até grandes operações com dezenas de vagas simultâneas.",
+    q: "A plataforma funciona para qualquer empresa?",
+    a: "Sim, o sistema pode ser usado por empresas de diferentes segmentos.",
   },
   {
     q: "O que acontece se meu pagamento falhar?",
-    a: "Você será notificado e terá um período de tolerância para regularizar. Durante esse período, o acesso a novos recursos será limitado, mas seus dados permanecem seguros.",
-  },
-  {
-    q: "Posso cancelar quando quiser?",
-    a: "Sim. O cancelamento pode ser feito a qualquer momento pelo portal de assinatura. O acesso continua até o fim do período pago.",
+    a: "Você será notificado e poderá regularizar para continuar utilizando a plataforma.",
   },
 ];
 
@@ -211,9 +182,7 @@ const Planos = () => {
         body: { priceId },
       });
       if (error) throw error;
-      if (data?.url) {
-        window.open(data.url, "_blank");
-      }
+      if (data?.url) window.open(data.url, "_blank");
     } catch (err: any) {
       toast.error("Erro ao iniciar checkout: " + (err.message || "Tente novamente"));
     } finally {
@@ -221,7 +190,7 @@ const Planos = () => {
     }
   };
 
-  const getPlanCta = (plan: typeof PLANS[number]) => {
+  const getPlanCta = (plan: (typeof PLANS)[number]) => {
     const isCurrent = isEmpresa && subscription.plan === plan.key;
 
     if (isCurrent) {
@@ -233,7 +202,22 @@ const Planos = () => {
       );
     }
 
-    if (plan.priceId && user && isEmpresa) {
+    // Enterprise → WhatsApp
+    if (!plan.priceId) {
+      return (
+        <a
+          href="https://wa.me/5500000000000?text=Olá! Quero saber mais sobre o plano Enterprise do Amplify Talentos"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-8 flex h-12 w-full items-center justify-center rounded-xl border-2 border-primary text-sm font-bold text-primary transition-all hover:bg-primary hover:text-primary-foreground"
+        >
+          <MessageCircle className="mr-2 h-4 w-4" />
+          {plan.cta}
+        </a>
+      );
+    }
+
+    if (user && isEmpresa) {
       return (
         <button
           onClick={() => handleCheckout(plan.priceId!)}
@@ -248,7 +232,7 @@ const Planos = () => {
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <>
-              Assinar {plan.name}
+              {plan.cta}
               <ArrowRight className="ml-2 h-4 w-4" />
             </>
           )}
@@ -256,19 +240,16 @@ const Planos = () => {
       );
     }
 
-    // Not logged in or not empresa
     return (
       <Link
-        to={user ? "/cadastro-empresa" : "/cadastro-empresa"}
+        to="/cadastro-empresa"
         className={`mt-8 flex h-12 w-full items-center justify-center rounded-xl text-sm font-bold transition-all ${
           plan.highlighted
             ? "bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 hover:shadow-xl hover:-translate-y-0.5"
-            : plan.price === 0
-              ? "bg-primary text-primary-foreground hover:bg-primary/90"
-              : "border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground"
+            : "border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground"
         }`}
       >
-        {plan.price === 0 ? "Começar grátis" : "Começar agora"}
+        Começar agora
         <ArrowRight className="ml-2 h-4 w-4" />
       </Link>
     );
@@ -290,31 +271,47 @@ const Planos = () => {
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
             <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-1.5 text-xs font-medium text-primary-foreground/80">
               <Sparkles className="h-3.5 w-3.5" />
-              Planos para empresas de todos os tamanhos
+              Recrutamento inteligente para sua empresa
             </div>
 
             <h1 className="font-heading text-3xl font-extrabold leading-[1.1] tracking-tight text-primary-foreground md:text-5xl lg:text-6xl">
-              Contrate melhor com
+              Contrate melhor, mais rápido
               <br />
+              e com mais{" "}
               <span className="relative">
-                menos esforço
-                <svg className="absolute -bottom-1 left-0 w-full" viewBox="0 0 300 8" fill="none">
-                  <path d="M2 6C60 2 240 2 298 6" stroke="hsl(var(--accent))" strokeWidth="3" strokeLinecap="round" />
+                precisão
+                <svg className="absolute -bottom-1 left-0 w-full" viewBox="0 0 250 8" fill="none">
+                  <path d="M2 6C50 2 200 2 248 6" stroke="hsl(var(--accent))" strokeWidth="3" strokeLinecap="round" />
                 </svg>
               </span>
             </h1>
 
             <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-primary-foreground/70">
-              Centralize vagas, candidatos, avaliações e pipeline em uma única plataforma.
-              Use IA para priorizar os perfis mais aderentes e tome decisões mais rápidas.
+              Centralize vagas, candidatos e avaliações em um só lugar e use inteligência para
+              identificar os perfis mais aderentes antes mesmo da entrevista.
             </p>
 
-            <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+            {/* Quick bullets */}
+            <div className="mx-auto mt-8 flex max-w-lg flex-col items-start gap-2 text-left sm:items-center sm:text-center">
+              {[
+                "Organize todo seu recrutamento em uma única plataforma",
+                "Avalie candidatos com critérios padronizados",
+                "Priorize os melhores perfis com score inteligente",
+                "Reduza tempo e erro nas contratações",
+              ].map((b) => (
+                <span key={b} className="flex items-center gap-2 text-sm text-primary-foreground/70">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-primary-foreground/50" />
+                  {b}
+                </span>
+              ))}
+            </div>
+
+            <div className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
               <a
                 href="#planos"
                 className="inline-flex h-12 items-center justify-center rounded-xl bg-accent px-8 text-sm font-bold text-accent-foreground shadow-lg transition-all hover:bg-accent/90 hover:shadow-xl hover:-translate-y-0.5"
               >
-                Ver planos e preços
+                Começar agora
                 <ArrowRight className="ml-2 h-4 w-4" />
               </a>
               <a
@@ -331,20 +328,21 @@ const Planos = () => {
         </div>
       </section>
 
-      {/* ─── BENEFITS ─── */}
+      {/* ─── VALUE BLOCK ─── */}
       <section className="container py-16 md:py-24">
         <div className="mx-auto max-w-2xl text-center">
           <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
             <h2 className="font-heading text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">
-              Organize seu recrutamento em um só lugar
+              Seu processo de recrutamento, finalmente organizado
             </h2>
-            <p className="mt-4 text-muted-foreground">
-              Pare de perder tempo com processos manuais. Avalie candidatos com mais precisão e contrate com mais velocidade.
+            <p className="mt-4 text-muted-foreground leading-relaxed">
+              Pare de perder tempo analisando currículos de forma manual e subjetiva.
+              Com o Amplify Talentos, você estrutura seu processo, padroniza avaliações e toma decisões com mais clareza.
             </p>
           </motion.div>
         </div>
 
-        <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mx-auto mt-14 grid max-w-4xl gap-6 sm:grid-cols-2">
           {BENEFITS.map((b, i) => (
             <motion.div
               key={b.title}
@@ -370,10 +368,10 @@ const Planos = () => {
           <div className="mx-auto max-w-2xl text-center">
             <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
               <h2 className="font-heading text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">
-                Planos simples, sem surpresas
+                Escolha o plano ideal para sua empresa
               </h2>
               <p className="mt-4 text-muted-foreground">
-                Comece grátis e escale conforme sua empresa cresce. Cancele quando quiser.
+                Comece simples e evolua conforme sua operação cresce.
               </p>
             </motion.div>
           </div>
@@ -396,7 +394,6 @@ const Planos = () => {
                         : "border-border bg-card hover:border-primary/40 hover:shadow-lg"
                   }`}
                 >
-                  {/* Badges */}
                   {isCurrent && (
                     <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-primary px-4 py-1 text-xs font-bold text-primary-foreground shadow-md">
                       Seu plano
@@ -440,7 +437,7 @@ const Planos = () => {
 
           <p className="mx-auto mt-8 max-w-lg text-center text-xs text-muted-foreground">
             Todos os planos incluem segurança com dados isolados por empresa, SSL e backups automáticos.
-            Preços em Reais (BRL). Cobrança recorrente via Stripe.
+            Preços em Reais (BRL). Cobrança mensal recorrente.
           </p>
         </div>
       </section>
@@ -454,88 +451,89 @@ const Planos = () => {
               Inteligência artificial
             </div>
             <h2 className="font-heading text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">
-              IA que trabalha pelo seu RH
+              Mais inteligência na sua decisão de contratação
             </h2>
             <p className="mt-4 max-w-lg text-muted-foreground leading-relaxed">
-              Não prometemos mágica. Entregamos dados estruturados, scores objetivos
-              e análises que economizam horas da sua equipe na triagem de candidatos.
+              Utilize dados e estrutura para reduzir subjetividade e priorizar candidatos
+              com maior aderência à vaga.
             </p>
+
+            <ul className="mt-8 space-y-3">
+              {AI_POINTS.map((p) => (
+                <li key={p} className="flex items-center gap-2.5 text-sm text-foreground/80">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                  {p}
+                </li>
+              ))}
+            </ul>
           </motion.div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            {AI_DIFFERENTIALS.map((d, i) => (
-              <motion.div
-                key={d.title}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.08 }}
-                className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]"
-              >
-                <div className="mb-3 flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-                  <Sparkles className="h-4 w-4 text-primary" />
+          {/* Comparison Table */}
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+          >
+            <div className="rounded-xl border border-border bg-card overflow-hidden shadow-[var(--shadow-card)]">
+              <div className="grid grid-cols-2">
+                <div className="border-b border-r border-border bg-destructive/5 px-5 py-3">
+                  <p className="text-xs font-bold text-destructive uppercase tracking-wide">Sem Amplify</p>
                 </div>
-                <h4 className="font-heading text-sm font-semibold text-foreground">{d.title}</h4>
-                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{d.desc}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ─── SOCIAL PROOF (placeholder) ─── */}
-      <section className="border-y border-border bg-secondary/30 py-12">
-        <div className="container">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-medium text-muted-foreground">
-              Empresas de diferentes setores já usam o Amplify Talentos para contratar melhor
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-8 opacity-30">
-              {["Empresa A", "Empresa B", "Empresa C", "Empresa D", "Empresa E"].map((name) => (
-                <div
-                  key={name}
-                  className="h-8 w-24 rounded bg-muted-foreground/20 flex items-center justify-center text-xs text-muted-foreground font-medium"
-                >
-                  {name}
+                <div className="border-b border-border bg-primary/5 px-5 py-3">
+                  <p className="text-xs font-bold text-primary uppercase tracking-wide">Com Amplify</p>
+                </div>
+              </div>
+              {COMPARISON.map((row, i) => (
+                <div key={i} className="grid grid-cols-2 border-b border-border last:border-b-0">
+                  <div className="flex items-center gap-2 border-r border-border px-5 py-3.5">
+                    <X className="h-3.5 w-3.5 shrink-0 text-destructive/60" />
+                    <span className="text-sm text-muted-foreground">{row.without}</span>
+                  </div>
+                  <div className="flex items-center gap-2 px-5 py-3.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    <span className="text-sm font-medium text-foreground">{row.with}</span>
+                  </div>
                 </div>
               ))}
             </div>
-            <p className="mt-4 text-xs text-muted-foreground/60 italic">
-              Em breve: logos, depoimentos e estudos de caso de clientes.
+            <p className="mt-3 text-center text-xs text-muted-foreground">
+              Do recrutamento manual para um processo estruturado
             </p>
-          </div>
+          </motion.div>
         </div>
       </section>
 
       {/* ─── FAQ ─── */}
-      <section className="container py-16 md:py-24">
-        <div className="mx-auto max-w-2xl">
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center"
-          >
-            <h2 className="font-heading text-2xl font-bold text-foreground md:text-3xl">
-              Perguntas frequentes
-            </h2>
-            <p className="mt-3 text-muted-foreground">
-              Tudo que você precisa saber antes de começar.
-            </p>
-          </motion.div>
+      <section className="border-t border-border bg-secondary/30 py-16 md:py-24">
+        <div className="container">
+          <div className="mx-auto max-w-2xl">
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="text-center"
+            >
+              <h2 className="font-heading text-2xl font-bold text-foreground md:text-3xl">
+                Perguntas frequentes
+              </h2>
+              <p className="mt-3 text-muted-foreground">
+                Tudo que você precisa saber antes de começar.
+              </p>
+            </motion.div>
 
-          <Accordion type="single" collapsible className="mt-10">
-            {FAQ_ITEMS.map((item, i) => (
-              <AccordionItem key={i} value={`faq-${i}`} className="border-border">
-                <AccordionTrigger className="text-left text-sm font-semibold text-foreground hover:text-primary hover:no-underline">
-                  {item.q}
-                </AccordionTrigger>
-                <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
-                  {item.a}
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
+            <Accordion type="single" collapsible className="mt-10">
+              {FAQ_ITEMS.map((item, i) => (
+                <AccordionItem key={i} value={`faq-${i}`} className="border-border">
+                  <AccordionTrigger className="text-left text-sm font-semibold text-foreground hover:text-primary hover:no-underline">
+                    {item.q}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
+                    {item.a}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
         </div>
       </section>
 
@@ -546,11 +544,10 @@ const Planos = () => {
             <h2 className="font-heading text-2xl font-bold text-primary-foreground md:text-3xl lg:text-4xl">
               Estruture seu recrutamento com mais
               <br className="hidden sm:block" />
-              velocidade, clareza e inteligência
+              clareza, velocidade e organização
             </h2>
             <p className="mt-4 text-primary-foreground/70 leading-relaxed">
-              Escolha um plano e comece a usar o Amplify Talentos na sua empresa.
-              Sem contrato mínimo, sem surpresas.
+              Escolha um plano e comece a usar o Amplify Talentos na sua empresa hoje.
             </p>
             <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
               <a

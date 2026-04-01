@@ -100,6 +100,7 @@ const PortalHeader = () => {
                 <Link to="/gestao-vagas" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Gestão de Vagas</Link>
                 <Link to="/ats" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Pipeline ATS</Link>
                 <Link to="/config-empresa" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Empresa</Link>
+                <Link to="/convidar-membros" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Equipe</Link>
                 {isSuperAdmin && (
                   <>
                     <Link to="/gestao-usuarios" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Usuários</Link>

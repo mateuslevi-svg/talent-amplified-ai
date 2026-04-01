@@ -288,28 +288,72 @@ const ConvidarMembros = () => {
                         <TableHead>Nome</TableHead>
                         <TableHead>Email</TableHead>
                         <TableHead>Função</TableHead>
+                        <TableHead className="text-right">Ações</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {members.map((member) => (
-                        <TableRow key={member.id}>
-                          <TableCell className="font-medium">
-                            {member.full_name || "—"}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {member.email || "—"}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex gap-1 flex-wrap">
-                              {member.roles.map((r) => (
-                                <Badge key={r} variant={r === "admin" ? "default" : "secondary"}>
-                                  {roleLabels[r] || r}
+                      {members.map((member) => {
+                        const isSelf = member.id === user?.id;
+                        const currentRole = member.roles.includes("admin") ? "admin" : "empresa";
+                        return (
+                          <TableRow key={member.id}>
+                            <TableCell className="font-medium">
+                              {member.full_name || "—"}
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {member.email || "—"}
+                            </TableCell>
+                            <TableCell>
+                              {isSelf ? (
+                                <Badge variant={currentRole === "admin" ? "default" : "secondary"}>
+                                  {roleLabels[currentRole] || currentRole}
                                 </Badge>
-                              ))}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                              ) : (
+                                <Select
+                                  value={currentRole}
+                                  onValueChange={(val) => handleChangeRole(member.id, val)}
+                                >
+                                  <SelectTrigger className="w-40 h-8">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="empresa">Membro (RH)</SelectItem>
+                                    <SelectItem value="admin">Administrador</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {!isSelf && (
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="sm" title="Remover membro">
+                                      <UserMinus className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Remover membro</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        Tem certeza que deseja remover <strong>{member.full_name || member.email}</strong> da empresa? O usuário será desvinculado e voltará ao papel de candidato.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                      <AlertDialogAction
+                                        onClick={() => handleRemoveMember(member.id)}
+                                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                      >
+                                        Remover
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </div>

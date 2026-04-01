@@ -1,10 +1,11 @@
 import { motion } from "framer-motion";
-import { Search, ArrowRight, Sparkles, CheckCircle2, Users, Zap, BarChart3 } from "lucide-react";
+import { Search, ArrowRight, Sparkles, CheckCircle2, Users, Zap, BarChart3, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
+import { useAuth, STRIPE_PLANS } from "@/contexts/AuthContext";
+import { toast } from "sonner";
 import dashboardPreview from "@/assets/dashboard-preview.jpg";
 
 interface HeroSectionProps {
@@ -15,7 +16,26 @@ interface HeroSectionProps {
 
 const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSectionProps) => {
   const [query, setQuery] = useState("");
-  const { user } = useAuth();
+  const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
+  const { user, subscription, isEmpresa } = useAuth();
+
+  const handleCheckout = async (priceId: string) => {
+    if (!user) return;
+    setCheckoutLoading(priceId);
+    try {
+      const { data, error } = await supabase.functions.invoke('create-checkout', {
+        body: { priceId },
+      });
+      if (error) throw error;
+      if (data?.url) {
+        window.open(data.url, '_blank');
+      }
+    } catch (err: any) {
+      toast.error("Erro ao iniciar checkout: " + (err.message || "Tente novamente"));
+    } finally {
+      setCheckoutLoading(null);
+    }
+  };
 
   const { data: stats } = useQuery({
     queryKey: ["public-platform-stats"],
@@ -297,20 +317,26 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                 desc: "Para testar a plataforma",
                 features: ["3 vagas ativas", "50 candidatos/vaga", "10 análises IA/mês"],
                 highlighted: false,
+                priceId: null,
+                isCurrent: isEmpresa && subscription.plan === 'free',
               },
               {
                 name: "Pro",
-                price: "R$ 197",
+                price: "R$ 199",
                 desc: "Para empresas em crescimento",
-                features: ["20 vagas ativas", "200 candidatos/vaga", "100 análises IA/mês", "Suporte prioritário"],
+                features: ["10 vagas ativas", "200 candidatos/vaga", "50 análises IA/mês", "Suporte prioritário"],
                 highlighted: true,
+                priceId: STRIPE_PLANS.pro.price_id,
+                isCurrent: subscription.plan === 'pro',
               },
               {
                 name: "Enterprise",
-                price: "Sob consulta",
+                price: "R$ 499",
                 desc: "Para grandes operações",
                 features: ["Vagas ilimitadas", "Candidatos ilimitados", "IA ilimitada", "SLA dedicado"],
                 highlighted: false,
+                priceId: STRIPE_PLANS.enterprise.price_id,
+                isCurrent: subscription.plan === 'enterprise',
               },
             ].map((plan, i) => (
               <motion.div
@@ -319,13 +345,20 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1 }}
-                className={`rounded-xl border p-6 ${
-                  plan.highlighted
-                    ? "border-primary bg-card shadow-lg ring-2 ring-primary/20"
-                    : "border-border bg-card"
+                className={`relative rounded-xl border p-6 ${
+                  plan.isCurrent
+                    ? "border-primary bg-card shadow-lg ring-2 ring-primary/30"
+                    : plan.highlighted
+                      ? "border-primary bg-card shadow-lg ring-2 ring-primary/20"
+                      : "border-border bg-card"
                 }`}
               >
-                {plan.highlighted && (
+                {plan.isCurrent && (
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-3 py-0.5 text-xs font-semibold text-primary-foreground">
+                    Seu plano
+                  </span>
+                )}
+                {plan.highlighted && !plan.isCurrent && (
                   <span className="mb-4 inline-block rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
                     Mais popular
                   </span>
@@ -334,7 +367,7 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                 <p className="mt-1 text-sm text-muted-foreground">{plan.desc}</p>
                 <p className="mt-4 font-heading text-3xl font-extrabold text-foreground">
                   {plan.price}
-                  {plan.price !== "Sob consulta" && <span className="text-sm font-normal text-muted-foreground">/mês</span>}
+                  <span className="text-sm font-normal text-muted-foreground">/mês</span>
                 </p>
                 <ul className="mt-6 space-y-2.5">
                   {plan.features.map((f) => (
@@ -344,16 +377,38 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                     </li>
                   ))}
                 </ul>
-                <Link
-                  to={user ? "/dashboard" : "/cadastro-empresa"}
-                  className={`mt-6 flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors ${
-                    plan.highlighted
-                      ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                      : "border border-border bg-background text-foreground hover:bg-secondary"
-                  }`}
-                >
-                  {plan.price === "Sob consulta" ? "Falar com vendas" : "Começar agora"}
-                </Link>
+                {plan.isCurrent ? (
+                  <div className="mt-6 flex h-10 w-full items-center justify-center rounded-lg border border-primary/30 bg-primary/5 text-sm font-semibold text-primary">
+                    Plano atual
+                  </div>
+                ) : plan.priceId && user && isEmpresa ? (
+                  <button
+                    onClick={() => handleCheckout(plan.priceId!)}
+                    disabled={checkoutLoading === plan.priceId}
+                    className={`mt-6 flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 ${
+                      plan.highlighted
+                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                        : "border border-border bg-background text-foreground hover:bg-secondary"
+                    }`}
+                  >
+                    {checkoutLoading === plan.priceId ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      "Assinar agora"
+                    )}
+                  </button>
+                ) : (
+                  <Link
+                    to={user ? "/dashboard" : "/cadastro-empresa"}
+                    className={`mt-6 flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors ${
+                      plan.highlighted
+                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                        : "border border-border bg-background text-foreground hover:bg-secondary"
+                    }`}
+                  >
+                    {!user ? "Começar agora" : "Ir ao dashboard"}
+                  </Link>
+                )}
               </motion.div>
             ))}
           </div>

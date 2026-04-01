@@ -1,4 +1,4 @@
-import { Briefcase, Users, Clock, TrendingUp } from "lucide-react";
+import { Briefcase, Users, Clock, TrendingUp, CreditCard, Loader2, AlertTriangle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -8,10 +8,12 @@ import KpiCard from "@/components/dashboard/KpiCard";
 import CandidatosPorVagaChart from "@/components/dashboard/CandidatosPorVagaChart";
 import PipelineFunnel from "@/components/dashboard/PipelineFunnel";
 import RankingTalentos from "@/components/dashboard/RankingTalentos";
-import { Loader2, AlertTriangle } from "lucide-react";
+import { toast } from "sonner";
+import { useState } from "react";
 
 const DashboardRH = () => {
-  const { isEmpresa } = useAuth();
+  const { isEmpresa, subscription } = useAuth();
+  const [portalLoading, setPortalLoading] = useState(false);
   const { data: companyId, isLoading: companyLoading, error: companyError } = useCompanyId();
 
   const { data: stats, isLoading: statsLoading, error: statsError } = useQuery({
@@ -101,9 +103,37 @@ const DashboardRH = () => {
     <div className="min-h-screen bg-background">
       <PortalHeader />
       <main className="container py-8">
-        <div className="mb-8">
-          <h1 className="font-heading text-2xl font-bold text-foreground">Dashboard RH</h1>
-          <p className="text-sm text-muted-foreground">Visão geral do recrutamento e seleção</p>
+        <div className="mb-8 flex items-end justify-between">
+          <div>
+            <h1 className="font-heading text-2xl font-bold text-foreground">Dashboard RH</h1>
+            <p className="text-sm text-muted-foreground">Visão geral do recrutamento e seleção</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary capitalize">
+              Plano {subscription.plan}
+            </span>
+            {subscription.subscribed && (
+              <button
+                onClick={async () => {
+                  setPortalLoading(true);
+                  try {
+                    const { data, error } = await supabase.functions.invoke('customer-portal');
+                    if (error) throw error;
+                    if (data?.url) window.open(data.url, '_blank');
+                  } catch (err: any) {
+                    toast.error("Erro ao abrir portal: " + (err.message || "Tente novamente"));
+                  } finally {
+                    setPortalLoading(false);
+                  }
+                }}
+                disabled={portalLoading}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary disabled:opacity-50"
+              >
+                {portalLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <CreditCard className="h-3 w-3" />}
+                Gerenciar assinatura
+              </button>
+            )}
+          </div>
         </div>
 
         {/* KPI Cards */}

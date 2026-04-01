@@ -81,7 +81,16 @@ const GestaoVagas = () => {
 
   // Auth guard handled by ProtectedRoute in App.tsx
 
+  // Plan limits
+  const activeJobsCount = jobs.filter(j => j.status !== "fechada").length;
+  const jobLimitReached = plan ? activeJobsCount >= plan.max_jobs : false;
+  const aiLimitReached = plan ? plan.ai_analyses_used >= plan.max_ai_analyses_per_month : false;
+
   const openCreateDialog = () => {
+    if (jobLimitReached) {
+      toast.error(`Limite de ${plan?.max_jobs} vagas ativas atingido. Faça upgrade do seu plano.`);
+      return;
+    }
     setEditingJob(null);
     setTitle(""); setDescription(""); setArea(""); setLocation("");
     setIsRemote(false); setContractType(""); setExperienceLevel("");

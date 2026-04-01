@@ -407,6 +407,14 @@ Retorne análise via tool calling.`;
       });
     }
 
+    // Increment AI usage counter
+    if (planData?.id) {
+      await supabase
+        .from("company_plans")
+        .update({ ai_analyses_used: (planData.ai_analyses_used || 0) + 1, updated_at: new Date().toISOString() })
+        .eq("id", planData.id);
+    }
+
     return new Response(JSON.stringify({ success: true, analysis: fullAnalysis }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

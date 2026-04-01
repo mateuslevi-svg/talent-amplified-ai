@@ -71,19 +71,26 @@ const AuthContext = createContext<AuthContextType>({
 export const useAuth = () => useContext(AuthContext);
 
 export const STRIPE_PLANS = {
+  starter: {
+    price_id: "price_1THGSRCXR5sNBWQDgEZLjwSw",
+    product_id: "prod_UFm0X9tBgCZSx6",
+    name: "Starter",
+    price: 197,
+    features: ["Até 3 vagas ativas", "Até 2 usuários", "Cadastro de candidatos", "Pipeline básico"],
+  },
   growth: {
-    price_id: "price_1THFlUCXR5sNBWQD8RUkn5up",
-    product_id: "prod_UFlIs7sl0Uq0FJ",
+    price_id: "price_1THGSnCXR5sNBWQDczSp2EWJ",
+    product_id: "prod_UFm0kHXxcxZOtD",
     name: "Growth",
-    price: 199,
-    features: ["20 vagas ativas", "500 candidatos/vaga", "100 análises IA/mês", "Suporte prioritário"],
+    price: 297,
+    features: ["Até 10 vagas ativas", "Até 5 usuários", "Pipeline completo", "Score de candidatos", "Análise inteligente", "Suporte prioritário"],
   },
   enterprise: {
-    price_id: "price_1THG0eCXR5sNBWQDvt46WYp2",
-    product_id: "prod_UFlXVBNcbEmZEL",
+    price_id: null,
+    product_id: null,
     name: "Enterprise",
-    price: 499,
-    features: ["Vagas ilimitadas", "Candidatos ilimitados", "IA ilimitada", "SLA dedicado", "White-label futuro"],
+    price: null,
+    features: ["Vagas ampliadas ou ilimitadas", "Usuários ampliados", "IA avançada", "Dashboard executivo", "Suporte dedicado"],
   },
 } as const;
 

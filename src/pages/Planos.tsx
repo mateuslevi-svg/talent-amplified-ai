@@ -35,7 +35,7 @@ const PLANS = [
     price: 197,
     priceLabel: "R$ 197",
     period: "/mês",
-    priceId: STRIPE_PLANS.growth.price_id, // uses growth price for now — update when starter price exists
+    priceId: STRIPE_PLANS.starter.price_id,
     highlighted: false,
     badge: null as string | null,
     cta: "Assinar plano",

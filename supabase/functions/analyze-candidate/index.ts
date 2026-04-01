@@ -178,6 +178,26 @@ serve(async (req) => {
       .single();
     if (appError || !app) throw new Error("Application not found");
 
+    // ═══ Check company plan AI limit ═══
+    const job0 = (app as any).jobs;
+    const { data: planData } = await supabase
+      .from("company_plans")
+      .select("id, ai_analyses_used, max_ai_analyses_per_month, is_active")
+      .eq("company_id", job0?.company_id || (await supabase.from("jobs").select("company_id").eq("id", app.job_id).single()).data?.company_id)
+      .single();
+
+    if (planData && !planData.is_active) {
+      return new Response(JSON.stringify({ error: "Empresa suspensa. Entre em contato com o suporte." }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (planData && planData.ai_analyses_used >= planData.max_ai_analyses_per_month) {
+      return new Response(JSON.stringify({ error: "Limite de análises IA do plano atingido este mês.", limit_reached: true }), {
+        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const [profileRes, skillsRes, expRes, eduRes, certsRes] = await Promise.all([
       supabase.from("profiles").select("full_name, bio, city, linkedin_url, portfolio_url").eq("id", app.candidate_id).single(),
       supabase.from("candidate_skills").select("skill_name, proficiency_level").eq("user_id", app.candidate_id),

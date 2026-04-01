@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
-import { Loader2 } from "lucide-react";
+import { Loader2, Building2 } from "lucide-react";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -251,6 +251,16 @@ const Login = () => {
                 </form>
               </TabsContent>
             </Tabs>
+
+            <div className="mt-4 border-t border-border pt-4 text-center">
+              <p className="text-xs text-muted-foreground mb-2">Quer contratar talentos?</p>
+              <Link to="/cadastro-empresa">
+                <Button variant="outline" className="w-full" size="sm">
+                  <Building2 className="mr-2 h-4 w-4" />
+                  Registrar minha Empresa
+                </Button>
+              </Link>
+            </div>
           </div>
         </motion.div>
       </div>

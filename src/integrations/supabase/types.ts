@@ -336,6 +336,100 @@ export type Database = {
         }
         Relationships: []
       }
+      company_audit_logs: {
+        Row: {
+          action: string
+          company_id: string
+          created_at: string
+          entity_id: string | null
+          entity_type: string | null
+          id: string
+          metadata: Json | null
+          user_id: string
+        }
+        Insert: {
+          action: string
+          company_id: string
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+          metadata?: Json | null
+          user_id: string
+        }
+        Update: {
+          action?: string
+          company_id?: string
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+          metadata?: Json | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_audit_logs_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_plans: {
+        Row: {
+          ai_analyses_used: number
+          company_id: string
+          created_at: string
+          expires_at: string | null
+          id: string
+          is_active: boolean
+          max_ai_analyses_per_month: number
+          max_candidates_per_job: number
+          max_jobs: number
+          plan_name: string
+          started_at: string
+          updated_at: string
+        }
+        Insert: {
+          ai_analyses_used?: number
+          company_id: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          max_ai_analyses_per_month?: number
+          max_candidates_per_job?: number
+          max_jobs?: number
+          plan_name?: string
+          started_at?: string
+          updated_at?: string
+        }
+        Update: {
+          ai_analyses_used?: number
+          company_id?: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          max_ai_analyses_per_month?: number
+          max_candidates_per_job?: number
+          max_jobs?: number
+          plan_name?: string
+          started_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_plans_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       favorites: {
         Row: {
           candidate_id: string
@@ -619,6 +713,17 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      register_company: {
+        Args: {
+          _city?: string
+          _company_name: string
+          _industry?: string
+          _slug: string
+          _state?: string
+          _website?: string
+        }
+        Returns: string
       }
     }
     Enums: {

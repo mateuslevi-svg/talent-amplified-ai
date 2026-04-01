@@ -15,6 +15,7 @@ import ATSPipeline from "./pages/ATSPipeline.tsx";
 import GestaoVagas from "./pages/GestaoVagas.tsx";
 import GestaoUsuarios from "./pages/GestaoUsuarios.tsx";
 import Sobre from "./pages/Sobre.tsx";
+import CadastroEmpresa from "./pages/CadastroEmpresa.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient({
@@ -40,6 +41,16 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/cadastro" element={<Login />} />
             <Route path="/sobre" element={<ErrorBoundary fallbackTitle="Erro ao carregar página"><Sobre /></ErrorBoundary>} />
+            <Route
+              path="/cadastro-empresa"
+              element={
+                <ProtectedRoute>
+                  <ErrorBoundary fallbackTitle="Erro ao registrar empresa">
+                    <CadastroEmpresa />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
 
             {/* Protected: empresa/admin only */}
             <Route

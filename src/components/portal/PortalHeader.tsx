@@ -64,6 +64,9 @@ const PortalHeader = () => {
           {showRoleNav && isLoggedIn && <NotificationBell />}
           {showRoleNav && !isLoggedIn && (
             <>
+              <Link to="/cadastro-empresa" className="inline-flex h-9 items-center rounded-lg border border-primary bg-primary/10 px-4 text-sm font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground">
+                Para Empresas
+              </Link>
               <Link to="/login" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Entrar</Link>
               <Link to="/cadastro" className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">Criar Conta</Link>
             </>

@@ -56,6 +56,16 @@ const App = () => (
 
             {/* Protected: empresa/admin only */}
             <Route
+              path="/config-empresa"
+              element={
+                <ProtectedRoute allowedRoles={["empresa", "admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Configurações">
+                    <ConfigEmpresa />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/dashboard"
               element={
                 <ProtectedRoute allowedRoles={["empresa", "admin"]}>

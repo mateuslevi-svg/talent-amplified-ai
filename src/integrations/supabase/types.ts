@@ -992,6 +992,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_coupon_redemptions: {
+        Args: { _coupon_id: string }
+        Returns: undefined
+      }
       manage_team_member: {
         Args: {
           _action: string

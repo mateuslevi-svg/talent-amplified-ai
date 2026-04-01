@@ -1,4 +1,4 @@
-import { Briefcase, Users, Clock, TrendingUp } from "lucide-react";
+import { Briefcase, Users, Clock, TrendingUp, CreditCard, Loader2, AlertTriangle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -8,7 +8,8 @@ import KpiCard from "@/components/dashboard/KpiCard";
 import CandidatosPorVagaChart from "@/components/dashboard/CandidatosPorVagaChart";
 import PipelineFunnel from "@/components/dashboard/PipelineFunnel";
 import RankingTalentos from "@/components/dashboard/RankingTalentos";
-import { Loader2, AlertTriangle } from "lucide-react";
+import { toast } from "sonner";
+import { useState } from "react";
 
 const DashboardRH = () => {
   const { isEmpresa } = useAuth();

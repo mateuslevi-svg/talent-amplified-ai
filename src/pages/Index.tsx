@@ -5,6 +5,7 @@ import HeroSection from "@/components/portal/HeroSection";
 import JobFilters from "@/components/portal/JobFilters";
 import PortalFooter from "@/components/portal/PortalFooter";
 import { usePublishedJobs } from "@/hooks/useJobs";
+import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
 import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,7 +35,6 @@ import jobAdministrativo from "@/assets/job-administrativo.jpg";
 import jobConsultorVendas from "@/assets/job-consultor-vendas.jpg";
 import jobRecrutamento from "@/assets/job-recrutamento.jpg";
 
-// Map job titles to unique images
 const titleImageMap: Record<string, string> = {
   "Repositor de Mercadorias": jobRepositor,
   "Supervisor de Logística": areaLogistica,
@@ -64,7 +64,6 @@ const titleImageMap: Record<string, string> = {
   "Analista de Recrutamento e Seleção": jobRecrutamento,
 };
 
-// Fallback by area
 const areaImageMap: Record<string, string> = {
   Operações: areaOperacoes,
   Logística: areaLogistica,
@@ -78,12 +77,16 @@ const areaImageMap: Record<string, string> = {
 const JOBS_PER_PAGE = 12;
 
 const Index = () => {
+  const { user, isCandidato, isEmpresa, initialized } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArea, setSelectedArea] = useState("");
   const [selectedJobType, setSelectedJobType] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   
   const { data: jobs = [], isLoading } = usePublishedJobs();
+
+  // Show company-focused landing if not logged in or if user is empresa
+  const showCompanyLanding = initialized && (!user || isEmpresa);
 
   const filteredJobs = useMemo(() => {
     return jobs.filter((job) => {
@@ -101,7 +104,6 @@ const Index = () => {
     });
   }, [searchQuery, selectedArea, selectedJobType, jobs]);
 
-  // Reset page when filters change
   const totalPages = Math.ceil(filteredJobs.length / JOBS_PER_PAGE);
   const paginatedJobs = useMemo(() => {
     const start = (currentPage - 1) * JOBS_PER_PAGE;
@@ -124,7 +126,6 @@ const Index = () => {
   };
 
   const areas = useMemo(() => [...new Set(jobs.map(j => j.area).filter(Boolean))], [jobs]);
-  
 
   const formatSalary = (min: number | null, max: number | null) => {
     if (!min && !max) return null;
@@ -156,8 +157,13 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       <PortalHeader />
-      <HeroSection onSearch={handleSearchChange} totalJobs={jobs.length} />
+      <HeroSection
+        onSearch={handleSearchChange}
+        totalJobs={jobs.length}
+        variant={showCompanyLanding ? "company" : "candidate"}
+      />
 
+      {/* Job Listings - always visible */}
       <main className="container py-10">
         <div className="mb-8 flex items-end justify-between">
           <div>
@@ -214,7 +220,6 @@ const Index = () => {
                     to={`/vaga/${job.id}`}
                     className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)] transition-all duration-300 hover:border-primary/30 hover:shadow-[var(--shadow-elevated)] hover:-translate-y-0.5"
                   >
-                    {/* Image */}
                     <div className="relative h-36 w-full overflow-hidden">
                       <img
                         src={getJobImage(job.title, job.area)}
@@ -242,7 +247,6 @@ const Index = () => {
                     </div>
 
                     <div className="flex flex-1 flex-col p-4">
-                      {/* Title & Company */}
                       <h3 className="font-heading text-[15px] font-bold leading-snug text-foreground transition-colors group-hover:text-primary">
                         {job.title}
                       </h3>
@@ -251,7 +255,6 @@ const Index = () => {
                         <span className="truncate">{job.companies?.name}</span>
                       </div>
 
-                      {/* Meta row */}
                       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         {job.location && (
                           <span className="inline-flex items-center gap-1">
@@ -270,12 +273,10 @@ const Index = () => {
                         )}
                       </div>
 
-                      {/* Salary */}
                       {salary && (
                         <p className="mt-3 text-sm font-bold text-primary">{salary}</p>
                       )}
 
-                      {/* Skills */}
                       {job.skills && job.skills.length > 0 && (
                         <div className="mt-auto pt-4 flex flex-wrap gap-1.5">
                           {job.skills.slice(0, 3).map((skill) => (
@@ -294,7 +295,6 @@ const Index = () => {
                         </div>
                       )}
 
-                      {/* CTA */}
                       <div className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-primary opacity-0 transition-opacity group-hover:opacity-100">
                         Ver detalhes
                         <ArrowRight className="h-3.5 w-3.5" />
@@ -317,7 +317,6 @@ const Index = () => {
           )}
         </div>
 
-        {/* Pagination */}
         {totalPages > 1 && (
           <div className="mt-8 flex items-center justify-center gap-4">
             <button

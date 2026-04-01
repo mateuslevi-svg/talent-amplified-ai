@@ -48,7 +48,7 @@ serve(async (req) => {
     const companyId = profile.company_id;
     log("Company found", { companyId });
 
-    const { priceId } = await req.json();
+    const { priceId, couponCode } = await req.json();
     if (!priceId) throw new Error("priceId is required");
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
@@ -63,7 +63,6 @@ serve(async (req) => {
     let customerId = company?.stripe_customer_id;
 
     if (!customerId) {
-      // Check if customer exists by email
       const existing = await stripe.customers.list({ email: user.email, limit: 1 });
       if (existing.data.length > 0) {
         customerId = existing.data[0].id;
@@ -76,7 +75,6 @@ serve(async (req) => {
         customerId = customer.id;
       }
 
-      // Save to company
       await supabase
         .from("companies")
         .update({ stripe_customer_id: customerId })
@@ -87,7 +85,8 @@ serve(async (req) => {
 
     const origin = req.headers.get("origin") || "https://talent-amplified-ai.lovable.app";
 
-    const session = await stripe.checkout.sessions.create({
+    // Build checkout session options
+    const sessionParams: Stripe.Checkout.SessionCreateParams = {
       customer: customerId,
       line_items: [{ price: priceId, quantity: 1 }],
       mode: "subscription",
@@ -103,8 +102,84 @@ serve(async (req) => {
           company_id: companyId,
         },
       },
-    });
+    };
 
+    // Handle coupon
+    if (couponCode) {
+      const cleanCode = couponCode.toUpperCase().trim();
+      log("Processing coupon", { code: cleanCode });
+
+      // Validate coupon in DB
+      const { data: coupon } = await supabase
+        .from("coupons")
+        .select("*")
+        .eq("code", cleanCode)
+        .eq("active", true)
+        .single();
+
+      if (coupon) {
+        // Check expiration
+        if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) {
+          throw new Error("Cupom expirado");
+        }
+
+        // Check max redemptions
+        if (coupon.max_redemptions && coupon.current_redemptions >= coupon.max_redemptions) {
+          throw new Error("Limite de uso do cupom atingido");
+        }
+
+        // Check if company already used
+        const { data: existingRedemption } = await supabase
+          .from("coupon_redemptions")
+          .select("id")
+          .eq("coupon_id", coupon.id)
+          .eq("company_id", companyId)
+          .limit(1);
+
+        if (existingRedemption && existingRedemption.length > 0) {
+          throw new Error("Cupom já utilizado pela sua empresa");
+        }
+
+        // Apply coupon based on type
+        if (coupon.type === "trial") {
+          // Pure trial — add trial days to subscription
+          sessionParams.subscription_data!.trial_period_days = coupon.trial_days || 14;
+          log("Applied trial coupon", { days: coupon.trial_days });
+        } else if (coupon.stripe_promotion_code_id) {
+          // Percentage, fixed, or hybrid — use Stripe promotion code
+          sessionParams.discounts = [{ promotion_code: coupon.stripe_promotion_code_id }];
+          log("Applied Stripe promotion code", { promoId: coupon.stripe_promotion_code_id });
+
+          // Hybrid: also add trial days
+          if (coupon.type === "hybrid" && coupon.trial_days > 0) {
+            sessionParams.subscription_data!.trial_period_days = coupon.trial_days;
+          }
+        }
+
+        // Record the redemption
+        await supabase.from("coupon_redemptions").insert({
+          coupon_id: coupon.id,
+          company_id: companyId,
+          stripe_customer_id: customerId,
+          status: "pending",
+        });
+
+        // Increment counter
+        await supabase.rpc("increment_coupon_redemptions" as any, { _coupon_id: coupon.id }).catch(() => {
+          // Fallback: direct update via service role
+          supabase.from("coupons").update({ current_redemptions: coupon.current_redemptions + 1 }).eq("id", coupon.id);
+        });
+
+        // Add coupon info to metadata
+        sessionParams.metadata!.coupon_code = cleanCode;
+        sessionParams.metadata!.coupon_id = coupon.id;
+      } else {
+        log("Coupon not found or inactive", { code: cleanCode });
+        throw new Error("Cupom inválido");
+      }
+    }
+
+    const session = await stripe.checkout.sessions.create(sessionParams);
     log("Checkout session created", { sessionId: session.id, url: session.url });
 
     return new Response(JSON.stringify({ url: session.url }), {

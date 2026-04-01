@@ -16,6 +16,7 @@ import GestaoVagas from "./pages/GestaoVagas.tsx";
 import GestaoUsuarios from "./pages/GestaoUsuarios.tsx";
 import Sobre from "./pages/Sobre.tsx";
 import CadastroEmpresa from "./pages/CadastroEmpresa.tsx";
+import GestaoPlanos from "./pages/GestaoPlanos.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient({

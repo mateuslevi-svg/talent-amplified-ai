@@ -157,6 +157,39 @@ const ConvidarMembros = () => {
     }
   };
 
+  const handleChangeRole = async (memberId: string, newRole: string) => {
+    const { data, error } = await supabase.rpc("manage_team_member", {
+      _target_user_id: memberId,
+      _action: "change_role",
+      _new_role: newRole as any,
+    });
+
+    if (error) {
+      toast.error(error.message || "Erro ao alterar função");
+    } else if (data && !(data as any).success) {
+      toast.error((data as any).error || "Erro ao alterar função");
+    } else {
+      toast.success("Função alterada com sucesso");
+      fetchMembers();
+    }
+  };
+
+  const handleRemoveMember = async (memberId: string) => {
+    const { data, error } = await supabase.rpc("manage_team_member", {
+      _target_user_id: memberId,
+      _action: "remove",
+    });
+
+    if (error) {
+      toast.error(error.message || "Erro ao remover membro");
+    } else if (data && !(data as any).success) {
+      toast.error((data as any).error || "Erro ao remover membro");
+    } else {
+      toast.success("Membro removido da empresa");
+      fetchMembers();
+    }
+  };
+
   const StatusIcon = ({ status }: { status: string }) => {
     switch (status) {
       case "pending": return <Clock className="h-4 w-4 text-amber-500" />;

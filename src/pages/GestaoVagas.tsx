@@ -26,6 +26,7 @@ const GestaoVagas = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: jobs = [], isLoading, error: jobsError } = useCompanyJobs();
+  const { data: plan } = useCompanyPlan();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [saving, setSaving] = useState(false);

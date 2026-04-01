@@ -170,6 +170,39 @@ const Planos = () => {
   const { user, isEmpresa, subscription } = useAuth();
   const navigate = useNavigate();
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
+  const [couponCode, setCouponCode] = useState("");
+  const [couponValid, setCouponValid] = useState<null | boolean>(null);
+  const [couponInfo, setCouponInfo] = useState<{ description?: string; duration_label?: string } | null>(null);
+  const [couponValidating, setCouponValidating] = useState(false);
+  const [appliedCouponCode, setAppliedCouponCode] = useState("");
+
+  const validateCoupon = async (plan: string) => {
+    if (!couponCode.trim()) return;
+    setCouponValidating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("validate-coupon", {
+        body: { code: couponCode, plan },
+      });
+      if (error) throw error;
+      if (data?.valid) {
+        setCouponValid(true);
+        setCouponInfo({ description: data.description, duration_label: data.duration_label });
+        setAppliedCouponCode(couponCode.toUpperCase().trim());
+        toast.success(`Cupom aplicado: ${data.description} ${data.duration_label}`);
+      } else {
+        setCouponValid(false);
+        setCouponInfo(null);
+        setAppliedCouponCode("");
+        toast.error(data?.reason || "Cupom inválido");
+      }
+    } catch {
+      setCouponValid(false);
+      setCouponInfo(null);
+      toast.error("Erro ao validar cupom");
+    } finally {
+      setCouponValidating(false);
+    }
+  };
 
   const handleCheckout = async (priceId: string) => {
     if (!user) {
@@ -183,10 +216,12 @@ const Planos = () => {
     }
     setCheckoutLoading(priceId);
     try {
-      const { data, error } = await supabase.functions.invoke("create-checkout", {
-        body: { priceId },
-      });
+      const body: Record<string, string> = { priceId };
+      if (appliedCouponCode) body.couponCode = appliedCouponCode;
+
+      const { data, error } = await supabase.functions.invoke("create-checkout", { body });
       if (error) throw error;
+      if (data?.error) throw new Error(data.error);
       if (data?.url) window.open(data.url, "_blank");
     } catch (err: any) {
       toast.error("Erro ao iniciar checkout: " + (err.message || "Tente novamente"));

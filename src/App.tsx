@@ -17,6 +17,7 @@ import GestaoUsuarios from "./pages/GestaoUsuarios.tsx";
 import Sobre from "./pages/Sobre.tsx";
 import CadastroEmpresa from "./pages/CadastroEmpresa.tsx";
 import GestaoPlanos from "./pages/GestaoPlanos.tsx";
+import ConfigEmpresa from "./pages/ConfigEmpresa.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient({
@@ -54,6 +55,16 @@ const App = () => (
             />
 
             {/* Protected: empresa/admin only */}
+            <Route
+              path="/config-empresa"
+              element={
+                <ProtectedRoute allowedRoles={["empresa", "admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Configurações">
+                    <ConfigEmpresa />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/dashboard"
               element={

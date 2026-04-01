@@ -94,6 +94,16 @@ const App = () => (
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/gestao-planos"
+              element={
+                <ProtectedRoute allowedRoles={["super_admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Gestão de Planos">
+                    <GestaoPlanos />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
 
             {/* Protected: any authenticated user */}
             <Route

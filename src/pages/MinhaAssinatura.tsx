@@ -66,6 +66,10 @@ const MinhaAssinatura = () => {
   const PlanIcon = plan.icon;
   const isDelinquent = ['past_due', 'unpaid', 'incomplete'].includes(subscription.subscription_status);
   const isCanceled = subscription.subscription_status === 'canceled';
+  const isTrialing = subscription.subscription_status === 'trialing';
+  const trialDaysLeft = subscription.trial_ends_at
+    ? Math.max(0, Math.ceil((new Date(subscription.trial_ends_at).getTime() - Date.now()) / 86400000))
+    : 0;
 
   return (
     <div className="min-h-screen bg-background">
@@ -75,6 +79,42 @@ const MinhaAssinatura = () => {
           <h1 className="font-heading text-2xl font-bold text-foreground">Minha Assinatura</h1>
           <p className="text-sm text-muted-foreground">Gerencie seu plano, limites e cobrança</p>
         </div>
+
+        {/* Trial Banner */}
+        {isTrialing && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-6 rounded-xl border border-primary/30 bg-primary/5 p-4"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <Zap className="h-5 w-5 text-primary" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-foreground">
+                  🎁 Período de teste gratuito — {trialDaysLeft} {trialDaysLeft === 1 ? 'dia restante' : 'dias restantes'}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Você está usando o plano Growth gratuitamente. Ao final do trial, sua conta será rebaixada para o plano Starter.
+                  Assine para manter todos os recursos.
+                </p>
+                {subscription.trial_ends_at && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Trial expira em: {new Date(subscription.trial_ends_at).toLocaleDateString('pt-BR')}
+                  </p>
+                )}
+                <Link
+                  to="/planos"
+                  className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                >
+                  <CreditCard className="h-3 w-3" />
+                  Escolher plano e assinar
+                </Link>
+              </div>
+            </div>
+          </motion.div>
+        )}
 
         {/* Delinquent Banner */}
         {isDelinquent && (
@@ -118,15 +158,17 @@ const MinhaAssinatura = () => {
                 <h2 className="font-heading text-lg font-bold text-foreground">Plano {plan.name}</h2>
                 <div className="mt-0.5 flex items-center gap-2">
                   <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
-                    subscription.subscription_active
-                      ? "bg-emerald-100 text-emerald-700"
-                      : isDelinquent
-                        ? "bg-destructive/10 text-destructive"
-                        : isCanceled
-                          ? "bg-amber-100 text-amber-700"
-                          : "bg-secondary text-muted-foreground"
+                    isTrialing
+                      ? "bg-primary/10 text-primary"
+                      : subscription.subscription_active
+                        ? "bg-emerald-100 text-emerald-700"
+                        : isDelinquent
+                          ? "bg-destructive/10 text-destructive"
+                          : isCanceled
+                            ? "bg-amber-100 text-amber-700"
+                            : "bg-secondary text-muted-foreground"
                   }`}>
-                    {subscription.subscription_active ? "Ativo" : isDelinquent ? "Pendente" : isCanceled ? "Cancelado" : "Inativo"}
+                    {isTrialing ? `Trial • ${trialDaysLeft}d` : subscription.subscription_active ? "Ativo" : isDelinquent ? "Pendente" : isCanceled ? "Cancelado" : "Inativo"}
                   </span>
                   {subscription.canceled_at && (
                     <span className="text-xs text-muted-foreground">

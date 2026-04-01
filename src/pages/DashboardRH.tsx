@@ -12,7 +12,8 @@ import { toast } from "sonner";
 import { useState } from "react";
 
 const DashboardRH = () => {
-  const { isEmpresa } = useAuth();
+  const { isEmpresa, subscription } = useAuth();
+  const [portalLoading, setPortalLoading] = useState(false);
   const { data: companyId, isLoading: companyLoading, error: companyError } = useCompanyId();
 
   const { data: stats, isLoading: statsLoading, error: statsError } = useQuery({

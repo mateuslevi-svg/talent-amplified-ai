@@ -1,5 +1,4 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 
 const corsHeaders = {
@@ -7,9 +6,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const PLAN_MAP: Record<string, string> = {
-  "prod_UFlIs7sl0Uq0FJ": "pro",
-  "prod_UFlXVBNcbEmZEL": "enterprise",
+const log = (step: string, details?: Record<string, unknown>) => {
+  console.log(`[CHECK-SUBSCRIPTION] ${step}`, details ? JSON.stringify(details) : "");
 };
 
 serve(async (req) => {
@@ -17,62 +15,95 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  const supabaseClient = createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     { auth: { persistSession: false } }
   );
 
   try {
-    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-    if (!stripeKey) throw new Error("STRIPE_SECRET_KEY is not set");
-
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) throw new Error("No authorization header");
 
     const token = authHeader.replace("Bearer ", "");
-    const { data: userData, error: userError } = await supabaseClient.auth.getUser(token);
-    if (userError) throw new Error(`Auth error: ${userError.message}`);
+    const { data: userData, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !userData.user) throw new Error("Not authenticated");
+
     const user = userData.user;
-    if (!user?.email) throw new Error("User not authenticated");
 
-    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
+    // Get user's company
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("company_id")
+      .eq("id", user.id)
+      .single();
 
-    if (customers.data.length === 0) {
-      return new Response(JSON.stringify({ subscribed: false, plan: "free" }), {
+    if (!profile?.company_id) {
+      return new Response(JSON.stringify({
+        subscribed: false,
+        plan: "starter",
+        subscription_active: false,
+      }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const customerId = customers.data[0].id;
-    const subscriptions = await stripe.subscriptions.list({
-      customer: customerId,
-      status: "active",
-      limit: 1,
+    // Read from DB (source of truth — synced by webhook)
+    const { data: company } = await supabase
+      .from("companies")
+      .select("plan_code, subscription_status, subscription_active, current_period_end, canceled_at, trial_ends_at")
+      .eq("id", profile.company_id)
+      .single();
+
+    if (!company) {
+      return new Response(JSON.stringify({
+        subscribed: false,
+        plan: "starter",
+        subscription_active: false,
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Get usage from company_plans
+    const { data: planData } = await supabase
+      .from("company_plans")
+      .select("plan_name, max_jobs, max_candidates_per_job, max_ai_analyses_per_month, ai_analyses_used")
+      .eq("company_id", profile.company_id)
+      .single();
+
+    // Check access
+    const { data: canAccess } = await supabase.rpc("can_company_access", { _company_id: profile.company_id });
+
+    log("Subscription checked", {
+      companyId: profile.company_id,
+      plan: company.plan_code,
+      status: company.subscription_status,
+      canAccess,
     });
 
-    if (subscriptions.data.length === 0) {
-      return new Response(JSON.stringify({ subscribed: false, plan: "free" }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const sub = subscriptions.data[0];
-    const productId = sub.items.data[0].price.product as string;
-    const plan = PLAN_MAP[productId] || "pro";
-    const subscriptionEnd = new Date(sub.current_period_end * 1000).toISOString();
-
     return new Response(JSON.stringify({
-      subscribed: true,
-      plan,
-      product_id: productId,
-      subscription_end: subscriptionEnd,
+      subscribed: company.subscription_active,
+      plan: company.plan_code,
+      subscription_status: company.subscription_status,
+      subscription_active: company.subscription_active,
+      current_period_end: company.current_period_end,
+      canceled_at: company.canceled_at,
+      trial_ends_at: company.trial_ends_at,
+      can_access: canAccess ?? true,
+      limits: planData ? {
+        max_jobs: planData.max_jobs,
+        max_candidates_per_job: planData.max_candidates_per_job,
+        max_ai: planData.max_ai_analyses_per_month,
+        ai_used: planData.ai_analyses_used,
+      } : null,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
+    const msg = error instanceof Error ? error.message : String(error);
+    log("ERROR", { message: msg });
+    return new Response(JSON.stringify({ error: msg }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });

@@ -45,7 +45,11 @@ const PortalHeader = () => {
               <Link to="/gestao-vagas" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Gestão de Vagas</Link>
               <Link to="/ats" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Pipeline ATS</Link>
               {isSuperAdmin && (
-                <Link to="/gestao-usuarios" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Usuários</Link>
+                <>
+                  <Link to="/gestao-usuarios" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Usuários</Link>
+                  <Link to="/gestao-planos" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Planos</Link>
+                </>
+              )}
               )}
             </>
           )}

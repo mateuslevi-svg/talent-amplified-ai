@@ -11,7 +11,23 @@ import {
   Star,
   MessageCircle,
   X,
+  Tag,
+  Check,
 } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth, STRIPE_PLANS } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
+import PortalHeader from "@/components/portal/PortalHeader";
+import PortalFooter from "@/components/portal/PortalFooter";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth, STRIPE_PLANS } from "@/contexts/AuthContext";

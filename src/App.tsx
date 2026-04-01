@@ -22,6 +22,7 @@ import ConvidarMembros from "./pages/ConvidarMembros.tsx";
 import AceitarConvite from "./pages/AceitarConvite.tsx";
 import OnboardingEmpresa from "./pages/OnboardingEmpresa.tsx";
 import MinhaAssinatura from "./pages/MinhaAssinatura.tsx";
+import Planos from "./pages/Planos.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient({
@@ -48,6 +49,7 @@ const App = () => (
             <Route path="/cadastro" element={<Login />} />
             <Route path="/sobre" element={<ErrorBoundary fallbackTitle="Erro ao carregar página"><Sobre /></ErrorBoundary>} />
             <Route path="/aceitar-convite" element={<ErrorBoundary fallbackTitle="Erro ao carregar convite"><AceitarConvite /></ErrorBoundary>} />
+            <Route path="/planos" element={<ErrorBoundary fallbackTitle="Erro ao carregar planos"><Planos /></ErrorBoundary>} />
             <Route
               path="/cadastro-empresa"
               element={

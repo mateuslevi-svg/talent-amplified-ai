@@ -57,6 +57,16 @@ const App = () => (
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/onboarding-empresa"
+              element={
+                <ProtectedRoute allowedRoles={["empresa", "admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Onboarding">
+                    <OnboardingEmpresa />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
 
             {/* Protected: empresa/admin only */}
             <Route

@@ -501,6 +501,114 @@ export type Database = {
           },
         ]
       }
+      coupon_redemptions: {
+        Row: {
+          company_id: string
+          coupon_id: string
+          created_at: string
+          id: string
+          redeemed_at: string
+          status: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+        }
+        Insert: {
+          company_id: string
+          coupon_id: string
+          created_at?: string
+          id?: string
+          redeemed_at?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+        }
+        Update: {
+          company_id?: string
+          coupon_id?: string
+          created_at?: string
+          id?: string
+          redeemed_at?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coupon_redemptions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coupon_redemptions_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      coupons: {
+        Row: {
+          active: boolean
+          applicable_plans: string[]
+          code: string
+          created_at: string
+          created_by: string
+          current_redemptions: number
+          discount_value: number | null
+          duration_in_months: number | null
+          duration_type: Database["public"]["Enums"]["coupon_duration"]
+          expires_at: string | null
+          id: string
+          max_redemptions: number | null
+          stripe_coupon_id: string | null
+          stripe_promotion_code_id: string | null
+          trial_days: number | null
+          type: Database["public"]["Enums"]["coupon_type"]
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          applicable_plans?: string[]
+          code: string
+          created_at?: string
+          created_by: string
+          current_redemptions?: number
+          discount_value?: number | null
+          duration_in_months?: number | null
+          duration_type?: Database["public"]["Enums"]["coupon_duration"]
+          expires_at?: string | null
+          id?: string
+          max_redemptions?: number | null
+          stripe_coupon_id?: string | null
+          stripe_promotion_code_id?: string | null
+          trial_days?: number | null
+          type?: Database["public"]["Enums"]["coupon_type"]
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          applicable_plans?: string[]
+          code?: string
+          created_at?: string
+          created_by?: string
+          current_redemptions?: number
+          discount_value?: number | null
+          duration_in_months?: number | null
+          duration_type?: Database["public"]["Enums"]["coupon_duration"]
+          expires_at?: string | null
+          id?: string
+          max_redemptions?: number | null
+          stripe_coupon_id?: string | null
+          stripe_promotion_code_id?: string | null
+          trial_days?: number | null
+          type?: Database["public"]["Enums"]["coupon_type"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       favorites: {
         Row: {
           candidate_id: string
@@ -884,6 +992,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_coupon_redemptions: {
+        Args: { _coupon_id: string }
+        Returns: undefined
+      }
       manage_team_member: {
         Args: {
           _action: string
@@ -917,6 +1029,8 @@ export type Database = {
         | "contratado"
         | "reprovado"
       contract_type: "CLT" | "PJ" | "Estagio" | "Temporario" | "Freelancer"
+      coupon_duration: "once" | "repeating" | "forever"
+      coupon_type: "percentage" | "fixed" | "trial" | "hybrid"
       experience_level:
         | "Estagio"
         | "Junior"
@@ -1065,6 +1179,8 @@ export const Constants = {
         "reprovado",
       ],
       contract_type: ["CLT", "PJ", "Estagio", "Temporario", "Freelancer"],
+      coupon_duration: ["once", "repeating", "forever"],
+      coupon_type: ["percentage", "fixed", "trial", "hybrid"],
       experience_level: [
         "Estagio",
         "Junior",

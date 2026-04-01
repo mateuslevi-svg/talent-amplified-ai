@@ -23,6 +23,7 @@ import AceitarConvite from "./pages/AceitarConvite.tsx";
 import OnboardingEmpresa from "./pages/OnboardingEmpresa.tsx";
 import MinhaAssinatura from "./pages/MinhaAssinatura.tsx";
 import Planos from "./pages/Planos.tsx";
+import GestaoCupons from "./pages/GestaoCupons.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient({
@@ -148,6 +149,16 @@ const App = () => (
                 <ProtectedRoute allowedRoles={["super_admin"]}>
                   <ErrorBoundary fallbackTitle="Erro ao carregar Gestão de Planos">
                     <GestaoPlanos />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/gestao-cupons"
+              element={
+                <ProtectedRoute allowedRoles={["super_admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Gestão de Cupons">
+                    <GestaoCupons />
                   </ErrorBoundary>
                 </ProtectedRoute>
               }

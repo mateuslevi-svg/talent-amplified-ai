@@ -52,6 +52,7 @@ const PortalHeader = () => {
                 <>
                   <Link to="/gestao-usuarios" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Usuários</Link>
                   <Link to="/gestao-planos" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Planos</Link>
+                  <Link to="/gestao-cupons" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Cupons</Link>
                 </>
               )}
             </>
@@ -112,6 +113,7 @@ const PortalHeader = () => {
                   <>
                     <Link to="/gestao-usuarios" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Usuários</Link>
                     <Link to="/gestao-planos" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Planos</Link>
+                    <Link to="/gestao-cupons" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Cupons</Link>
                   </>
                 )}
               </>

@@ -11,12 +11,15 @@ import {
   Star,
   MessageCircle,
   X,
+  Tag,
+  Check,
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth, STRIPE_PLANS } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
 import PortalHeader from "@/components/portal/PortalHeader";
 import PortalFooter from "@/components/portal/PortalFooter";
 import {
@@ -25,6 +28,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+
+
 
 /* ─── Plan Data ─── */
 const PLANS = [
@@ -165,6 +170,39 @@ const Planos = () => {
   const { user, isEmpresa, subscription } = useAuth();
   const navigate = useNavigate();
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
+  const [couponCode, setCouponCode] = useState("");
+  const [couponValid, setCouponValid] = useState<null | boolean>(null);
+  const [couponInfo, setCouponInfo] = useState<{ description?: string; duration_label?: string } | null>(null);
+  const [couponValidating, setCouponValidating] = useState(false);
+  const [appliedCouponCode, setAppliedCouponCode] = useState("");
+
+  const validateCoupon = async (plan: string) => {
+    if (!couponCode.trim()) return;
+    setCouponValidating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("validate-coupon", {
+        body: { code: couponCode, plan },
+      });
+      if (error) throw error;
+      if (data?.valid) {
+        setCouponValid(true);
+        setCouponInfo({ description: data.description, duration_label: data.duration_label });
+        setAppliedCouponCode(couponCode.toUpperCase().trim());
+        toast.success(`Cupom aplicado: ${data.description} ${data.duration_label}`);
+      } else {
+        setCouponValid(false);
+        setCouponInfo(null);
+        setAppliedCouponCode("");
+        toast.error(data?.reason || "Cupom inválido");
+      }
+    } catch {
+      setCouponValid(false);
+      setCouponInfo(null);
+      toast.error("Erro ao validar cupom");
+    } finally {
+      setCouponValidating(false);
+    }
+  };
 
   const handleCheckout = async (priceId: string) => {
     if (!user) {
@@ -178,10 +216,12 @@ const Planos = () => {
     }
     setCheckoutLoading(priceId);
     try {
-      const { data, error } = await supabase.functions.invoke("create-checkout", {
-        body: { priceId },
-      });
+      const body: Record<string, string> = { priceId };
+      if (appliedCouponCode) body.couponCode = appliedCouponCode;
+
+      const { data, error } = await supabase.functions.invoke("create-checkout", { body });
       if (error) throw error;
+      if (data?.error) throw new Error(data.error);
       if (data?.url) window.open(data.url, "_blank");
     } catch (err: any) {
       toast.error("Erro ao iniciar checkout: " + (err.message || "Tente novamente"));
@@ -434,6 +474,66 @@ const Planos = () => {
               );
             })}
           </div>
+
+          {/* Coupon Input */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="mx-auto mt-10 max-w-md"
+          >
+            <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+              <div className="flex items-center gap-2 mb-3">
+                <Tag className="h-4 w-4 text-primary" />
+                <span className="text-sm font-semibold text-foreground">Código promocional</span>
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Ex: AMPLIFY50"
+                  value={couponCode}
+                  onChange={(e) => {
+                    setCouponCode(e.target.value.toUpperCase());
+                    if (couponValid !== null) {
+                      setCouponValid(null);
+                      setCouponInfo(null);
+                      setAppliedCouponCode("");
+                    }
+                  }}
+                  maxLength={30}
+                  className={`font-mono text-sm ${
+                    couponValid === true
+                      ? "border-green-500 focus-visible:ring-green-500"
+                      : couponValid === false
+                        ? "border-destructive focus-visible:ring-destructive"
+                        : ""
+                  }`}
+                />
+                <button
+                  onClick={() => validateCoupon("growth")}
+                  disabled={couponValidating || !couponCode.trim()}
+                  className="shrink-0 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 disabled:opacity-50"
+                >
+                  {couponValidating ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    "Aplicar"
+                  )}
+                </button>
+              </div>
+              {couponValid === true && couponInfo && (
+                <div className="mt-3 flex items-center gap-2 rounded-lg bg-green-50 dark:bg-green-950/30 px-3 py-2 text-sm text-green-700 dark:text-green-400">
+                  <Check className="h-4 w-4 shrink-0" />
+                  <span>{couponInfo.description} {couponInfo.duration_label}</span>
+                </div>
+              )}
+              {couponValid === false && (
+                <div className="mt-3 flex items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  <X className="h-4 w-4 shrink-0" />
+                  <span>Cupom inválido ou expirado</span>
+                </div>
+              )}
+            </div>
+          </motion.div>
 
           <p className="mx-auto mt-8 max-w-lg text-center text-xs text-muted-foreground">
             Todos os planos incluem segurança com dados isolados por empresa, SSL e backups automáticos.

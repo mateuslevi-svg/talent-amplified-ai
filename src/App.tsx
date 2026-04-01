@@ -41,6 +41,16 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/cadastro" element={<Login />} />
             <Route path="/sobre" element={<ErrorBoundary fallbackTitle="Erro ao carregar página"><Sobre /></ErrorBoundary>} />
+            <Route
+              path="/cadastro-empresa"
+              element={
+                <ProtectedRoute>
+                  <ErrorBoundary fallbackTitle="Erro ao registrar empresa">
+                    <CadastroEmpresa />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
 
             {/* Protected: empresa/admin only */}
             <Route

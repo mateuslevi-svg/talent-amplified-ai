@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Loader2, Send, UserPlus, Copy, X, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { Loader2, Send, UserPlus, Copy, X, Clock, CheckCircle2, XCircle, Users } from "lucide-react";
 import { motion } from "framer-motion";
 
 interface Invitation {
@@ -22,6 +22,14 @@ interface Invitation {
   token: string;
   expires_at: string;
   created_at: string;
+}
+
+interface TeamMember {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  avatar_url: string | null;
+  roles: string[];
 }
 
 const statusLabels: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -44,6 +52,8 @@ const ConvidarMembros = () => {
   const [sending, setSending] = useState(false);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [loadingInvitations, setLoadingInvitations] = useState(true);
+  const [members, setMembers] = useState<TeamMember[]>([]);
+  const [loadingMembers, setLoadingMembers] = useState(true);
 
   const fetchInvitations = async () => {
     if (!companyId) return;
@@ -60,8 +70,44 @@ const ConvidarMembros = () => {
     setLoadingInvitations(false);
   };
 
+  const fetchMembers = async () => {
+    if (!companyId) return;
+    setLoadingMembers(true);
+    const { data: profilesData } = await supabase
+      .from("profiles")
+      .select("id, full_name, email, avatar_url")
+      .eq("company_id", companyId);
+
+    if (profilesData && profilesData.length > 0) {
+      const userIds = profilesData.map((p) => p.id);
+      const { data: rolesData } = await supabase
+        .from("user_roles")
+        .select("user_id, role")
+        .in("user_id", userIds);
+
+      const rolesMap: Record<string, string[]> = {};
+      rolesData?.forEach((r) => {
+        if (!rolesMap[r.user_id]) rolesMap[r.user_id] = [];
+        rolesMap[r.user_id].push(r.role);
+      });
+
+      setMembers(
+        profilesData.map((p) => ({
+          ...p,
+          roles: rolesMap[p.id] || [],
+        }))
+      );
+    } else {
+      setMembers([]);
+    }
+    setLoadingMembers(false);
+  };
+
   useEffect(() => {
-    if (companyId) fetchInvitations();
+    if (companyId) {
+      fetchInvitations();
+      fetchMembers();
+    }
   }, [companyId]);
 
   const handleInvite = async (e: React.FormEvent) => {
@@ -177,6 +223,63 @@ const ConvidarMembros = () => {
                   Enviar Convite
                 </Button>
               </form>
+            </CardContent>
+          </Card>
+
+          {/* Team Members */}
+          <Card className="mb-8">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Users className="h-5 w-5 text-primary" />
+                Membros da Equipe
+              </CardTitle>
+              <CardDescription>
+                Usuários vinculados à sua empresa
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingMembers ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : members.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  Nenhum membro encontrado
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Nome</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Função</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {members.map((member) => (
+                        <TableRow key={member.id}>
+                          <TableCell className="font-medium">
+                            {member.full_name || "—"}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {member.email || "—"}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex gap-1 flex-wrap">
+                              {member.roles.map((r) => (
+                                <Badge key={r} variant={r === "admin" ? "default" : "secondary"}>
+                                  {roleLabels[r] || r}
+                                </Badge>
+                              ))}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
             </CardContent>
           </Card>
 

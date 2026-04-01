@@ -1,10 +1,11 @@
 import { motion } from "framer-motion";
-import { Search, ArrowRight, Sparkles, CheckCircle2, Users, Zap, BarChart3 } from "lucide-react";
+import { Search, ArrowRight, Sparkles, CheckCircle2, Users, Zap, BarChart3, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
+import { useAuth, STRIPE_PLANS } from "@/contexts/AuthContext";
+import { toast } from "sonner";
 import dashboardPreview from "@/assets/dashboard-preview.jpg";
 
 interface HeroSectionProps {

@@ -52,6 +52,8 @@ const ConvidarMembros = () => {
   const [sending, setSending] = useState(false);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [loadingInvitations, setLoadingInvitations] = useState(true);
+  const [members, setMembers] = useState<TeamMember[]>([]);
+  const [loadingMembers, setLoadingMembers] = useState(true);
 
   const fetchInvitations = async () => {
     if (!companyId) return;

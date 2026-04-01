@@ -69,6 +69,16 @@ const App = () => (
               }
             />
             <Route
+              path="/convidar-membros"
+              element={
+                <ProtectedRoute allowedRoles={["empresa", "admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Convites">
+                    <ConvidarMembros />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/dashboard"
               element={
                 <ProtectedRoute allowedRoles={["empresa", "admin"]}>

@@ -232,11 +232,40 @@ const GestaoVagas = () => {
             <h1 className="font-heading text-2xl font-bold text-foreground">Gestão de Vagas</h1>
             <p className="text-sm text-muted-foreground">{jobs.length} vagas cadastradas</p>
           </div>
-          <Button onClick={openCreateDialog}>
+          <Button onClick={openCreateDialog} disabled={jobLimitReached}>
             <Plus className="mr-2 h-4 w-4" />
             Nova Vaga
           </Button>
         </div>
+
+        {/* Plan limits banner */}
+        {plan && (jobLimitReached || aiLimitReached) && (
+          <div className="mb-5 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950/30">
+            <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
+            <div className="text-sm">
+              {jobLimitReached && (
+                <p className="text-amber-800 dark:text-amber-200">
+                  <strong>Limite de vagas atingido:</strong> {activeJobsCount}/{plan.max_jobs} vagas ativas (plano {plan.plan_name}).
+                </p>
+              )}
+              {aiLimitReached && (
+                <p className="text-amber-800 dark:text-amber-200">
+                  <strong>Limite de análises IA atingido:</strong> {plan.ai_analyses_used}/{plan.max_ai_analyses_per_month} este mês.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {plan && !jobLimitReached && !aiLimitReached && (
+          <div className="mb-5 flex items-center gap-4 text-xs text-muted-foreground">
+            <span>Vagas ativas: {activeJobsCount}/{plan.max_jobs}</span>
+            <span>·</span>
+            <span>Análises IA: {plan.ai_analyses_used}/{plan.max_ai_analyses_per_month}</span>
+            <span>·</span>
+            <span className="capitalize">Plano {plan.plan_name}</span>
+          </div>
+        )}
 
         {/* Filters */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">

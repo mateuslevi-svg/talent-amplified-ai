@@ -158,15 +158,17 @@ const MinhaAssinatura = () => {
                 <h2 className="font-heading text-lg font-bold text-foreground">Plano {plan.name}</h2>
                 <div className="mt-0.5 flex items-center gap-2">
                   <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
-                    subscription.subscription_active
-                      ? "bg-emerald-100 text-emerald-700"
-                      : isDelinquent
-                        ? "bg-destructive/10 text-destructive"
-                        : isCanceled
-                          ? "bg-amber-100 text-amber-700"
-                          : "bg-secondary text-muted-foreground"
+                    isTrialing
+                      ? "bg-primary/10 text-primary"
+                      : subscription.subscription_active
+                        ? "bg-emerald-100 text-emerald-700"
+                        : isDelinquent
+                          ? "bg-destructive/10 text-destructive"
+                          : isCanceled
+                            ? "bg-amber-100 text-amber-700"
+                            : "bg-secondary text-muted-foreground"
                   }`}>
-                    {subscription.subscription_active ? "Ativo" : isDelinquent ? "Pendente" : isCanceled ? "Cancelado" : "Inativo"}
+                    {isTrialing ? `Trial • ${trialDaysLeft}d` : subscription.subscription_active ? "Ativo" : isDelinquent ? "Pendente" : isCanceled ? "Cancelado" : "Inativo"}
                   </span>
                   {subscription.canceled_at && (
                     <span className="text-xs text-muted-foreground">

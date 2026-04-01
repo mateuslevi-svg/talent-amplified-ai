@@ -80,6 +80,42 @@ const MinhaAssinatura = () => {
           <p className="text-sm text-muted-foreground">Gerencie seu plano, limites e cobrança</p>
         </div>
 
+        {/* Trial Banner */}
+        {isTrialing && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-6 rounded-xl border border-primary/30 bg-primary/5 p-4"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <Zap className="h-5 w-5 text-primary" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-foreground">
+                  🎁 Período de teste gratuito — {trialDaysLeft} {trialDaysLeft === 1 ? 'dia restante' : 'dias restantes'}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Você está usando o plano Growth gratuitamente. Ao final do trial, sua conta será rebaixada para o plano Starter.
+                  Assine para manter todos os recursos.
+                </p>
+                {subscription.trial_ends_at && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Trial expira em: {new Date(subscription.trial_ends_at).toLocaleDateString('pt-BR')}
+                  </p>
+                )}
+                <Link
+                  to="/planos"
+                  className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                >
+                  <CreditCard className="h-3 w-3" />
+                  Escolher plano e assinar
+                </Link>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
         {/* Delinquent Banner */}
         {isDelinquent && (
           <motion.div

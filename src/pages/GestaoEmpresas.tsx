@@ -1,0 +1,523 @@
+import { useState, useEffect, useCallback } from "react";
+import { motion } from "framer-motion";
+import { Building2, Search, Plus, Pencil, Loader2, Globe, MapPin, Users, X, Save, Trash2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent } from "@/components/ui/card";
+import { toast } from "sonner";
+import PortalHeader from "@/components/portal/PortalHeader";
+
+interface Company {
+  id: string;
+  name: string;
+  slug: string;
+  industry: string | null;
+  city: string | null;
+  state: string | null;
+  website: string | null;
+  description: string | null;
+  employee_count: string | null;
+  plan_code: string;
+  subscription_status: string;
+  subscription_active: boolean;
+  trial_ends_at: string | null;
+  created_at: string;
+  member_count?: number;
+  job_count?: number;
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  free: "Gratuito",
+  active: "Ativo",
+  trialing: "Trial",
+  past_due: "Pendente",
+  canceled: "Cancelado",
+  inactive: "Inativo",
+};
+
+const STATUS_COLORS: Record<string, string> = {
+  free: "bg-muted text-muted-foreground",
+  active: "bg-green-100 text-green-800",
+  trialing: "bg-blue-100 text-blue-800",
+  past_due: "bg-yellow-100 text-yellow-800",
+  canceled: "bg-red-100 text-red-800",
+  inactive: "bg-muted text-muted-foreground",
+};
+
+const PLAN_LABELS: Record<string, string> = {
+  starter: "Starter",
+  growth: "Growth",
+  enterprise: "Enterprise",
+};
+
+const GestaoEmpresas = () => {
+  const { isSuperAdmin } = useAuth();
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingCompany, setEditingCompany] = useState<Company | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Form state
+  const [formName, setFormName] = useState("");
+  const [formSlug, setFormSlug] = useState("");
+  const [formIndustry, setFormIndustry] = useState("");
+  const [formCity, setFormCity] = useState("");
+  const [formState, setFormState] = useState("");
+  const [formWebsite, setFormWebsite] = useState("");
+  const [formDescription, setFormDescription] = useState("");
+  const [formEmployeeCount, setFormEmployeeCount] = useState("");
+  const [formPlanCode, setFormPlanCode] = useState("starter");
+
+  const fetchCompanies = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from("companies")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      // Fetch member counts
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("company_id")
+        .not("company_id", "is", null);
+
+      // Fetch job counts
+      const { data: jobs } = await supabase
+        .from("jobs")
+        .select("company_id");
+
+      const memberCounts: Record<string, number> = {};
+      const jobCounts: Record<string, number> = {};
+
+      (profiles || []).forEach((p) => {
+        if (p.company_id) {
+          memberCounts[p.company_id] = (memberCounts[p.company_id] || 0) + 1;
+        }
+      });
+
+      (jobs || []).forEach((j) => {
+        if (j.company_id) {
+          jobCounts[j.company_id] = (jobCounts[j.company_id] || 0) + 1;
+        }
+      });
+
+      setCompanies(
+        (data || []).map((c) => ({
+          ...c,
+          member_count: memberCounts[c.id] || 0,
+          job_count: jobCounts[c.id] || 0,
+        }))
+      );
+    } catch (err: any) {
+      toast.error("Erro ao carregar empresas: " + err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchCompanies();
+  }, [fetchCompanies]);
+
+  const generateSlug = (name: string) => {
+    return name
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  };
+
+  const resetForm = () => {
+    setFormName("");
+    setFormSlug("");
+    setFormIndustry("");
+    setFormCity("");
+    setFormState("");
+    setFormWebsite("");
+    setFormDescription("");
+    setFormEmployeeCount("");
+    setFormPlanCode("starter");
+  };
+
+  const openCreate = () => {
+    setEditingCompany(null);
+    resetForm();
+    setDialogOpen(true);
+  };
+
+  const openEdit = (company: Company) => {
+    setEditingCompany(company);
+    setFormName(company.name);
+    setFormSlug(company.slug);
+    setFormIndustry(company.industry || "");
+    setFormCity(company.city || "");
+    setFormState(company.state || "");
+    setFormWebsite(company.website || "");
+    setFormDescription(company.description || "");
+    setFormEmployeeCount(company.employee_count || "");
+    setFormPlanCode(company.plan_code || "starter");
+    setDialogOpen(true);
+  };
+
+  const handleSave = async () => {
+    if (!formName.trim()) {
+      toast.error("Nome da empresa é obrigatório");
+      return;
+    }
+
+    const slug = formSlug.trim() || generateSlug(formName);
+
+    if (!slug) {
+      toast.error("Slug inválido");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (editingCompany) {
+        // Update
+        const { error } = await supabase
+          .from("companies")
+          .update({
+            name: formName.trim(),
+            slug,
+            industry: formIndustry.trim() || null,
+            city: formCity.trim() || null,
+            state: formState.trim() || null,
+            website: formWebsite.trim() || null,
+            description: formDescription.trim() || null,
+            employee_count: formEmployeeCount.trim() || null,
+            plan_code: formPlanCode,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", editingCompany.id);
+
+        if (error) throw error;
+        toast.success("Empresa atualizada!");
+      } else {
+        // Create
+        const { error } = await supabase.from("companies").insert({
+          name: formName.trim(),
+          slug,
+          industry: formIndustry.trim() || null,
+          city: formCity.trim() || null,
+          state: formState.trim() || null,
+          website: formWebsite.trim() || null,
+          description: formDescription.trim() || null,
+          employee_count: formEmployeeCount.trim() || null,
+          plan_code: formPlanCode,
+          subscription_status: "free",
+          subscription_active: true,
+        });
+
+        if (error) {
+          if (error.message.includes("duplicate") || error.message.includes("unique")) {
+            toast.error("Já existe uma empresa com esse slug");
+          } else {
+            throw error;
+          }
+          return;
+        }
+        toast.success("Empresa criada com sucesso!");
+      }
+
+      setDialogOpen(false);
+      fetchCompanies();
+    } catch (err: any) {
+      toast.error("Erro: " + err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const filteredCompanies = companies.filter((c) => {
+    const matchesSearch =
+      !search ||
+      c.name.toLowerCase().includes(search.toLowerCase()) ||
+      c.slug.toLowerCase().includes(search.toLowerCase()) ||
+      (c.city && c.city.toLowerCase().includes(search.toLowerCase()));
+
+    const matchesStatus = statusFilter === "all" || c.subscription_status === statusFilter;
+
+    return matchesSearch && matchesStatus;
+  });
+
+  const stats = {
+    total: companies.length,
+    active: companies.filter((c) => c.subscription_status === "active").length,
+    trialing: companies.filter((c) => c.subscription_status === "trialing").length,
+    free: companies.filter((c) => c.subscription_status === "free").length,
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <PortalHeader />
+      <div className="container mx-auto max-w-7xl px-4 py-8">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          {/* Header */}
+          <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <Building2 className="h-8 w-8 text-primary" />
+              <div>
+                <h1 className="font-heading text-3xl font-bold text-foreground">Gestão de Empresas</h1>
+                <p className="text-sm text-muted-foreground">Cadastre e gerencie as empresas da plataforma</p>
+              </div>
+            </div>
+            <Button onClick={openCreate}>
+              <Plus className="mr-2 h-4 w-4" />
+              Nova Empresa
+            </Button>
+          </div>
+
+          {/* Stats */}
+          <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Card>
+              <CardContent className="flex items-center gap-3 p-4">
+                <Building2 className="h-5 w-5 text-muted-foreground" />
+                <div>
+                  <p className="text-2xl font-bold">{stats.total}</p>
+                  <p className="text-xs text-muted-foreground">Total</p>
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="flex items-center gap-3 p-4">
+                <div className="h-3 w-3 rounded-full bg-green-500" />
+                <div>
+                  <p className="text-2xl font-bold">{stats.active}</p>
+                  <p className="text-xs text-muted-foreground">Ativas</p>
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="flex items-center gap-3 p-4">
+                <div className="h-3 w-3 rounded-full bg-blue-500" />
+                <div>
+                  <p className="text-2xl font-bold">{stats.trialing}</p>
+                  <p className="text-xs text-muted-foreground">Trial</p>
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="flex items-center gap-3 p-4">
+                <div className="h-3 w-3 rounded-full bg-muted-foreground" />
+                <div>
+                  <p className="text-2xl font-bold">{stats.free}</p>
+                  <p className="text-xs text-muted-foreground">Gratuito</p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Filters */}
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Buscar por nome, slug ou cidade..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-full sm:w-44">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                <SelectItem value="free">Gratuito</SelectItem>
+                <SelectItem value="active">Ativo</SelectItem>
+                <SelectItem value="trialing">Trial</SelectItem>
+                <SelectItem value="past_due">Pendente</SelectItem>
+                <SelectItem value="canceled">Cancelado</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Table */}
+          {loading ? (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : filteredCompanies.length === 0 ? (
+            <div className="py-20 text-center">
+              <Building2 className="mx-auto h-12 w-12 text-muted-foreground" />
+              <p className="mt-4 text-muted-foreground">Nenhuma empresa encontrada</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Empresa</TableHead>
+                    <TableHead>Localização</TableHead>
+                    <TableHead>Plano</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-center">Membros</TableHead>
+                    <TableHead className="text-center">Vagas</TableHead>
+                    <TableHead>Criada em</TableHead>
+                    <TableHead className="text-right">Ações</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredCompanies.map((company) => (
+                    <TableRow key={company.id}>
+                      <TableCell>
+                        <div>
+                          <p className="font-medium">{company.name}</p>
+                          <p className="text-xs text-muted-foreground">{company.slug}</p>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {company.city || company.state ? (
+                          <span className="text-sm">
+                            {[company.city, company.state].filter(Boolean).join(", ")}
+                          </span>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{PLAN_LABELS[company.plan_code] || company.plan_code}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                            STATUS_COLORS[company.subscription_status] || STATUS_COLORS.inactive
+                          }`}
+                        >
+                          {STATUS_LABELS[company.subscription_status] || company.subscription_status}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-center">{company.member_count}</TableCell>
+                      <TableCell className="text-center">{company.job_count}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {new Date(company.created_at).toLocaleDateString("pt-BR")}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" onClick={() => openEdit(company)}>
+                          <Pencil className="mr-1 h-4 w-4" />
+                          Editar
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </motion.div>
+      </div>
+
+      {/* Create/Edit Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingCompany ? "Editar Empresa" : "Nova Empresa"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-2">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Nome *</Label>
+                <Input
+                  value={formName}
+                  onChange={(e) => {
+                    setFormName(e.target.value);
+                    if (!editingCompany) setFormSlug(generateSlug(e.target.value));
+                  }}
+                  placeholder="Nome da empresa"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Slug *</Label>
+                <Input
+                  value={formSlug}
+                  onChange={(e) => setFormSlug(e.target.value)}
+                  placeholder="slug-da-empresa"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Setor</Label>
+                <Input value={formIndustry} onChange={(e) => setFormIndustry(e.target.value)} placeholder="Tecnologia, Saúde..." />
+              </div>
+              <div className="space-y-2">
+                <Label>Nº Funcionários</Label>
+                <Input value={formEmployeeCount} onChange={(e) => setFormEmployeeCount(e.target.value)} placeholder="10-50" />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-2">
+                <Label>Cidade</Label>
+                <Input value={formCity} onChange={(e) => setFormCity(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>Estado</Label>
+                <Input value={formState} onChange={(e) => setFormState(e.target.value)} maxLength={2} placeholder="SP" />
+              </div>
+              <div className="space-y-2">
+                <Label>Plano</Label>
+                <Select value={formPlanCode} onValueChange={setFormPlanCode}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="starter">Starter</SelectItem>
+                    <SelectItem value="growth">Growth</SelectItem>
+                    <SelectItem value="enterprise">Enterprise</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Website</Label>
+              <Input type="url" value={formWebsite} onChange={(e) => setFormWebsite(e.target.value)} placeholder="https://empresa.com.br" />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Descrição</Label>
+              <Textarea
+                value={formDescription}
+                onChange={(e) => setFormDescription(e.target.value)}
+                rows={3}
+                placeholder="Descrição da empresa..."
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setDialogOpen(false)}>
+                Cancelar
+              </Button>
+              <Button onClick={handleSave} disabled={saving}>
+                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                {editingCompany ? "Salvar" : "Criar Empresa"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default GestaoEmpresas;

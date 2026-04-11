@@ -74,6 +74,16 @@ const GestaoUsuarios = () => {
   const [saving, setSaving] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
 
+  // Create user state
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newFullName, setNewFullName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newRoles, setNewRoles] = useState<AppRole[]>(["candidato"]);
+  const [newCompanyId, setNewCompanyId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {

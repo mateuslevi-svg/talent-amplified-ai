@@ -259,12 +259,18 @@ const GestaoUsuarios = () => {
       <PortalHeader />
       <div className="container mx-auto px-4 py-8">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-          <div className="mb-8 flex items-center gap-3">
-            <Shield className="h-8 w-8 text-primary" />
-            <div>
-              <h1 className="font-heading text-3xl font-bold text-foreground">Gestão de Usuários</h1>
-              <p className="text-sm text-muted-foreground">Gerencie permissões, papéis e empresas dos usuários</p>
+          <div className="mb-8 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Shield className="h-8 w-8 text-primary" />
+              <div>
+                <h1 className="font-heading text-3xl font-bold text-foreground">Gestão de Usuários</h1>
+                <p className="text-sm text-muted-foreground">Gerencie permissões, papéis e empresas dos usuários</p>
+              </div>
             </div>
+            <Button onClick={() => setCreateDialogOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Novo Usuário
+            </Button>
           </div>
 
           {/* Stats Cards */}

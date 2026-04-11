@@ -174,6 +174,52 @@ const GestaoUsuarios = () => {
     );
   };
 
+  const toggleNewRole = (role: AppRole) => {
+    setNewRoles((prev) =>
+      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]
+    );
+  };
+
+  const handleCreateUser = async () => {
+    if (!newEmail || !newPassword) {
+      toast.error("Email e senha são obrigatórios");
+      return;
+    }
+    if (newPassword.length < 6) {
+      toast.error("A senha deve ter pelo menos 6 caracteres");
+      return;
+    }
+    setCreating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("create-user", {
+        body: {
+          email: newEmail.trim(),
+          password: newPassword,
+          full_name: newFullName.trim() || undefined,
+          phone: newPhone.trim() || undefined,
+          roles: newRoles,
+          company_id: newCompanyId,
+        },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success("Usuário criado com sucesso!");
+      setCreateDialogOpen(false);
+      setNewEmail("");
+      setNewPassword("");
+      setNewFullName("");
+      setNewPhone("");
+      setNewRoles(["candidato"]);
+      setNewCompanyId(null);
+      await fetchData();
+    } catch (err: any) {
+      console.error("Error creating user:", err);
+      toast.error(err.message || "Erro ao criar usuário");
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const filteredUsers = users.filter((u) => {
     const term = search.toLowerCase();
     return (

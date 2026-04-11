@@ -74,6 +74,16 @@ const GestaoUsuarios = () => {
   const [saving, setSaving] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
 
+  // Create user state
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newFullName, setNewFullName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newRoles, setNewRoles] = useState<AppRole[]>(["candidato"]);
+  const [newCompanyId, setNewCompanyId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
@@ -164,6 +174,52 @@ const GestaoUsuarios = () => {
     );
   };
 
+  const toggleNewRole = (role: AppRole) => {
+    setNewRoles((prev) =>
+      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]
+    );
+  };
+
+  const handleCreateUser = async () => {
+    if (!newEmail || !newPassword) {
+      toast.error("Email e senha são obrigatórios");
+      return;
+    }
+    if (newPassword.length < 6) {
+      toast.error("A senha deve ter pelo menos 6 caracteres");
+      return;
+    }
+    setCreating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("create-user", {
+        body: {
+          email: newEmail.trim(),
+          password: newPassword,
+          full_name: newFullName.trim() || undefined,
+          phone: newPhone.trim() || undefined,
+          roles: newRoles,
+          company_id: newCompanyId,
+        },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success("Usuário criado com sucesso!");
+      setCreateDialogOpen(false);
+      setNewEmail("");
+      setNewPassword("");
+      setNewFullName("");
+      setNewPhone("");
+      setNewRoles(["candidato"]);
+      setNewCompanyId(null);
+      await fetchData();
+    } catch (err: any) {
+      console.error("Error creating user:", err);
+      toast.error(err.message || "Erro ao criar usuário");
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const filteredUsers = users.filter((u) => {
     const term = search.toLowerCase();
     return (
@@ -203,12 +259,18 @@ const GestaoUsuarios = () => {
       <PortalHeader />
       <div className="container mx-auto px-4 py-8">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-          <div className="mb-8 flex items-center gap-3">
-            <Shield className="h-8 w-8 text-primary" />
-            <div>
-              <h1 className="font-heading text-3xl font-bold text-foreground">Gestão de Usuários</h1>
-              <p className="text-sm text-muted-foreground">Gerencie permissões, papéis e empresas dos usuários</p>
+          <div className="mb-8 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Shield className="h-8 w-8 text-primary" />
+              <div>
+                <h1 className="font-heading text-3xl font-bold text-foreground">Gestão de Usuários</h1>
+                <p className="text-sm text-muted-foreground">Gerencie permissões, papéis e empresas dos usuários</p>
+              </div>
             </div>
+            <Button onClick={() => setCreateDialogOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Novo Usuário
+            </Button>
           </div>
 
           {/* Stats Cards */}
@@ -435,6 +497,72 @@ const GestaoUsuarios = () => {
             <Button onClick={handleSave} disabled={saving}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               Salvar
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create User Dialog */}
+      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Plus className="h-5 w-5 text-primary" />
+              Criar Novo Usuário
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 mt-2">
+            <div className="space-y-2">
+              <Label>Nome completo</Label>
+              <Input placeholder="Nome do usuário" value={newFullName} onChange={(e) => setNewFullName(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Email *</Label>
+              <Input type="email" placeholder="email@exemplo.com" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Senha *</Label>
+              <Input type="password" placeholder="Mínimo 6 caracteres" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Telefone</Label>
+              <Input placeholder="(00) 00000-0000" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Empresa</Label>
+              <Select value={newCompanyId || "none"} onValueChange={(v) => setNewCompanyId(v === "none" ? null : v)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione uma empresa" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Sem empresa</SelectItem>
+                  {companies.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Papéis</Label>
+              <div className="space-y-2">
+                {ALL_ROLES.map((role) => (
+                  <div key={role} className="flex items-center gap-3 rounded-lg border p-3">
+                    <Checkbox id={`new-role-${role}`} checked={newRoles.includes(role)} onCheckedChange={() => toggleNewRole(role)} />
+                    <Label htmlFor={`new-role-${role}`} className="flex-1 cursor-pointer">
+                      <span className="font-medium">{ROLE_LABELS[role]}</span>
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setCreateDialogOpen(false)}>Cancelar</Button>
+            <Button onClick={handleCreateUser} disabled={creating}>
+              {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+              Criar Usuário
             </Button>
           </div>
         </DialogContent>

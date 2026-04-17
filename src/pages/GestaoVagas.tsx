@@ -148,6 +148,30 @@ const GestaoVagas = () => {
     setDialogOpen(true);
   };
 
+  const openDuplicateDialog = (job: Job) => {
+    if (jobLimitReached) {
+      toast.error(`Limite de ${plan?.max_jobs} vagas ativas atingido. Faça upgrade do seu plano.`);
+      return;
+    }
+    setEditingJob(null); // Treat as new job
+    setTitle(`${job.title} (cópia)`);
+    setDescription(job.description || "");
+    setArea(job.area || "");
+    setLocation(job.location || "");
+    setIsRemote(job.is_remote || false);
+    setContractType(job.contract_type || "");
+    setExperienceLevel(job.experience_level || "");
+    setSalaryMin(job.salary_min?.toString() || "");
+    setSalaryMax(job.salary_max?.toString() || "");
+    setSkillsText(job.skills?.join(", ") || "");
+    setRequirementsText(job.requirements?.join("\n") || "");
+    setResponsibilitiesText(job.responsibilities?.join("\n") || "");
+    setJobType((job as any).job_type || "aberta");
+    setFormErrors({});
+    setDialogOpen(true);
+    toast.info("Vaga duplicada como rascunho. Revise e salve.");
+  };
+
   const handleSave = async () => {
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {

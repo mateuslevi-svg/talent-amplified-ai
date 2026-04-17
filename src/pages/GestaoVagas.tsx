@@ -498,10 +498,16 @@ const GestaoVagas = () => {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Título *</Label>
+              <div className="flex items-center justify-between">
+                <Label>Título *</Label>
+                <span className={`text-xs ${title.length > 120 ? "text-destructive" : "text-muted-foreground"}`}>
+                  {title.length}/120
+                </span>
+              </div>
               <Input
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => setTitle(e.target.value.slice(0, 120))}
+                maxLength={120}
                 placeholder="Ex: Desenvolvedor Full Stack"
                 aria-invalid={!!formErrors.title}
                 className={formErrors.title ? "border-destructive focus-visible:ring-destructive" : ""}
@@ -509,10 +515,16 @@ const GestaoVagas = () => {
               {formErrors.title && <p className="text-xs text-destructive">{formErrors.title}</p>}
             </div>
             <div className="space-y-2">
-              <Label>Descrição</Label>
+              <div className="flex items-center justify-between">
+                <Label>Descrição</Label>
+                <span className={`text-xs ${description.length > 5000 ? "text-destructive" : "text-muted-foreground"}`}>
+                  {description.length}/5000
+                </span>
+              </div>
               <Textarea
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(e) => setDescription(e.target.value.slice(0, 5000))}
+                maxLength={5000}
                 rows={4}
                 placeholder="Descreva a vaga..."
                 aria-invalid={!!formErrors.description}

@@ -78,6 +78,34 @@ const GestaoVagas = () => {
   const [requirementsText, setRequirementsText] = useState("");
   const [responsibilitiesText, setResponsibilitiesText] = useState("");
   const [jobType, setJobType] = useState("aberta");
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  const validateForm = () => {
+    const errors: Record<string, string> = {};
+    if (!title.trim()) errors.title = "Título é obrigatório";
+    else if (title.trim().length < 3) errors.title = "Título deve ter pelo menos 3 caracteres";
+    else if (title.trim().length > 120) errors.title = "Título deve ter no máximo 120 caracteres";
+
+    if (description && description.trim().length > 5000)
+      errors.description = "Descrição deve ter no máximo 5000 caracteres";
+
+    if (!contractType) errors.contractType = "Selecione o tipo de contrato";
+    if (!experienceLevel) errors.experienceLevel = "Selecione o nível";
+    if (!isRemote && !location.trim())
+      errors.location = "Informe a localização ou marque como remota";
+
+    const min = salaryMin ? Number(salaryMin) : null;
+    const max = salaryMax ? Number(salaryMax) : null;
+    if (salaryMin && (Number.isNaN(min as number) || (min as number) < 0))
+      errors.salaryMin = "Salário mínimo inválido";
+    if (salaryMax && (Number.isNaN(max as number) || (max as number) < 0))
+      errors.salaryMax = "Salário máximo inválido";
+    if (min !== null && max !== null && !errors.salaryMin && !errors.salaryMax && max < min)
+      errors.salaryMax = "Salário máximo deve ser maior ou igual ao mínimo";
+
+    setFormErrors(errors);
+    return errors;
+  };
 
   // Auth guard handled by ProtectedRoute in App.tsx
 

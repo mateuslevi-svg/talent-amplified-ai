@@ -125,6 +125,7 @@ const GestaoVagas = () => {
     setSalaryMin(""); setSalaryMax(""); setSkillsText("");
     setRequirementsText(""); setResponsibilitiesText("");
     setJobType("aberta");
+    setFormErrors({});
     setDialogOpen(true);
   };
 

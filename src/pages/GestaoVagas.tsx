@@ -147,7 +147,11 @@ const GestaoVagas = () => {
   };
 
   const handleSave = async () => {
-    if (!title.trim()) { toast.error("Título é obrigatório"); return; }
+    const errors = validateForm();
+    if (Object.keys(errors).length > 0) {
+      toast.error("Corrija os campos destacados antes de continuar");
+      return;
+    }
     setSaving(true);
 
     try {

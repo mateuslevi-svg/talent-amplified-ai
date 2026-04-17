@@ -155,3 +155,9 @@
 .animate-ai-pulse {
   animation: ai-pulse 2.5s ease-in-out infinite;
 }
+
+/* Fix: Radix Select/Dropdown leaves pointer-events:none on body when used inside a Dialog,
+   which freezes other inputs in the dialog. Force body to remain interactive. */
+body {
+  pointer-events: auto !important;
+}

@@ -442,10 +442,13 @@ const GestaoVagas = () => {
                     <Button variant="ghost" size="icon" onClick={() => togglePublish(job)} title={job.status === "publicada" ? "Pausar" : "Publicar"}>
                       {job.status === "publicada" ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(job)}>
+                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(job)} title="Editar">
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => deleteJob(job.id)}>
+                    <Button variant="ghost" size="icon" onClick={() => openDuplicateDialog(job)} title="Duplicar vaga">
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" onClick={() => deleteJob(job.id)} title="Excluir">
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>

@@ -472,11 +472,26 @@ const GestaoVagas = () => {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Título *</Label>
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Desenvolvedor Full Stack" />
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Ex: Desenvolvedor Full Stack"
+                aria-invalid={!!formErrors.title}
+                className={formErrors.title ? "border-destructive focus-visible:ring-destructive" : ""}
+              />
+              {formErrors.title && <p className="text-xs text-destructive">{formErrors.title}</p>}
             </div>
             <div className="space-y-2">
               <Label>Descrição</Label>
-              <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} placeholder="Descreva a vaga..." />
+              <Textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={4}
+                placeholder="Descreva a vaga..."
+                aria-invalid={!!formErrors.description}
+                className={formErrors.description ? "border-destructive focus-visible:ring-destructive" : ""}
+              />
+              {formErrors.description && <p className="text-xs text-destructive">{formErrors.description}</p>}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
@@ -484,38 +499,73 @@ const GestaoVagas = () => {
                 <Input value={area} onChange={(e) => setArea(e.target.value)} placeholder="Tecnologia, Marketing..." />
               </div>
               <div className="space-y-2">
-                <Label>Localização</Label>
-                <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="São Paulo, SP" />
+                <Label>Localização {!isRemote && <span className="text-destructive">*</span>}</Label>
+                <Input
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="São Paulo, SP"
+                  aria-invalid={!!formErrors.location}
+                  className={formErrors.location ? "border-destructive focus-visible:ring-destructive" : ""}
+                />
+                {formErrors.location && <p className="text-xs text-destructive">{formErrors.location}</p>}
               </div>
               <div className="space-y-2">
-                <Label>Tipo de Contrato</Label>
+                <Label>Tipo de Contrato *</Label>
                 <Select value={contractType} onValueChange={setContractType}>
-                  <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectTrigger
+                    aria-invalid={!!formErrors.contractType}
+                    className={formErrors.contractType ? "border-destructive focus:ring-destructive" : ""}
+                  >
+                    <SelectValue placeholder="Selecione" />
+                  </SelectTrigger>
                   <SelectContent>
                     {Constants.public.Enums.contract_type.map((t) => (
                       <SelectItem key={t} value={t}>{t}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {formErrors.contractType && <p className="text-xs text-destructive">{formErrors.contractType}</p>}
               </div>
               <div className="space-y-2">
-                <Label>Nível</Label>
+                <Label>Nível *</Label>
                 <Select value={experienceLevel} onValueChange={setExperienceLevel}>
-                  <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectTrigger
+                    aria-invalid={!!formErrors.experienceLevel}
+                    className={formErrors.experienceLevel ? "border-destructive focus:ring-destructive" : ""}
+                  >
+                    <SelectValue placeholder="Selecione" />
+                  </SelectTrigger>
                   <SelectContent>
                     {Constants.public.Enums.experience_level.map((l) => (
                       <SelectItem key={l} value={l}>{l}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {formErrors.experienceLevel && <p className="text-xs text-destructive">{formErrors.experienceLevel}</p>}
               </div>
               <div className="space-y-2">
                 <Label>Salário Mínimo (R$)</Label>
-                <Input type="number" value={salaryMin} onChange={(e) => setSalaryMin(e.target.value)} />
+                <Input
+                  type="number"
+                  min="0"
+                  value={salaryMin}
+                  onChange={(e) => setSalaryMin(e.target.value)}
+                  aria-invalid={!!formErrors.salaryMin}
+                  className={formErrors.salaryMin ? "border-destructive focus-visible:ring-destructive" : ""}
+                />
+                {formErrors.salaryMin && <p className="text-xs text-destructive">{formErrors.salaryMin}</p>}
               </div>
               <div className="space-y-2">
                 <Label>Salário Máximo (R$)</Label>
-                <Input type="number" value={salaryMax} onChange={(e) => setSalaryMax(e.target.value)} />
+                <Input
+                  type="number"
+                  min="0"
+                  value={salaryMax}
+                  onChange={(e) => setSalaryMax(e.target.value)}
+                  aria-invalid={!!formErrors.salaryMax}
+                  className={formErrors.salaryMax ? "border-destructive focus-visible:ring-destructive" : ""}
+                />
+                {formErrors.salaryMax && <p className="text-xs text-destructive">{formErrors.salaryMax}</p>}
               </div>
             </div>
             <div className="space-y-2">

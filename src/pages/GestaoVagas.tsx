@@ -78,6 +78,34 @@ const GestaoVagas = () => {
   const [requirementsText, setRequirementsText] = useState("");
   const [responsibilitiesText, setResponsibilitiesText] = useState("");
   const [jobType, setJobType] = useState("aberta");
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  const validateForm = () => {
+    const errors: Record<string, string> = {};
+    if (!title.trim()) errors.title = "Título é obrigatório";
+    else if (title.trim().length < 3) errors.title = "Título deve ter pelo menos 3 caracteres";
+    else if (title.trim().length > 120) errors.title = "Título deve ter no máximo 120 caracteres";
+
+    if (description && description.trim().length > 5000)
+      errors.description = "Descrição deve ter no máximo 5000 caracteres";
+
+    if (!contractType) errors.contractType = "Selecione o tipo de contrato";
+    if (!experienceLevel) errors.experienceLevel = "Selecione o nível";
+    if (!isRemote && !location.trim())
+      errors.location = "Informe a localização ou marque como remota";
+
+    const min = salaryMin ? Number(salaryMin) : null;
+    const max = salaryMax ? Number(salaryMax) : null;
+    if (salaryMin && (Number.isNaN(min as number) || (min as number) < 0))
+      errors.salaryMin = "Salário mínimo inválido";
+    if (salaryMax && (Number.isNaN(max as number) || (max as number) < 0))
+      errors.salaryMax = "Salário máximo inválido";
+    if (min !== null && max !== null && !errors.salaryMin && !errors.salaryMax && max < min)
+      errors.salaryMax = "Salário máximo deve ser maior ou igual ao mínimo";
+
+    setFormErrors(errors);
+    return errors;
+  };
 
   // Auth guard handled by ProtectedRoute in App.tsx
 
@@ -97,6 +125,7 @@ const GestaoVagas = () => {
     setSalaryMin(""); setSalaryMax(""); setSkillsText("");
     setRequirementsText(""); setResponsibilitiesText("");
     setJobType("aberta");
+    setFormErrors({});
     setDialogOpen(true);
   };
 
@@ -115,11 +144,16 @@ const GestaoVagas = () => {
     setRequirementsText(job.requirements?.join("\n") || "");
     setResponsibilitiesText(job.responsibilities?.join("\n") || "");
     setJobType((job as any).job_type || "aberta");
+    setFormErrors({});
     setDialogOpen(true);
   };
 
   const handleSave = async () => {
-    if (!title.trim()) { toast.error("Título é obrigatório"); return; }
+    const errors = validateForm();
+    if (Object.keys(errors).length > 0) {
+      toast.error("Corrija os campos destacados antes de continuar");
+      return;
+    }
     setSaving(true);
 
     try {
@@ -438,11 +472,26 @@ const GestaoVagas = () => {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Título *</Label>
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Desenvolvedor Full Stack" />
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Ex: Desenvolvedor Full Stack"
+                aria-invalid={!!formErrors.title}
+                className={formErrors.title ? "border-destructive focus-visible:ring-destructive" : ""}
+              />
+              {formErrors.title && <p className="text-xs text-destructive">{formErrors.title}</p>}
             </div>
             <div className="space-y-2">
               <Label>Descrição</Label>
-              <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} placeholder="Descreva a vaga..." />
+              <Textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={4}
+                placeholder="Descreva a vaga..."
+                aria-invalid={!!formErrors.description}
+                className={formErrors.description ? "border-destructive focus-visible:ring-destructive" : ""}
+              />
+              {formErrors.description && <p className="text-xs text-destructive">{formErrors.description}</p>}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
@@ -450,38 +499,73 @@ const GestaoVagas = () => {
                 <Input value={area} onChange={(e) => setArea(e.target.value)} placeholder="Tecnologia, Marketing..." />
               </div>
               <div className="space-y-2">
-                <Label>Localização</Label>
-                <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="São Paulo, SP" />
+                <Label>Localização {!isRemote && <span className="text-destructive">*</span>}</Label>
+                <Input
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="São Paulo, SP"
+                  aria-invalid={!!formErrors.location}
+                  className={formErrors.location ? "border-destructive focus-visible:ring-destructive" : ""}
+                />
+                {formErrors.location && <p className="text-xs text-destructive">{formErrors.location}</p>}
               </div>
               <div className="space-y-2">
-                <Label>Tipo de Contrato</Label>
+                <Label>Tipo de Contrato *</Label>
                 <Select value={contractType} onValueChange={setContractType}>
-                  <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectTrigger
+                    aria-invalid={!!formErrors.contractType}
+                    className={formErrors.contractType ? "border-destructive focus:ring-destructive" : ""}
+                  >
+                    <SelectValue placeholder="Selecione" />
+                  </SelectTrigger>
                   <SelectContent>
                     {Constants.public.Enums.contract_type.map((t) => (
                       <SelectItem key={t} value={t}>{t}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {formErrors.contractType && <p className="text-xs text-destructive">{formErrors.contractType}</p>}
               </div>
               <div className="space-y-2">
-                <Label>Nível</Label>
+                <Label>Nível *</Label>
                 <Select value={experienceLevel} onValueChange={setExperienceLevel}>
-                  <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectTrigger
+                    aria-invalid={!!formErrors.experienceLevel}
+                    className={formErrors.experienceLevel ? "border-destructive focus:ring-destructive" : ""}
+                  >
+                    <SelectValue placeholder="Selecione" />
+                  </SelectTrigger>
                   <SelectContent>
                     {Constants.public.Enums.experience_level.map((l) => (
                       <SelectItem key={l} value={l}>{l}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {formErrors.experienceLevel && <p className="text-xs text-destructive">{formErrors.experienceLevel}</p>}
               </div>
               <div className="space-y-2">
                 <Label>Salário Mínimo (R$)</Label>
-                <Input type="number" value={salaryMin} onChange={(e) => setSalaryMin(e.target.value)} />
+                <Input
+                  type="number"
+                  min="0"
+                  value={salaryMin}
+                  onChange={(e) => setSalaryMin(e.target.value)}
+                  aria-invalid={!!formErrors.salaryMin}
+                  className={formErrors.salaryMin ? "border-destructive focus-visible:ring-destructive" : ""}
+                />
+                {formErrors.salaryMin && <p className="text-xs text-destructive">{formErrors.salaryMin}</p>}
               </div>
               <div className="space-y-2">
                 <Label>Salário Máximo (R$)</Label>
-                <Input type="number" value={salaryMax} onChange={(e) => setSalaryMax(e.target.value)} />
+                <Input
+                  type="number"
+                  min="0"
+                  value={salaryMax}
+                  onChange={(e) => setSalaryMax(e.target.value)}
+                  aria-invalid={!!formErrors.salaryMax}
+                  className={formErrors.salaryMax ? "border-destructive focus-visible:ring-destructive" : ""}
+                />
+                {formErrors.salaryMax && <p className="text-xs text-destructive">{formErrors.salaryMax}</p>}
               </div>
             </div>
             <div className="space-y-2">

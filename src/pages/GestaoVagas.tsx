@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle } from "lucide-react";
+import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyJobs } from "@/hooks/useJobs";
@@ -146,6 +146,30 @@ const GestaoVagas = () => {
     setJobType((job as any).job_type || "aberta");
     setFormErrors({});
     setDialogOpen(true);
+  };
+
+  const openDuplicateDialog = (job: Job) => {
+    if (jobLimitReached) {
+      toast.error(`Limite de ${plan?.max_jobs} vagas ativas atingido. Faça upgrade do seu plano.`);
+      return;
+    }
+    setEditingJob(null); // Treat as new job
+    setTitle(`${job.title} (cópia)`);
+    setDescription(job.description || "");
+    setArea(job.area || "");
+    setLocation(job.location || "");
+    setIsRemote(job.is_remote || false);
+    setContractType(job.contract_type || "");
+    setExperienceLevel(job.experience_level || "");
+    setSalaryMin(job.salary_min?.toString() || "");
+    setSalaryMax(job.salary_max?.toString() || "");
+    setSkillsText(job.skills?.join(", ") || "");
+    setRequirementsText(job.requirements?.join("\n") || "");
+    setResponsibilitiesText(job.responsibilities?.join("\n") || "");
+    setJobType((job as any).job_type || "aberta");
+    setFormErrors({});
+    setDialogOpen(true);
+    toast.info("Vaga duplicada como rascunho. Revise e salve.");
   };
 
   const handleSave = async () => {
@@ -418,10 +442,13 @@ const GestaoVagas = () => {
                     <Button variant="ghost" size="icon" onClick={() => togglePublish(job)} title={job.status === "publicada" ? "Pausar" : "Publicar"}>
                       {job.status === "publicada" ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(job)}>
+                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(job)} title="Editar">
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => deleteJob(job.id)}>
+                    <Button variant="ghost" size="icon" onClick={() => openDuplicateDialog(job)} title="Duplicar vaga">
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" onClick={() => deleteJob(job.id)} title="Excluir">
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>

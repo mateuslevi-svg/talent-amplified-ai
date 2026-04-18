@@ -676,6 +676,55 @@ const GestaoVagas = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Delete confirmation dialog */}
+      <AlertDialog
+        open={!!jobToDelete}
+        onOpenChange={(open) => {
+          if (!open && !deleting) {
+            setJobToDelete(null);
+            setDeleteCandidateCount(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir vaga?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <p>
+                  Você está prestes a excluir permanentemente a vaga{" "}
+                  <strong className="text-foreground">"{jobToDelete?.title}"</strong>.
+                </p>
+                {deleteCandidateCount === null ? (
+                  <p className="text-sm text-muted-foreground">Verificando candidaturas vinculadas...</p>
+                ) : deleteCandidateCount > 0 ? (
+                  <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
+                    <p className="font-medium text-destructive">
+                      ⚠️ {deleteCandidateCount} candidatura{deleteCandidateCount === 1 ? "" : "s"} será{deleteCandidateCount === 1 ? "" : "ão"} afetada{deleteCandidateCount === 1 ? "" : "s"}
+                    </p>
+                    <p className="mt-1 text-muted-foreground">
+                      Todos os dados de candidatos vinculados a esta vaga serão removidos do pipeline. Esta ação não pode ser desfeita.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Nenhuma candidatura vinculada. A exclusão é segura.</p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); confirmDeleteJob(); }}
+              disabled={deleting || deleteCandidateCount === null}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Excluindo..." : "Excluir vaga"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

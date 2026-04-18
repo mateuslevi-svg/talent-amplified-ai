@@ -362,6 +362,39 @@ const GestaoVagas = () => {
     fechada: "Fechada",
   };
 
+  const exportCsv = () => {
+    if (sortedJobs.length === 0) {
+      toast.error("Nenhuma vaga para exportar com os filtros atuais");
+      return;
+    }
+    const escape = (v: unknown) => {
+      const s = v === null || v === undefined ? "" : String(v);
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const headers = ["Título", "Status", "Área", "Contrato", "Candidaturas", "Data de criação"];
+    const rows = sortedJobs.map((j) => [
+      j.title,
+      statusLabel[j.status] ?? j.status,
+      j.area ?? "",
+      j.contract_type ?? "",
+      applicationCounts[j.id] ?? 0,
+      new Date(j.created_at).toLocaleDateString("pt-BR"),
+    ]);
+    const csv = [headers, ...rows].map((r) => r.map(escape).join(",")).join("\n");
+    // BOM for Excel UTF-8
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const date = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `vagas-${date}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success(`${sortedJobs.length} vaga${sortedJobs.length === 1 ? "" : "s"} exportada${sortedJobs.length === 1 ? "" : "s"}`);
+  };
+
   const statusVariant = (s: string) => {
     if (s === "publicada") return "default" as const;
     if (s === "pausada") return "secondary" as const;

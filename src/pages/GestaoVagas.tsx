@@ -480,6 +480,12 @@ const GestaoVagas = () => {
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {job.area && `${job.area} · `}{job.location || "Sem localização"}{job.is_remote ? " · Remoto" : ""}
+                      {" · "}
+                      <span className="font-medium text-foreground">
+                        {applicationCounts[job.id] ?? 0} candidatura{(applicationCounts[job.id] ?? 0) === 1 ? "" : "s"}
+                      </span>
+                      {" · Criada em "}
+                      {new Date(job.created_at).toLocaleDateString("pt-BR")}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">

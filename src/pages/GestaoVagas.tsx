@@ -435,6 +435,17 @@ const GestaoVagas = () => {
               <SelectItem value="banco_talentos">Banco de Talentos</SelectItem>
             </SelectContent>
           </Select>
+          <Select value={sortBy} onValueChange={(v) => { setSortBy(v); setCurrentPage(1); }}>
+            <SelectTrigger className="w-52">
+              <SelectValue placeholder="Ordenar por" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="created_desc">Mais recentes</SelectItem>
+              <SelectItem value="created_asc">Mais antigas</SelectItem>
+              <SelectItem value="applications_desc">Mais candidaturas</SelectItem>
+              <SelectItem value="applications_asc">Menos candidaturas</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {isLoading ? (

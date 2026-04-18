@@ -482,7 +482,7 @@ const GestaoVagas = () => {
                     <Button variant="ghost" size="icon" onClick={() => openDuplicateDialog(job)} title="Duplicar vaga">
                       <Copy className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => deleteJob(job.id)} title="Excluir">
+                    <Button variant="ghost" size="icon" onClick={() => requestDeleteJob(job)} title="Excluir">
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>

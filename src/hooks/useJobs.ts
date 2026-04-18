@@ -82,3 +82,24 @@ export const useJobApplicationCounts = (jobIds: string[]) => {
     },
   });
 };
+
+export const useJobHiredCounts = (jobIds: string[]) => {
+  return useQuery({
+    queryKey: ["job-hired-counts", jobIds.slice().sort().join(",")],
+    enabled: jobIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("applications")
+        .select("job_id")
+        .in("job_id", jobIds)
+        .eq("stage", "contratado");
+      if (error) throw error;
+      const counts: Record<string, number> = {};
+      jobIds.forEach((id) => { counts[id] = 0; });
+      (data || []).forEach((row: any) => {
+        counts[row.job_id] = (counts[row.job_id] || 0) + 1;
+      });
+      return counts;
+    },
+  });
+};

@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useCompanyJobs } from "@/hooks/useJobs";
+import { useCompanyJobs, useJobApplicationCounts } from "@/hooks/useJobs";
 import { useCompanyPlan } from "@/hooks/useCompanyPlan";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";

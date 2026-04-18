@@ -13,6 +13,16 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
@@ -30,6 +40,9 @@ const GestaoVagas = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [saving, setSaving] = useState(false);
+  const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
+  const [deleteCandidateCount, setDeleteCandidateCount] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Filter state
   const [searchQuery, setSearchQuery] = useState("");
@@ -256,12 +269,33 @@ const GestaoVagas = () => {
     queryClient.invalidateQueries({ queryKey: ["published-jobs"] });
   };
 
-  const deleteJob = async (id: string) => {
-    if (!confirm("Tem certeza que deseja excluir esta vaga?")) return;
-    const { error, count } = await supabase.from("jobs").delete({ count: "exact" }).eq("id", id);
+  const requestDeleteJob = async (job: Job) => {
+    setJobToDelete(job);
+    setDeleteCandidateCount(null);
+    const { count, error } = await supabase
+      .from("applications")
+      .select("id", { count: "exact", head: true })
+      .eq("job_id", job.id);
+    if (error) {
+      setDeleteCandidateCount(0);
+    } else {
+      setDeleteCandidateCount(count ?? 0);
+    }
+  };
+
+  const confirmDeleteJob = async () => {
+    if (!jobToDelete) return;
+    setDeleting(true);
+    const { error, count } = await supabase
+      .from("jobs")
+      .delete({ count: "exact" })
+      .eq("id", jobToDelete.id);
+    setDeleting(false);
     if (error) { toast.error("Erro ao excluir: " + error.message); return; }
     if (count === 0) { toast.error("Não foi possível excluir a vaga. Verifique suas permissões."); return; }
     toast.success("Vaga excluída");
+    setJobToDelete(null);
+    setDeleteCandidateCount(null);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["company-jobs"] }),
       queryClient.invalidateQueries({ queryKey: ["published-jobs"] }),
@@ -448,7 +482,7 @@ const GestaoVagas = () => {
                     <Button variant="ghost" size="icon" onClick={() => openDuplicateDialog(job)} title="Duplicar vaga">
                       <Copy className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => deleteJob(job.id)} title="Excluir">
+                    <Button variant="ghost" size="icon" onClick={() => requestDeleteJob(job)} title="Excluir">
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
@@ -642,6 +676,55 @@ const GestaoVagas = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Delete confirmation dialog */}
+      <AlertDialog
+        open={!!jobToDelete}
+        onOpenChange={(open) => {
+          if (!open && !deleting) {
+            setJobToDelete(null);
+            setDeleteCandidateCount(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir vaga?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <p>
+                  Você está prestes a excluir permanentemente a vaga{" "}
+                  <strong className="text-foreground">"{jobToDelete?.title}"</strong>.
+                </p>
+                {deleteCandidateCount === null ? (
+                  <p className="text-sm text-muted-foreground">Verificando candidaturas vinculadas...</p>
+                ) : deleteCandidateCount > 0 ? (
+                  <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
+                    <p className="font-medium text-destructive">
+                      ⚠️ {deleteCandidateCount} candidatura{deleteCandidateCount === 1 ? "" : "s"} será{deleteCandidateCount === 1 ? "" : "ão"} afetada{deleteCandidateCount === 1 ? "" : "s"}
+                    </p>
+                    <p className="mt-1 text-muted-foreground">
+                      Todos os dados de candidatos vinculados a esta vaga serão removidos do pipeline. Esta ação não pode ser desfeita.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Nenhuma candidatura vinculada. A exclusão é segura.</p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); confirmDeleteJob(); }}
+              disabled={deleting || deleteCandidateCount === null}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Excluindo..." : "Excluir vaga"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

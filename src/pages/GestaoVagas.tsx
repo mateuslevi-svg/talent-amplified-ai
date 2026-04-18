@@ -50,8 +50,13 @@ const GestaoVagas = () => {
   const [filterArea, setFilterArea] = useState<string>("todas");
   const [filterContract, setFilterContract] = useState<string>("todos");
   const [filterJobType, setFilterJobType] = useState<string>("todos");
+  const [sortBy, setSortBy] = useState<string>("created_desc");
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
+
+  // Application counts per job
+  const jobIds = jobs.map((j) => j.id);
+  const { data: applicationCounts = {} } = useJobApplicationCounts(jobIds);
 
   // Derived filter options
   const areas = [...new Set(jobs.map(j => j.area).filter(Boolean))] as string[];

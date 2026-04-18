@@ -457,6 +457,55 @@ const GestaoVagas = () => {
           </div>
         )}
 
+        {/* Tabs: Ativas / Arquivadas */}
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => { setActiveTab(v as "ativas" | "arquivadas"); setCurrentPage(1); }}
+          className="mb-5"
+        >
+          <TabsList>
+            <TabsTrigger value="ativas">
+              Ativas <span className="ml-2 text-xs text-muted-foreground">({activeTabJobs.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="arquivadas">
+              <Archive className="mr-1.5 h-3.5 w-3.5" />
+              Arquivadas <span className="ml-2 text-xs text-muted-foreground">({archivedJobs.length})</span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {/* Archived metrics panel */}
+        {activeTab === "arquivadas" && archivedJobs.length > 0 && (() => {
+          const totalApps = archivedJobs.reduce((sum, j) => sum + (applicationCounts[j.id] ?? 0), 0);
+          const avgApps = archivedJobs.length > 0 ? totalApps / archivedJobs.length : 0;
+          const withCandidates = archivedJobs.filter((j) => (applicationCounts[j.id] ?? 0) > 0).length;
+          const closedDates = archivedJobs.map((j) => j.closed_at ? new Date(j.closed_at).getTime() : null).filter((t): t is number => t !== null);
+          const lastClosed = closedDates.length > 0 ? new Date(Math.max(...closedDates)) : null;
+          return (
+            <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Vagas arquivadas</p>
+                <p className="mt-1 font-heading text-2xl font-bold text-foreground">{archivedJobs.length}</p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Total candidaturas</p>
+                <p className="mt-1 font-heading text-2xl font-bold text-foreground">{totalApps}</p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Média por vaga</p>
+                <p className="mt-1 font-heading text-2xl font-bold text-foreground">{avgApps.toFixed(1)}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{withCandidates} com candidatos</p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Último arquivamento</p>
+                <p className="mt-1 font-heading text-base font-semibold text-foreground">
+                  {lastClosed ? lastClosed.toLocaleDateString("pt-BR") : "—"}
+                </p>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Filters */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
@@ -468,18 +517,19 @@ const GestaoVagas = () => {
               className="pl-9"
             />
           </div>
-          <Select value={filterStatus} onValueChange={handleFilterChange(setFilterStatus)}>
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todos">Todos os status</SelectItem>
-              <SelectItem value="rascunho">Rascunho</SelectItem>
-              <SelectItem value="publicada">Publicada</SelectItem>
-              <SelectItem value="pausada">Pausada</SelectItem>
-              <SelectItem value="fechada">Fechada</SelectItem>
-            </SelectContent>
-          </Select>
+          {activeTab === "ativas" && (
+            <Select value={filterStatus} onValueChange={handleFilterChange(setFilterStatus)}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos os status</SelectItem>
+                <SelectItem value="rascunho">Rascunho</SelectItem>
+                <SelectItem value="publicada">Publicada</SelectItem>
+                <SelectItem value="pausada">Pausada</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
           {areas.length > 0 && (
             <Select value={filterArea} onValueChange={handleFilterChange(setFilterArea)}>
               <SelectTrigger className="w-40">

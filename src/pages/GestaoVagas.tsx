@@ -582,10 +582,14 @@ const GestaoVagas = () => {
         ) : filteredJobs.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border py-16 text-center">
             <p className="font-heading text-base font-medium text-muted-foreground">
-              {jobs.length === 0 ? "Nenhuma vaga cadastrada" : "Nenhuma vaga encontrada com esses filtros"}
+              {activeTab === "arquivadas"
+                ? (archivedJobs.length === 0 ? "Nenhuma vaga arquivada" : "Nenhuma vaga arquivada com esses filtros")
+                : (activeTabJobs.length === 0 ? "Nenhuma vaga ativa" : "Nenhuma vaga encontrada com esses filtros")}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              {jobs.length === 0 ? "Crie sua primeira vaga clicando no botão acima." : "Tente ajustar os filtros."}
+              {activeTab === "arquivadas"
+                ? "Vagas arquivadas preservam o histórico de candidaturas."
+                : (activeTabJobs.length === 0 ? "Crie sua primeira vaga clicando no botão acima." : "Tente ajustar os filtros.")}
             </p>
           </div>
         ) : (

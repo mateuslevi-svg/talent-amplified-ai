@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy, Archive, ArchiveRestore } from "lucide-react";
+import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy, Archive, ArchiveRestore, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyJobs, useJobApplicationCounts } from "@/hooks/useJobs";
@@ -362,6 +362,39 @@ const GestaoVagas = () => {
     fechada: "Fechada",
   };
 
+  const exportCsv = () => {
+    if (sortedJobs.length === 0) {
+      toast.error("Nenhuma vaga para exportar com os filtros atuais");
+      return;
+    }
+    const escape = (v: unknown) => {
+      const s = v === null || v === undefined ? "" : String(v);
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const headers = ["Título", "Status", "Área", "Contrato", "Candidaturas", "Data de criação"];
+    const rows = sortedJobs.map((j) => [
+      j.title,
+      statusLabel[j.status] ?? j.status,
+      j.area ?? "",
+      j.contract_type ?? "",
+      applicationCounts[j.id] ?? 0,
+      new Date(j.created_at).toLocaleDateString("pt-BR"),
+    ]);
+    const csv = [headers, ...rows].map((r) => r.map(escape).join(",")).join("\n");
+    // BOM for Excel UTF-8
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const date = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `vagas-${date}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success(`${sortedJobs.length} vaga${sortedJobs.length === 1 ? "" : "s"} exportada${sortedJobs.length === 1 ? "" : "s"}`);
+  };
+
   const statusVariant = (s: string) => {
     if (s === "publicada") return "default" as const;
     if (s === "pausada") return "secondary" as const;
@@ -380,6 +413,10 @@ const GestaoVagas = () => {
           <Button onClick={openCreateDialog} disabled={jobLimitReached}>
             <Plus className="mr-2 h-4 w-4" />
             Nova Vaga
+          </Button>
+          <Button variant="outline" onClick={exportCsv} disabled={sortedJobs.length === 0}>
+            <Download className="mr-2 h-4 w-4" />
+            Exportar CSV
           </Button>
         </div>
 

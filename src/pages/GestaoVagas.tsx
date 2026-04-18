@@ -321,6 +321,8 @@ const GestaoVagas = () => {
       queryClient.invalidateQueries({ queryKey: ["published-jobs"] }),
     ]);
   };
+
+  const requestDeleteJob = async (job: Job) => {
     setJobToDelete(job);
     setDeleteCandidateCount(null);
     const { count, error } = await supabase

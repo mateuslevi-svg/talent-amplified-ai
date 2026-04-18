@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy, Archive, ArchiveRestore, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useCompanyJobs, useJobApplicationCounts } from "@/hooks/useJobs";
+import { useCompanyJobs, useJobApplicationCounts, useJobHiredCounts } from "@/hooks/useJobs";
 import { useCompanyPlan } from "@/hooks/useCompanyPlan";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -59,6 +59,8 @@ const GestaoVagas = () => {
   // Application counts per job
   const jobIds = jobs.map((j) => j.id);
   const { data: applicationCounts = {} } = useJobApplicationCounts(jobIds);
+  const archivedJobIds = jobs.filter((j) => j.status === "fechada").map((j) => j.id);
+  const { data: hiredCounts = {} } = useJobHiredCounts(archivedJobIds);
 
   // Split jobs by tab (archived = status 'fechada')
   const archivedJobs = jobs.filter((j) => j.status === "fechada");
@@ -479,10 +481,26 @@ const GestaoVagas = () => {
           const totalApps = archivedJobs.reduce((sum, j) => sum + (applicationCounts[j.id] ?? 0), 0);
           const avgApps = archivedJobs.length > 0 ? totalApps / archivedJobs.length : 0;
           const withCandidates = archivedJobs.filter((j) => (applicationCounts[j.id] ?? 0) > 0).length;
+          const totalHired = archivedJobs.reduce((sum, j) => sum + (hiredCounts[j.id] ?? 0), 0);
+          const jobsWithHire = archivedJobs.filter((j) => (hiredCounts[j.id] ?? 0) > 0).length;
+          const conversionRate = totalApps > 0 ? (totalHired / totalApps) * 100 : 0;
           const closedDates = archivedJobs.map((j) => j.closed_at ? new Date(j.closed_at).getTime() : null).filter((t): t is number => t !== null);
           const lastClosed = closedDates.length > 0 ? new Date(Math.max(...closedDates)) : null;
+          // Tempo médio entre criação e arquivamento (em dias)
+          const durations = archivedJobs
+            .map((j) => {
+              if (!j.closed_at) return null;
+              const created = new Date(j.created_at).getTime();
+              const closed = new Date(j.closed_at).getTime();
+              const diffDays = (closed - created) / (1000 * 60 * 60 * 24);
+              return diffDays >= 0 ? diffDays : null;
+            })
+            .filter((d): d is number => d !== null);
+          const avgDuration = durations.length > 0
+            ? durations.reduce((a, b) => a + b, 0) / durations.length
+            : null;
           return (
-            <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <div className="rounded-xl border border-border bg-card p-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Vagas arquivadas</p>
                 <p className="mt-1 font-heading text-2xl font-bold text-foreground">{archivedJobs.length}</p>
@@ -490,11 +508,21 @@ const GestaoVagas = () => {
               <div className="rounded-xl border border-border bg-card p-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Total candidaturas</p>
                 <p className="mt-1 font-heading text-2xl font-bold text-foreground">{totalApps}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Média {avgApps.toFixed(1)}/vaga · {withCandidates} com candidatos</p>
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Média por vaga</p>
-                <p className="mt-1 font-heading text-2xl font-bold text-foreground">{avgApps.toFixed(1)}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{withCandidates} com candidatos</p>
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Contratados</p>
+                <p className="mt-1 font-heading text-2xl font-bold text-foreground">{totalHired}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{jobsWithHire} vaga{jobsWithHire === 1 ? "" : "s"} com contratação</p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Tempo médio</p>
+                <p className="mt-1 font-heading text-2xl font-bold text-foreground">
+                  {avgDuration !== null ? `${avgDuration.toFixed(0)}d` : "—"}
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Criação → arquivamento · Conv. {conversionRate.toFixed(1)}%
+                </p>
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Último arquivamento</p>

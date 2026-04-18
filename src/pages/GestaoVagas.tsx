@@ -778,13 +778,23 @@ const GestaoVagas = () => {
                 {deleteCandidateCount === null ? (
                   <p className="text-sm text-muted-foreground">Verificando candidaturas vinculadas...</p>
                 ) : deleteCandidateCount > 0 ? (
-                  <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
-                    <p className="font-medium text-destructive">
-                      ⚠️ {deleteCandidateCount} candidatura{deleteCandidateCount === 1 ? "" : "s"} será{deleteCandidateCount === 1 ? "" : "ão"} afetada{deleteCandidateCount === 1 ? "" : "s"}
-                    </p>
-                    <p className="mt-1 text-muted-foreground">
-                      Todos os dados de candidatos vinculados a esta vaga serão removidos do pipeline. Esta ação não pode ser desfeita.
-                    </p>
+                  <div className="space-y-2">
+                    <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
+                      <p className="font-medium text-destructive">
+                        ⚠️ {deleteCandidateCount} candidatura{deleteCandidateCount === 1 ? "" : "s"} será{deleteCandidateCount === 1 ? "" : "ão"} afetada{deleteCandidateCount === 1 ? "" : "s"}
+                      </p>
+                      <p className="mt-1 text-muted-foreground">
+                        Todos os dados de candidatos vinculados a esta vaga serão removidos do pipeline. Esta ação não pode ser desfeita.
+                      </p>
+                    </div>
+                    <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
+                      <p className="font-medium text-amber-800 dark:text-amber-200">
+                        💡 Recomendado: arquive em vez de excluir
+                      </p>
+                      <p className="mt-1 text-amber-700 dark:text-amber-300">
+                        Arquivar muda o status para "Fechada" e preserva o histórico de candidaturas para análise futura.
+                      </p>
+                    </div>
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">Nenhuma candidatura vinculada. A exclusão é segura.</p>

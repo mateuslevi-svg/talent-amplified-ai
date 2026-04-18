@@ -349,8 +349,57 @@ const ATSPipeline = () => {
     else if (scoreFilter === "<60") matchesScore = combined > 0 && combined < 60;
     else if (scoreFilter === "sem") matchesScore = combined === 0;
 
-    return matchesSearch && matchesScore;
+    const matchesJob = jobFilter === "todas" || a.job_id === jobFilter;
+
+    return matchesSearch && matchesScore && matchesJob;
   });
+
+  // Unique jobs available in current applications (for filter dropdown)
+  const availableJobs = (() => {
+    const map = new Map<string, string>();
+    applications.forEach((a) => map.set(a.job_id, a.job_title));
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  })();
+
+  const stageLabel = (id: string) => STAGES.find((s) => s.id === id)?.label ?? id;
+
+  const exportApplicationsCsv = () => {
+    if (filtered.length === 0) {
+      toast.error("Nenhuma candidatura para exportar com os filtros atuais");
+      return;
+    }
+    const escape = (v: unknown) => {
+      const s = v === null || v === undefined ? "" : String(v);
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const headers = ["Nome", "Email", "Vaga", "Score IA", "Score Avaliação", "Score Combinado", "Etapa atual", "Data da candidatura"];
+    const rows = filtered.map((a) => [
+      a.candidate_name,
+      a.candidate_email,
+      a.job_title,
+      a.ai_score ?? "",
+      a.assessment?.score_total ?? "",
+      getCombinedScore(a) || "",
+      stageLabel(a.stage),
+      new Date(a.created_at).toLocaleDateString("pt-BR"),
+    ]);
+    const csv = [headers, ...rows].map((r) => r.map(escape).join(",")).join("\n");
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const date = new Date().toISOString().slice(0, 10);
+    const jobSlug = jobFilter === "todas"
+      ? "todas-vagas"
+      : (availableJobs.find(([id]) => id === jobFilter)?.[1] || "vaga")
+          .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+    a.href = url;
+    a.download = `candidaturas-${jobSlug}-${date}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success(`${filtered.length} candidatura${filtered.length === 1 ? "" : "s"} exportada${filtered.length === 1 ? "" : "s"}`);
+  };
 
   const getStageCount = (stageId: string) => filtered.filter((a) => a.stage === stageId).length;
 

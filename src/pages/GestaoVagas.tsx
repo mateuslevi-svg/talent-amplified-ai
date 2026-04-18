@@ -73,8 +73,22 @@ const GestaoVagas = () => {
     return matchesSearch && matchesStatus && matchesArea && matchesContract && matchesJobType;
   });
 
-  const totalPages = Math.max(1, Math.ceil(filteredJobs.length / ITEMS_PER_PAGE));
-  const paginatedJobs = filteredJobs.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  const sortedJobs = [...filteredJobs].sort((a, b) => {
+    switch (sortBy) {
+      case "created_asc":
+        return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      case "applications_desc":
+        return (applicationCounts[b.id] || 0) - (applicationCounts[a.id] || 0);
+      case "applications_asc":
+        return (applicationCounts[a.id] || 0) - (applicationCounts[b.id] || 0);
+      case "created_desc":
+      default:
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    }
+  });
+
+  const totalPages = Math.max(1, Math.ceil(sortedJobs.length / ITEMS_PER_PAGE));
+  const paginatedJobs = sortedJobs.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   // Reset page when filters change
   const handleFilterChange = (setter: (v: string) => void) => (v: string) => {

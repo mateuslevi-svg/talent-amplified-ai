@@ -288,7 +288,39 @@ const GestaoVagas = () => {
     queryClient.invalidateQueries({ queryKey: ["published-jobs"] });
   };
 
-  const requestDeleteJob = async (job: Job) => {
+  const archiveJob = async (job: Job) => {
+    const { error } = await supabase
+      .from("jobs")
+      .update({
+        status: "fechada",
+        closed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", job.id);
+    if (error) { toast.error("Erro ao arquivar vaga"); return; }
+    toast.success("Vaga arquivada. Histórico de candidaturas preservado.");
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["company-jobs"] }),
+      queryClient.invalidateQueries({ queryKey: ["published-jobs"] }),
+    ]);
+  };
+
+  const unarchiveJob = async (job: Job) => {
+    const { error } = await supabase
+      .from("jobs")
+      .update({
+        status: "pausada",
+        closed_at: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", job.id);
+    if (error) { toast.error("Erro ao desarquivar vaga"); return; }
+    toast.success("Vaga desarquivada como Pausada. Republique quando desejar.");
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["company-jobs"] }),
+      queryClient.invalidateQueries({ queryKey: ["published-jobs"] }),
+    ]);
+  };
     setJobToDelete(job);
     setDeleteCandidateCount(null);
     const { count, error } = await supabase

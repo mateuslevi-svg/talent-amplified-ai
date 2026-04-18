@@ -142,6 +142,7 @@ const ATSPipeline = () => {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [scoreFilter, setScoreFilter] = useState<string>("todos");
+  const [jobFilter, setJobFilter] = useState<string>("todas");
 
   const { data: applications = [], isLoading } = useQuery({
     queryKey: ["ats-applications"],

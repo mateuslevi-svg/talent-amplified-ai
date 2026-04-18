@@ -543,6 +543,35 @@ const ATSPipeline = () => {
               {f.label}
             </button>
           ))}
+
+          {availableJobs.length > 0 && (
+            <div className="ml-2 flex items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Vaga:</span>
+              <Select value={jobFilter} onValueChange={setJobFilter}>
+                <SelectTrigger className="h-8 w-56 text-xs">
+                  <SelectValue placeholder="Todas as vagas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Todas as vagas</SelectItem>
+                  {availableJobs.map(([id, title]) => (
+                    <SelectItem key={id} value={id}>{title}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto h-8"
+            onClick={exportApplicationsCsv}
+            disabled={filtered.length === 0}
+            title="Exportar CSV das candidaturas filtradas"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Exportar CSV ({filtered.length})
+          </Button>
         </div>
 
         {/* Stats bar */}

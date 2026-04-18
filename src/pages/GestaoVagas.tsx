@@ -24,6 +24,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 import type { Tables } from "@/integrations/supabase/types";
@@ -51,6 +52,7 @@ const GestaoVagas = () => {
   const [filterContract, setFilterContract] = useState<string>("todos");
   const [filterJobType, setFilterJobType] = useState<string>("todos");
   const [sortBy, setSortBy] = useState<string>("created_desc");
+  const [activeTab, setActiveTab] = useState<"ativas" | "arquivadas">("ativas");
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
@@ -58,15 +60,21 @@ const GestaoVagas = () => {
   const jobIds = jobs.map((j) => j.id);
   const { data: applicationCounts = {} } = useJobApplicationCounts(jobIds);
 
-  // Derived filter options
-  const areas = [...new Set(jobs.map(j => j.area).filter(Boolean))] as string[];
+  // Split jobs by tab (archived = status 'fechada')
+  const archivedJobs = jobs.filter((j) => j.status === "fechada");
+  const activeTabJobs = jobs.filter((j) => j.status !== "fechada");
+  const tabJobs = activeTab === "arquivadas" ? archivedJobs : activeTabJobs;
 
-  const filteredJobs = jobs.filter((job) => {
+  // Derived filter options (scoped to current tab)
+  const areas = [...new Set(tabJobs.map(j => j.area).filter(Boolean))] as string[];
+
+  const filteredJobs = tabJobs.filter((job) => {
     const matchesSearch = !searchQuery ||
       job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (job.area || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (job.location || "").toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = filterStatus === "todos" || job.status === filterStatus;
+    // Status filter only applies to "ativas" tab
+    const matchesStatus = activeTab === "arquivadas" || filterStatus === "todos" || job.status === filterStatus;
     const matchesArea = filterArea === "todas" || job.area === filterArea;
     const matchesContract = filterContract === "todos" || job.contract_type === filterContract;
     const matchesJobType = filterJobType === "todos" || (job as any).job_type === filterJobType;
@@ -449,6 +457,55 @@ const GestaoVagas = () => {
           </div>
         )}
 
+        {/* Tabs: Ativas / Arquivadas */}
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => { setActiveTab(v as "ativas" | "arquivadas"); setCurrentPage(1); }}
+          className="mb-5"
+        >
+          <TabsList>
+            <TabsTrigger value="ativas">
+              Ativas <span className="ml-2 text-xs text-muted-foreground">({activeTabJobs.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="arquivadas">
+              <Archive className="mr-1.5 h-3.5 w-3.5" />
+              Arquivadas <span className="ml-2 text-xs text-muted-foreground">({archivedJobs.length})</span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {/* Archived metrics panel */}
+        {activeTab === "arquivadas" && archivedJobs.length > 0 && (() => {
+          const totalApps = archivedJobs.reduce((sum, j) => sum + (applicationCounts[j.id] ?? 0), 0);
+          const avgApps = archivedJobs.length > 0 ? totalApps / archivedJobs.length : 0;
+          const withCandidates = archivedJobs.filter((j) => (applicationCounts[j.id] ?? 0) > 0).length;
+          const closedDates = archivedJobs.map((j) => j.closed_at ? new Date(j.closed_at).getTime() : null).filter((t): t is number => t !== null);
+          const lastClosed = closedDates.length > 0 ? new Date(Math.max(...closedDates)) : null;
+          return (
+            <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Vagas arquivadas</p>
+                <p className="mt-1 font-heading text-2xl font-bold text-foreground">{archivedJobs.length}</p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Total candidaturas</p>
+                <p className="mt-1 font-heading text-2xl font-bold text-foreground">{totalApps}</p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Média por vaga</p>
+                <p className="mt-1 font-heading text-2xl font-bold text-foreground">{avgApps.toFixed(1)}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{withCandidates} com candidatos</p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Último arquivamento</p>
+                <p className="mt-1 font-heading text-base font-semibold text-foreground">
+                  {lastClosed ? lastClosed.toLocaleDateString("pt-BR") : "—"}
+                </p>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Filters */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
@@ -460,18 +517,19 @@ const GestaoVagas = () => {
               className="pl-9"
             />
           </div>
-          <Select value={filterStatus} onValueChange={handleFilterChange(setFilterStatus)}>
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todos">Todos os status</SelectItem>
-              <SelectItem value="rascunho">Rascunho</SelectItem>
-              <SelectItem value="publicada">Publicada</SelectItem>
-              <SelectItem value="pausada">Pausada</SelectItem>
-              <SelectItem value="fechada">Fechada</SelectItem>
-            </SelectContent>
-          </Select>
+          {activeTab === "ativas" && (
+            <Select value={filterStatus} onValueChange={handleFilterChange(setFilterStatus)}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos os status</SelectItem>
+                <SelectItem value="rascunho">Rascunho</SelectItem>
+                <SelectItem value="publicada">Publicada</SelectItem>
+                <SelectItem value="pausada">Pausada</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
           {areas.length > 0 && (
             <Select value={filterArea} onValueChange={handleFilterChange(setFilterArea)}>
               <SelectTrigger className="w-40">
@@ -524,10 +582,14 @@ const GestaoVagas = () => {
         ) : filteredJobs.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border py-16 text-center">
             <p className="font-heading text-base font-medium text-muted-foreground">
-              {jobs.length === 0 ? "Nenhuma vaga cadastrada" : "Nenhuma vaga encontrada com esses filtros"}
+              {activeTab === "arquivadas"
+                ? (archivedJobs.length === 0 ? "Nenhuma vaga arquivada" : "Nenhuma vaga arquivada com esses filtros")
+                : (activeTabJobs.length === 0 ? "Nenhuma vaga ativa" : "Nenhuma vaga encontrada com esses filtros")}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              {jobs.length === 0 ? "Crie sua primeira vaga clicando no botão acima." : "Tente ajustar os filtros."}
+              {activeTab === "arquivadas"
+                ? "Vagas arquivadas preservam o histórico de candidaturas."
+                : (activeTabJobs.length === 0 ? "Crie sua primeira vaga clicando no botão acima." : "Tente ajustar os filtros.")}
             </p>
           </div>
         ) : (

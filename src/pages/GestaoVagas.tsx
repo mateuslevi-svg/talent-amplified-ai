@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useCompanyJobs } from "@/hooks/useJobs";
+import { useCompanyJobs, useJobApplicationCounts } from "@/hooks/useJobs";
 import { useCompanyPlan } from "@/hooks/useCompanyPlan";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -50,8 +50,13 @@ const GestaoVagas = () => {
   const [filterArea, setFilterArea] = useState<string>("todas");
   const [filterContract, setFilterContract] = useState<string>("todos");
   const [filterJobType, setFilterJobType] = useState<string>("todos");
+  const [sortBy, setSortBy] = useState<string>("created_desc");
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
+
+  // Application counts per job
+  const jobIds = jobs.map((j) => j.id);
+  const { data: applicationCounts = {} } = useJobApplicationCounts(jobIds);
 
   // Derived filter options
   const areas = [...new Set(jobs.map(j => j.area).filter(Boolean))] as string[];
@@ -68,8 +73,22 @@ const GestaoVagas = () => {
     return matchesSearch && matchesStatus && matchesArea && matchesContract && matchesJobType;
   });
 
-  const totalPages = Math.max(1, Math.ceil(filteredJobs.length / ITEMS_PER_PAGE));
-  const paginatedJobs = filteredJobs.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  const sortedJobs = [...filteredJobs].sort((a, b) => {
+    switch (sortBy) {
+      case "created_asc":
+        return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      case "applications_desc":
+        return (applicationCounts[b.id] || 0) - (applicationCounts[a.id] || 0);
+      case "applications_asc":
+        return (applicationCounts[a.id] || 0) - (applicationCounts[b.id] || 0);
+      case "created_desc":
+      default:
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    }
+  });
+
+  const totalPages = Math.max(1, Math.ceil(sortedJobs.length / ITEMS_PER_PAGE));
+  const paginatedJobs = sortedJobs.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   // Reset page when filters change
   const handleFilterChange = (setter: (v: string) => void) => (v: string) => {
@@ -416,6 +435,17 @@ const GestaoVagas = () => {
               <SelectItem value="banco_talentos">Banco de Talentos</SelectItem>
             </SelectContent>
           </Select>
+          <Select value={sortBy} onValueChange={(v) => { setSortBy(v); setCurrentPage(1); }}>
+            <SelectTrigger className="w-52">
+              <SelectValue placeholder="Ordenar por" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="created_desc">Mais recentes</SelectItem>
+              <SelectItem value="created_asc">Mais antigas</SelectItem>
+              <SelectItem value="applications_desc">Mais candidaturas</SelectItem>
+              <SelectItem value="applications_asc">Menos candidaturas</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {isLoading ? (
@@ -450,6 +480,12 @@ const GestaoVagas = () => {
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {job.area && `${job.area} · `}{job.location || "Sem localização"}{job.is_remote ? " · Remoto" : ""}
+                      {" · "}
+                      <span className="font-medium text-foreground">
+                        {applicationCounts[job.id] ?? 0} candidatura{(applicationCounts[job.id] ?? 0) === 1 ? "" : "s"}
+                      </span>
+                      {" · Criada em "}
+                      {new Date(job.created_at).toLocaleDateString("pt-BR")}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">

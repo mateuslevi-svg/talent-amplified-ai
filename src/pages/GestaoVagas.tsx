@@ -804,6 +804,21 @@ const GestaoVagas = () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            {deleteCandidateCount !== null && deleteCandidateCount > 0 && (
+              <Button
+                variant="outline"
+                disabled={deleting}
+                onClick={async () => {
+                  if (!jobToDelete) return;
+                  await archiveJob(jobToDelete);
+                  setJobToDelete(null);
+                  setDeleteCandidateCount(null);
+                }}
+              >
+                <Archive className="mr-2 h-4 w-4" />
+                Arquivar
+              </Button>
+            )}
             <AlertDialogAction
               onClick={(e) => { e.preventDefault(); confirmDeleteJob(); }}
               disabled={deleting || deleteCandidateCount === null}

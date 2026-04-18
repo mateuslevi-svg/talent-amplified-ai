@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy } from "lucide-react";
+import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy, Archive, ArchiveRestore } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyJobs, useJobApplicationCounts } from "@/hooks/useJobs";
@@ -288,6 +288,40 @@ const GestaoVagas = () => {
     queryClient.invalidateQueries({ queryKey: ["published-jobs"] });
   };
 
+  const archiveJob = async (job: Job) => {
+    const { error } = await supabase
+      .from("jobs")
+      .update({
+        status: "fechada",
+        closed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", job.id);
+    if (error) { toast.error("Erro ao arquivar vaga"); return; }
+    toast.success("Vaga arquivada. Histórico de candidaturas preservado.");
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["company-jobs"] }),
+      queryClient.invalidateQueries({ queryKey: ["published-jobs"] }),
+    ]);
+  };
+
+  const unarchiveJob = async (job: Job) => {
+    const { error } = await supabase
+      .from("jobs")
+      .update({
+        status: "pausada",
+        closed_at: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", job.id);
+    if (error) { toast.error("Erro ao desarquivar vaga"); return; }
+    toast.success("Vaga desarquivada como Pausada. Republique quando desejar.");
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["company-jobs"] }),
+      queryClient.invalidateQueries({ queryKey: ["published-jobs"] }),
+    ]);
+  };
+
   const requestDeleteJob = async (job: Job) => {
     setJobToDelete(job);
     setDeleteCandidateCount(null);
@@ -518,6 +552,15 @@ const GestaoVagas = () => {
                     <Button variant="ghost" size="icon" onClick={() => openDuplicateDialog(job)} title="Duplicar vaga">
                       <Copy className="h-4 w-4" />
                     </Button>
+                    {job.status === "fechada" ? (
+                      <Button variant="ghost" size="icon" onClick={() => unarchiveJob(job)} title="Desarquivar vaga">
+                        <ArchiveRestore className="h-4 w-4" />
+                      </Button>
+                    ) : (
+                      <Button variant="ghost" size="icon" onClick={() => archiveJob(job)} title="Arquivar vaga (preserva candidaturas)">
+                        <Archive className="h-4 w-4" />
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" onClick={() => requestDeleteJob(job)} title="Excluir">
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
@@ -735,13 +778,23 @@ const GestaoVagas = () => {
                 {deleteCandidateCount === null ? (
                   <p className="text-sm text-muted-foreground">Verificando candidaturas vinculadas...</p>
                 ) : deleteCandidateCount > 0 ? (
-                  <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
-                    <p className="font-medium text-destructive">
-                      ⚠️ {deleteCandidateCount} candidatura{deleteCandidateCount === 1 ? "" : "s"} será{deleteCandidateCount === 1 ? "" : "ão"} afetada{deleteCandidateCount === 1 ? "" : "s"}
-                    </p>
-                    <p className="mt-1 text-muted-foreground">
-                      Todos os dados de candidatos vinculados a esta vaga serão removidos do pipeline. Esta ação não pode ser desfeita.
-                    </p>
+                  <div className="space-y-2">
+                    <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
+                      <p className="font-medium text-destructive">
+                        ⚠️ {deleteCandidateCount} candidatura{deleteCandidateCount === 1 ? "" : "s"} será{deleteCandidateCount === 1 ? "" : "ão"} afetada{deleteCandidateCount === 1 ? "" : "s"}
+                      </p>
+                      <p className="mt-1 text-muted-foreground">
+                        Todos os dados de candidatos vinculados a esta vaga serão removidos do pipeline. Esta ação não pode ser desfeita.
+                      </p>
+                    </div>
+                    <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
+                      <p className="font-medium text-amber-800 dark:text-amber-200">
+                        💡 Recomendado: arquive em vez de excluir
+                      </p>
+                      <p className="mt-1 text-amber-700 dark:text-amber-300">
+                        Arquivar muda o status para "Fechada" e preserva o histórico de candidaturas para análise futura.
+                      </p>
+                    </div>
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">Nenhuma candidatura vinculada. A exclusão é segura.</p>
@@ -751,6 +804,21 @@ const GestaoVagas = () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            {deleteCandidateCount !== null && deleteCandidateCount > 0 && (
+              <Button
+                variant="outline"
+                disabled={deleting}
+                onClick={async () => {
+                  if (!jobToDelete) return;
+                  await archiveJob(jobToDelete);
+                  setJobToDelete(null);
+                  setDeleteCandidateCount(null);
+                }}
+              >
+                <Archive className="mr-2 h-4 w-4" />
+                Arquivar
+              </Button>
+            )}
             <AlertDialogAction
               onClick={(e) => { e.preventDefault(); confirmDeleteJob(); }}
               disabled={deleting || deleteCandidateCount === null}

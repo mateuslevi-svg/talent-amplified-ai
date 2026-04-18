@@ -414,6 +414,10 @@ const GestaoVagas = () => {
             <Plus className="mr-2 h-4 w-4" />
             Nova Vaga
           </Button>
+          <Button variant="outline" onClick={exportCsv} disabled={sortedJobs.length === 0}>
+            <Download className="mr-2 h-4 w-4" />
+            Exportar CSV
+          </Button>
         </div>
 
         {/* Plan limits banner */}

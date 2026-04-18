@@ -552,6 +552,15 @@ const GestaoVagas = () => {
                     <Button variant="ghost" size="icon" onClick={() => openDuplicateDialog(job)} title="Duplicar vaga">
                       <Copy className="h-4 w-4" />
                     </Button>
+                    {job.status === "fechada" ? (
+                      <Button variant="ghost" size="icon" onClick={() => unarchiveJob(job)} title="Desarquivar vaga">
+                        <ArchiveRestore className="h-4 w-4" />
+                      </Button>
+                    ) : (
+                      <Button variant="ghost" size="icon" onClick={() => archiveJob(job)} title="Arquivar vaga (preserva candidaturas)">
+                        <Archive className="h-4 w-4" />
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" onClick={() => requestDeleteJob(job)} title="Excluir">
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>

@@ -59,6 +59,8 @@ const GestaoVagas = () => {
   // Application counts per job
   const jobIds = jobs.map((j) => j.id);
   const { data: applicationCounts = {} } = useJobApplicationCounts(jobIds);
+  const archivedJobIds = jobs.filter((j) => j.status === "fechada").map((j) => j.id);
+  const { data: hiredCounts = {} } = useJobHiredCounts(archivedJobIds);
 
   // Split jobs by tab (archived = status 'fechada')
   const archivedJobs = jobs.filter((j) => j.status === "fechada");

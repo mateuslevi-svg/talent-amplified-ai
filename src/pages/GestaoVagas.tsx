@@ -40,6 +40,9 @@ const GestaoVagas = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [saving, setSaving] = useState(false);
+  const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
+  const [deleteCandidateCount, setDeleteCandidateCount] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Filter state
   const [searchQuery, setSearchQuery] = useState("");

@@ -269,12 +269,33 @@ const GestaoVagas = () => {
     queryClient.invalidateQueries({ queryKey: ["published-jobs"] });
   };
 
-  const deleteJob = async (id: string) => {
-    if (!confirm("Tem certeza que deseja excluir esta vaga?")) return;
-    const { error, count } = await supabase.from("jobs").delete({ count: "exact" }).eq("id", id);
+  const requestDeleteJob = async (job: Job) => {
+    setJobToDelete(job);
+    setDeleteCandidateCount(null);
+    const { count, error } = await supabase
+      .from("applications")
+      .select("id", { count: "exact", head: true })
+      .eq("job_id", job.id);
+    if (error) {
+      setDeleteCandidateCount(0);
+    } else {
+      setDeleteCandidateCount(count ?? 0);
+    }
+  };
+
+  const confirmDeleteJob = async () => {
+    if (!jobToDelete) return;
+    setDeleting(true);
+    const { error, count } = await supabase
+      .from("jobs")
+      .delete({ count: "exact" })
+      .eq("id", jobToDelete.id);
+    setDeleting(false);
     if (error) { toast.error("Erro ao excluir: " + error.message); return; }
     if (count === 0) { toast.error("Não foi possível excluir a vaga. Verifique suas permissões."); return; }
     toast.success("Vaga excluída");
+    setJobToDelete(null);
+    setDeleteCandidateCount(null);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["company-jobs"] }),
       queryClient.invalidateQueries({ queryKey: ["published-jobs"] }),

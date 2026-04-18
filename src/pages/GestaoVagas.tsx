@@ -52,6 +52,7 @@ const GestaoVagas = () => {
   const [filterContract, setFilterContract] = useState<string>("todos");
   const [filterJobType, setFilterJobType] = useState<string>("todos");
   const [sortBy, setSortBy] = useState<string>("created_desc");
+  const [activeTab, setActiveTab] = useState<"ativas" | "arquivadas">("ativas");
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
@@ -59,15 +60,21 @@ const GestaoVagas = () => {
   const jobIds = jobs.map((j) => j.id);
   const { data: applicationCounts = {} } = useJobApplicationCounts(jobIds);
 
-  // Derived filter options
-  const areas = [...new Set(jobs.map(j => j.area).filter(Boolean))] as string[];
+  // Split jobs by tab (archived = status 'fechada')
+  const archivedJobs = jobs.filter((j) => j.status === "fechada");
+  const activeTabJobs = jobs.filter((j) => j.status !== "fechada");
+  const tabJobs = activeTab === "arquivadas" ? archivedJobs : activeTabJobs;
 
-  const filteredJobs = jobs.filter((job) => {
+  // Derived filter options (scoped to current tab)
+  const areas = [...new Set(tabJobs.map(j => j.area).filter(Boolean))] as string[];
+
+  const filteredJobs = tabJobs.filter((job) => {
     const matchesSearch = !searchQuery ||
       job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (job.area || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (job.location || "").toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = filterStatus === "todos" || job.status === filterStatus;
+    // Status filter only applies to "ativas" tab
+    const matchesStatus = activeTab === "arquivadas" || filterStatus === "todos" || job.status === filterStatus;
     const matchesArea = filterArea === "todas" || job.area === filterArea;
     const matchesContract = filterContract === "todos" || job.contract_type === filterContract;
     const matchesJobType = filterJobType === "todos" || (job as any).job_type === filterJobType;

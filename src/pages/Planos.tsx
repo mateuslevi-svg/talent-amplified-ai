@@ -440,19 +440,31 @@ const Planos = () => {
             </div>
           ) : (
             <>
+          {(() => {
+            const planOrder = { starter: 0, growth: 1, enterprise: 2 } as const;
+            const isUpgradeMode = isEmpresa && (subscription.plan === "starter" || subscription.plan === "growth") && subscription.subscription_active;
+            const currentRank = isUpgradeMode ? planOrder[subscription.plan as "starter" | "growth"] : -1;
+            const visiblePlans = isUpgradeMode
+              ? PLANS.filter((p) => planOrder[p.key] > currentRank)
+              : PLANS;
+            const gridCols = visiblePlans.length === 1 ? "lg:grid-cols-1 max-w-md" : visiblePlans.length === 2 ? "lg:grid-cols-2 max-w-3xl" : "lg:grid-cols-3 max-w-5xl";
+            return (
+              <>
           <div className="mx-auto max-w-2xl text-center">
             <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
               <h2 className="font-heading text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">
-                Escolha o plano ideal para sua empresa
+                {isUpgradeMode ? "Faça upgrade do seu plano" : "Escolha o plano ideal para sua empresa"}
               </h2>
               <p className="mt-4 text-muted-foreground">
-                Comece simples e evolua conforme sua operação cresce.
+                {isUpgradeMode
+                  ? `Você está no plano ${subscription.plan === "starter" ? "Starter" : "Growth"}. Veja as opções disponíveis para evoluir sua operação.`
+                  : "Comece simples e evolua conforme sua operação cresce."}
               </p>
             </motion.div>
           </div>
 
-          <div className="mx-auto mt-14 grid max-w-5xl gap-6 lg:grid-cols-3">
-            {PLANS.map((plan, i) => {
+          <div className={`mx-auto mt-14 grid gap-6 ${gridCols}`}>
+            {visiblePlans.map((plan, i) => {
               const isCurrent = isEmpresa && subscription.plan === plan.key;
               return (
                 <motion.div

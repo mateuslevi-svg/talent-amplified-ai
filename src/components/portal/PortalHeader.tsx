@@ -40,7 +40,9 @@ const PortalHeader = () => {
         {/* Desktop Nav */}
         <nav className="hidden items-center gap-6 md:flex">
           <Link to="/" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Vagas</Link>
-          <Link to="/planos" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Planos</Link>
+          {!hidePlanosLink && (
+            <Link to="/planos" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Planos</Link>
+          )}
           <Link to="/sobre" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Sobre</Link>
           {showRoleNav && isEmpresa && (
             <>
@@ -102,7 +104,9 @@ const PortalHeader = () => {
         <div className="border-t border-border bg-background p-4 md:hidden">
           <nav className="flex flex-col gap-3">
             <Link to="/" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Vagas</Link>
-            <Link to="/planos" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Planos</Link>
+            {!hidePlanosLink && (
+              <Link to="/planos" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Planos</Link>
+            )}
             <Link to="/sobre" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Sobre</Link>
             {showRoleNav && isEmpresa && (
               <>

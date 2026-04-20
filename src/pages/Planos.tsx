@@ -405,6 +405,41 @@ const Planos = () => {
       {/* ─── PRICING CARDS ─── */}
       <section id="planos" className="scroll-mt-20 border-y border-border bg-secondary/40 py-16 md:py-24">
         <div className="container">
+          {isEmpresa && subscription.plan === "enterprise" && subscription.subscription_active ? (
+            <div className="mx-auto max-w-2xl text-center">
+              <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+                <div className="mx-auto mb-6 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
+                  <CheckCircle2 className="h-7 w-7 text-primary" />
+                </div>
+                <h2 className="font-heading text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">
+                  Você já está no plano Enterprise
+                </h2>
+                <p className="mt-4 text-muted-foreground">
+                  Sua empresa possui o plano mais completo do Amplify Talentos com todos os recursos liberados.
+                  Para ajustes ou expansões, fale com seu especialista dedicado.
+                </p>
+                <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+                  <Link
+                    to="/minha-assinatura"
+                    className="inline-flex h-12 items-center justify-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground shadow-lg transition-all hover:bg-primary/90 hover:shadow-xl hover:-translate-y-0.5"
+                  >
+                    Gerenciar assinatura
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Link>
+                  <a
+                    href="https://wa.me/5500000000000?text=Olá! Sou cliente Enterprise do Amplify Talentos e preciso de suporte"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-12 items-center justify-center rounded-xl border-2 border-primary px-8 text-sm font-bold text-primary transition-all hover:bg-primary hover:text-primary-foreground"
+                  >
+                    <MessageCircle className="mr-2 h-4 w-4" />
+                    Falar com especialista
+                  </a>
+                </div>
+              </motion.div>
+            </div>
+          ) : (
+            <>
           <div className="mx-auto max-w-2xl text-center">
             <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
               <h2 className="font-heading text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">
@@ -539,6 +574,8 @@ const Planos = () => {
             Todos os planos incluem segurança com dados isolados por empresa, SSL e backups automáticos.
             Preços em Reais (BRL). Cobrança mensal recorrente.
           </p>
+            </>
+          )}
         </div>
       </section>
 

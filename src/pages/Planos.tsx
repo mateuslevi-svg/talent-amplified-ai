@@ -594,6 +594,115 @@ const Planos = () => {
         </div>
       </section>
 
+      {/* ─── UPGRADE COMPARISON ─── */}
+      {isEmpresa && subscription.subscription_active && (subscription.plan === "starter" || subscription.plan === "growth") && (() => {
+        const PLAN_LIMITS: Record<"starter" | "growth" | "enterprise", { name: string; vagas: string; usuarios: string; ai: string; extras: string[] }> = {
+          starter: { name: "Starter", vagas: "3 vagas ativas", usuarios: "2 usuários", ai: "10 análises IA/mês", extras: ["Pipeline básico", "Cadastro de candidatos"] },
+          growth: { name: "Growth", vagas: "10 vagas ativas", usuarios: "5 usuários", ai: "100 análises IA/mês", extras: ["Pipeline completo", "Score inteligente de candidatos", "Análise IA avançada", "Suporte prioritário"] },
+          enterprise: { name: "Enterprise", vagas: "Vagas ilimitadas", usuarios: "Usuários ampliados", ai: "IA avançada sem limite", extras: ["Dashboard executivo", "Fluxos personalizados", "Onboarding assistido", "Suporte dedicado"] },
+        };
+        const currentKey = subscription.plan as "starter" | "growth";
+        const targetKey = currentKey === "starter" ? "growth" : "enterprise";
+        const current = PLAN_LIMITS[currentKey];
+        const target = PLAN_LIMITS[targetKey];
+        const rows = [
+          { label: "Vagas ativas", from: current.vagas, to: target.vagas },
+          { label: "Usuários", from: current.usuarios, to: target.usuarios },
+          { label: "Análises de IA", from: current.ai, to: target.ai },
+        ];
+        return (
+          <section className="container py-16 md:py-24">
+            <div className="mx-auto max-w-3xl text-center">
+              <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+                <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Veja o que você ganha no upgrade
+                </div>
+                <h2 className="font-heading text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">
+                  De {current.name} para {target.name}
+                </h2>
+                <p className="mt-4 text-muted-foreground">
+                  Compare lado a lado e descubra exatamente os benefícios extras incluídos no novo plano.
+                </p>
+              </motion.div>
+            </div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="mx-auto mt-12 max-w-4xl overflow-hidden rounded-2xl border border-border bg-card shadow-lg"
+            >
+              <div className="grid grid-cols-3 border-b border-border bg-secondary/40">
+                <div className="p-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recurso</div>
+                <div className="border-l border-border p-4 text-center">
+                  <p className="text-xs font-medium text-muted-foreground">Seu plano atual</p>
+                  <p className="mt-0.5 font-heading text-base font-bold text-foreground">{current.name}</p>
+                </div>
+                <div className="border-l border-border bg-primary/5 p-4 text-center">
+                  <p className="text-xs font-medium text-primary">Upgrade recomendado</p>
+                  <p className="mt-0.5 font-heading text-base font-bold text-primary">{target.name}</p>
+                </div>
+              </div>
+
+              {rows.map((r) => (
+                <div key={r.label} className="grid grid-cols-3 border-b border-border">
+                  <div className="flex items-center p-4 text-sm font-medium text-foreground">{r.label}</div>
+                  <div className="flex items-center justify-center border-l border-border p-4 text-center text-sm text-muted-foreground">{r.from}</div>
+                  <div className="flex items-center justify-center gap-2 border-l border-border bg-primary/5 p-4 text-center text-sm font-semibold text-foreground">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                    {r.to}
+                  </div>
+                </div>
+              ))}
+
+              <div className="grid grid-cols-3">
+                <div className="p-4 text-sm font-medium text-foreground">Recursos extras inclusos</div>
+                <div className="border-l border-border p-4">
+                  <ul className="space-y-2">
+                    {current.extras.map((e) => (
+                      <li key={e} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                        <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground/50" />
+                        {e}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="border-l border-border bg-primary/5 p-4">
+                  <ul className="space-y-2">
+                    {current.extras.map((e) => (
+                      <li key={`inh-${e}`} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                        <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-primary/60" />
+                        {e}
+                      </li>
+                    ))}
+                    {target.extras.map((e) => (
+                      <li key={`new-${e}`} className="flex items-start gap-1.5 text-xs font-semibold text-foreground">
+                        <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-primary" />
+                        <span className="flex-1">{e}</span>
+                        <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+                          Novo
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <div className="border-t border-border bg-secondary/30 p-5 text-center">
+                <a
+                  href="#planos"
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-6 text-sm font-bold text-primary-foreground shadow-md transition-all hover:bg-primary/90 hover:shadow-lg hover:-translate-y-0.5"
+                >
+                  Ver opções de upgrade
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+              </div>
+            </motion.div>
+          </section>
+        );
+      })()}
+
       {/* ─── AI DIFFERENTIALS ─── */}
       <section className="container py-16 md:py-24">
         <div className="grid items-center gap-12 lg:grid-cols-2">

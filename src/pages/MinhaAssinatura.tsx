@@ -143,6 +143,48 @@ const MinhaAssinatura = () => {
           </motion.div>
         )}
 
+        {/* Upgrade CTA — Starter / Growth */}
+        {(subscription.plan === "starter" || subscription.plan === "growth") &&
+          subscription.subscription_active &&
+          !isTrialing && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-6 overflow-hidden rounded-xl border border-primary/30 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-5 shadow-sm"
+            >
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15">
+                    {subscription.plan === "starter" ? (
+                      <Zap className="h-5 w-5 text-primary" />
+                    ) : (
+                      <Crown className="h-5 w-5 text-amber-500" />
+                    )}
+                  </div>
+                  <div>
+                    <p className="font-heading text-base font-bold text-foreground">
+                      {subscription.plan === "starter"
+                        ? "Desbloqueie mais vagas, usuários e IA com o Growth"
+                        : "Leve sua operação ao próximo nível com o Enterprise"}
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {subscription.plan === "starter"
+                        ? "Pipeline completo, score inteligente e suporte prioritário."
+                        : "Vagas ilimitadas, IA avançada, dashboard executivo e suporte dedicado."}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to="/planos"
+                  className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-6 text-sm font-bold text-primary-foreground shadow-md transition-all hover:bg-primary/90 hover:shadow-lg hover:-translate-y-0.5"
+                >
+                  Fazer upgrade
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </motion.div>
+          )}
+
         {/* Current Plan Card */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}

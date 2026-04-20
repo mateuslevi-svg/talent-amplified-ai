@@ -574,6 +574,8 @@ const Planos = () => {
             Todos os planos incluem segurança com dados isolados por empresa, SSL e backups automáticos.
             Preços em Reais (BRL). Cobrança mensal recorrente.
           </p>
+            </>
+          )}
         </div>
       </section>
 

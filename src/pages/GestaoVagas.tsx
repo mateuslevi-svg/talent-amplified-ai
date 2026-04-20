@@ -929,6 +929,53 @@ const GestaoVagas = () => {
         </DialogContent>
       </Dialog>
 
+      {/* Pause confirmation dialog */}
+      <AlertDialog
+        open={!!jobToPause}
+        onOpenChange={(open) => {
+          if (!open && !pausing) {
+            setJobToPause(null);
+            setPauseActiveCount(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Pausar vaga?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <p>
+                  A vaga <strong className="text-foreground">"{jobToPause?.title}"</strong> deixará de aparecer no portal público e não receberá novas candidaturas até ser republicada.
+                </p>
+                {pauseActiveCount === null ? (
+                  <p className="text-sm text-muted-foreground">Verificando candidaturas em andamento...</p>
+                ) : pauseActiveCount > 0 ? (
+                  <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
+                    <p className="font-medium text-amber-800 dark:text-amber-200">
+                      ⚠️ {pauseActiveCount} candidatura{pauseActiveCount === 1 ? "" : "s"} em andamento
+                    </p>
+                    <p className="mt-1 text-amber-700 dark:text-amber-300">
+                      Candidatos ativos no pipeline (fora de Reprovado e Contratado) continuarão visíveis e podem ser movidos normalmente. Apenas a recepção de novas candidaturas será interrompida.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Nenhuma candidatura em andamento. A pausa não afeta candidatos ativos.</p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pausing}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); confirmPauseJob(); }}
+              disabled={pausing || pauseActiveCount === null}
+            >
+              {pausing ? "Pausando..." : "Pausar vaga"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* Delete confirmation dialog */}
       <AlertDialog
         open={!!jobToDelete}

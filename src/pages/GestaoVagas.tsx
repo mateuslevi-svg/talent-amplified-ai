@@ -286,19 +286,49 @@ const GestaoVagas = () => {
   };
 
   const togglePublish = async (job: Job) => {
-    const newStatus = job.status === "publicada" ? "pausada" : "publicada";
+    // Pausing a published job requires confirmation
+    if (job.status === "publicada") {
+      setJobToPause(job);
+      setPauseActiveCount(null);
+      const { count, error } = await supabase
+        .from("applications")
+        .select("id", { count: "exact", head: true })
+        .eq("job_id", job.id)
+        .not("stage", "in", "(reprovado,contratado)");
+      setPauseActiveCount(error ? 0 : count ?? 0);
+      return;
+    }
+    // Publishing (from rascunho/pausada) — direct action
     const { error } = await supabase
       .from("jobs")
       .update({
-        status: newStatus,
-        published_at: newStatus === "publicada" ? new Date().toISOString() : job.published_at,
+        status: "publicada",
+        published_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
       .eq("id", job.id);
-    if (error) { toast.error("Erro ao atualizar status"); return; }
-    toast.success(newStatus === "publicada" ? "Vaga publicada!" : "Vaga pausada");
+    if (error) { toast.error("Erro ao publicar vaga"); return; }
+    toast.success("Vaga publicada!");
     queryClient.invalidateQueries({ queryKey: ["company-jobs"] });
     queryClient.invalidateQueries({ queryKey: ["published-jobs"] });
+  };
+
+  const confirmPauseJob = async () => {
+    if (!jobToPause) return;
+    setPausing(true);
+    const { error } = await supabase
+      .from("jobs")
+      .update({ status: "pausada", updated_at: new Date().toISOString() })
+      .eq("id", jobToPause.id);
+    setPausing(false);
+    if (error) { toast.error("Erro ao pausar vaga"); return; }
+    toast.success("Vaga pausada. Candidaturas em andamento foram preservadas.");
+    setJobToPause(null);
+    setPauseActiveCount(null);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["company-jobs"] }),
+      queryClient.invalidateQueries({ queryKey: ["published-jobs"] }),
+    ]);
   };
 
   const archiveJob = async (job: Job) => {

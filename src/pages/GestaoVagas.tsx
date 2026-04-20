@@ -44,6 +44,9 @@ const GestaoVagas = () => {
   const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
   const [deleteCandidateCount, setDeleteCandidateCount] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [jobToPause, setJobToPause] = useState<Job | null>(null);
+  const [pauseActiveCount, setPauseActiveCount] = useState<number | null>(null);
+  const [pausing, setPausing] = useState(false);
 
   // Filter state
   const [searchQuery, setSearchQuery] = useState("");

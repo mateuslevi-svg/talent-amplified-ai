@@ -670,9 +670,22 @@ const GestaoVagas = () => {
                     >
                       <Link2 className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => togglePublish(job)} title={job.status === "publicada" ? "Pausar" : "Publicar"}>
-                      {job.status === "publicada" ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </Button>
+                    {job.status === "publicada" ? (
+                      <Button variant="ghost" size="icon" onClick={() => togglePublish(job)} title="Pausar vaga">
+                        <EyeOff className="h-4 w-4" />
+                      </Button>
+                    ) : job.status !== "fechada" ? (
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={() => togglePublish(job)}
+                        title="Publicar vaga"
+                        className="h-8 gap-1.5 px-2.5"
+                      >
+                        <Eye className="h-4 w-4" />
+                        <span className="text-xs font-medium">Publicar</span>
+                      </Button>
+                    ) : null}
                     <Button variant="ghost" size="icon" onClick={() => openEditDialog(job)} title="Editar">
                       <Pencil className="h-4 w-4" />
                     </Button>

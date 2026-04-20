@@ -44,6 +44,9 @@ const GestaoVagas = () => {
   const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
   const [deleteCandidateCount, setDeleteCandidateCount] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [jobToPause, setJobToPause] = useState<Job | null>(null);
+  const [pauseActiveCount, setPauseActiveCount] = useState<number | null>(null);
+  const [pausing, setPausing] = useState(false);
 
   // Filter state
   const [searchQuery, setSearchQuery] = useState("");
@@ -283,19 +286,49 @@ const GestaoVagas = () => {
   };
 
   const togglePublish = async (job: Job) => {
-    const newStatus = job.status === "publicada" ? "pausada" : "publicada";
+    // Pausing a published job requires confirmation
+    if (job.status === "publicada") {
+      setJobToPause(job);
+      setPauseActiveCount(null);
+      const { count, error } = await supabase
+        .from("applications")
+        .select("id", { count: "exact", head: true })
+        .eq("job_id", job.id)
+        .not("stage", "in", "(reprovado,contratado)");
+      setPauseActiveCount(error ? 0 : count ?? 0);
+      return;
+    }
+    // Publishing (from rascunho/pausada) — direct action
     const { error } = await supabase
       .from("jobs")
       .update({
-        status: newStatus,
-        published_at: newStatus === "publicada" ? new Date().toISOString() : job.published_at,
+        status: "publicada",
+        published_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
       .eq("id", job.id);
-    if (error) { toast.error("Erro ao atualizar status"); return; }
-    toast.success(newStatus === "publicada" ? "Vaga publicada!" : "Vaga pausada");
+    if (error) { toast.error("Erro ao publicar vaga"); return; }
+    toast.success("Vaga publicada!");
     queryClient.invalidateQueries({ queryKey: ["company-jobs"] });
     queryClient.invalidateQueries({ queryKey: ["published-jobs"] });
+  };
+
+  const confirmPauseJob = async () => {
+    if (!jobToPause) return;
+    setPausing(true);
+    const { error } = await supabase
+      .from("jobs")
+      .update({ status: "pausada", updated_at: new Date().toISOString() })
+      .eq("id", jobToPause.id);
+    setPausing(false);
+    if (error) { toast.error("Erro ao pausar vaga"); return; }
+    toast.success("Vaga pausada. Candidaturas em andamento foram preservadas.");
+    setJobToPause(null);
+    setPauseActiveCount(null);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["company-jobs"] }),
+      queryClient.invalidateQueries({ queryKey: ["published-jobs"] }),
+    ]);
   };
 
   const archiveJob = async (job: Job) => {
@@ -895,6 +928,53 @@ const GestaoVagas = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Pause confirmation dialog */}
+      <AlertDialog
+        open={!!jobToPause}
+        onOpenChange={(open) => {
+          if (!open && !pausing) {
+            setJobToPause(null);
+            setPauseActiveCount(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Pausar vaga?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <p>
+                  A vaga <strong className="text-foreground">"{jobToPause?.title}"</strong> deixará de aparecer no portal público e não receberá novas candidaturas até ser republicada.
+                </p>
+                {pauseActiveCount === null ? (
+                  <p className="text-sm text-muted-foreground">Verificando candidaturas em andamento...</p>
+                ) : pauseActiveCount > 0 ? (
+                  <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
+                    <p className="font-medium text-amber-800 dark:text-amber-200">
+                      ⚠️ {pauseActiveCount} candidatura{pauseActiveCount === 1 ? "" : "s"} em andamento
+                    </p>
+                    <p className="mt-1 text-amber-700 dark:text-amber-300">
+                      Candidatos ativos no pipeline (fora de Reprovado e Contratado) continuarão visíveis e podem ser movidos normalmente. Apenas a recepção de novas candidaturas será interrompida.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Nenhuma candidatura em andamento. A pausa não afeta candidatos ativos.</p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pausing}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); confirmPauseJob(); }}
+              disabled={pausing || pauseActiveCount === null}
+            >
+              {pausing ? "Pausando..." : "Pausar vaga"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Delete confirmation dialog */}
       <AlertDialog

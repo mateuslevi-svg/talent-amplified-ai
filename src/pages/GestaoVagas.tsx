@@ -680,7 +680,7 @@ const GestaoVagas = () => {
                         size="sm"
                         onClick={() => togglePublish(job)}
                         title="Publicar vaga"
-                        className="h-8 gap-1.5 bg-emerald-600 px-2.5 text-white hover:bg-emerald-700"
+                        className="h-8 gap-1.5 px-2.5"
                       >
                         <Eye className="h-4 w-4" />
                         <span className="text-xs font-medium">Publicar</span>

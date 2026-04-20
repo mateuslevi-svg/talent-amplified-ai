@@ -6,13 +6,15 @@ import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/NotificationBell";
 
 const PortalHeader = () => {
-  const { user, isEmpresa, isCandidato, isSuperAdmin, loading, initialized, signOut } = useAuth();
+  const { user, isEmpresa, isCandidato, isSuperAdmin, loading, initialized, signOut, subscription } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isLoggedIn = !!user;
   // Only show role-specific nav items once auth is fully resolved
   const showRoleNav = initialized && !loading;
+  // Hide public "Planos" link for active Enterprise customers
+  const hidePlanosLink = isEmpresa && subscription.plan === "enterprise" && subscription.subscription_active;
 
   const handleSignOut = async () => {
     await signOut();

@@ -6,13 +6,15 @@ import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/NotificationBell";
 
 const PortalHeader = () => {
-  const { user, isEmpresa, isCandidato, isSuperAdmin, loading, initialized, signOut } = useAuth();
+  const { user, isEmpresa, isCandidato, isSuperAdmin, loading, initialized, signOut, subscription } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isLoggedIn = !!user;
   // Only show role-specific nav items once auth is fully resolved
   const showRoleNav = initialized && !loading;
+  // Hide public "Planos" link for active Enterprise customers
+  const hidePlanosLink = isEmpresa && subscription.plan === "enterprise" && subscription.subscription_active;
 
   const handleSignOut = async () => {
     await signOut();
@@ -38,7 +40,9 @@ const PortalHeader = () => {
         {/* Desktop Nav */}
         <nav className="hidden items-center gap-6 md:flex">
           <Link to="/" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Vagas</Link>
-          <Link to="/planos" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Planos</Link>
+          {!hidePlanosLink && (
+            <Link to="/planos" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Planos</Link>
+          )}
           <Link to="/sobre" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Sobre</Link>
           {showRoleNav && isEmpresa && (
             <>
@@ -100,7 +104,9 @@ const PortalHeader = () => {
         <div className="border-t border-border bg-background p-4 md:hidden">
           <nav className="flex flex-col gap-3">
             <Link to="/" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Vagas</Link>
-            <Link to="/planos" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Planos</Link>
+            {!hidePlanosLink && (
+              <Link to="/planos" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Planos</Link>
+            )}
             <Link to="/sobre" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Sobre</Link>
             {showRoleNav && isEmpresa && (
               <>

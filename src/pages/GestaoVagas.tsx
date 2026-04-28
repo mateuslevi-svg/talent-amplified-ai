@@ -52,14 +52,25 @@ const GestaoVagas = () => {
   });
 
   const [dialogOpen, setDialogOpen] = useState(false);
-...
+  const [editingJob, setEditingJob] = useState<Job | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
+  const [deleteCandidateCount, setDeleteCandidateCount] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [jobToPause, setJobToPause] = useState<Job | null>(null);
+  const [pauseActiveCount, setPauseActiveCount] = useState<number | null>(null);
   const [pausing, setPausing] = useState(false);
 
   const [isCopyingLink, setIsCopyingLink] = useState(false);
 
   // Filter state
   const [searchQuery, setSearchQuery] = useState("");
-...
+  const [filterStatus, setFilterStatus] = useState<string>("todos");
+  const [filterArea, setFilterArea] = useState<string>("todas");
+  const [filterContract, setFilterContract] = useState<string>("todos");
+  const [filterJobType, setFilterJobType] = useState<string>("todos");
+  const [sortBy, setSortBy] = useState<string>("created_desc");
+  const [activeTab, setActiveTab] = useState<"ativas" | "arquivadas">("ativas");
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 

@@ -545,17 +545,10 @@ const GestaoVagas = () => {
               <Button
                 variant="outline"
                 className="border-primary/20 text-primary hover:bg-primary/5"
-                disabled={isCopyingLink}
-                onClick={() => {
-                  const url = `${window.location.origin}/?empresa=${company.slug || company.name}`;
-                  navigator.clipboard.writeText(url);
-                  setIsCopyingLink(true);
-                  toast.success("Link da empresa copiado!");
-                  setTimeout(() => setIsCopyingLink(false), 2000);
-                }}
+                onClick={() => setSecureLinkDialogOpen(true)}
               >
-                <Link2 className="mr-2 h-4 w-4" />
-                {isCopyingLink ? "Copiado!" : "Link de Vagas"}
+                <ShieldCheck className="mr-2 h-4 w-4" />
+                Link de Vagas
               </Button>
             )}
             <Button variant="outline" onClick={exportCsv} disabled={sortedJobs.length === 0}>

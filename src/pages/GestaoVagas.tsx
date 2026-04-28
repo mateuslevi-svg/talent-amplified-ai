@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy, Archive, ArchiveRestore, Download } from "lucide-react";
@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyJobs, useJobApplicationCounts, useJobHiredCounts } from "@/hooks/useJobs";
 import { useCompanyPlan } from "@/hooks/useCompanyPlan";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,24 +38,28 @@ const GestaoVagas = () => {
   const queryClient = useQueryClient();
   const { data: jobs = [], isLoading, error: jobsError } = useCompanyJobs();
   const { data: plan } = useCompanyPlan();
+  
+  // Get company info for the shared link
+  const { data: company } = useQuery({
+    queryKey: ["company-info", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data: profile } = await supabase.from("profiles").select("company_id").eq("id", user!.id).single();
+      if (!profile?.company_id) return null;
+      const { data: company } = await supabase.from("companies").select("name, slug").eq("id", profile.company_id).single();
+      return company;
+    }
+  });
+
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingJob, setEditingJob] = useState<Job | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
-  const [deleteCandidateCount, setDeleteCandidateCount] = useState<number | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [jobToPause, setJobToPause] = useState<Job | null>(null);
-  const [pauseActiveCount, setPauseActiveCount] = useState<number | null>(null);
+...
   const [pausing, setPausing] = useState(false);
+
+  const [isCopyingLink, setIsCopyingLink] = useState(false);
 
   // Filter state
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterStatus, setFilterStatus] = useState<string>("todos");
-  const [filterArea, setFilterArea] = useState<string>("todas");
-  const [filterContract, setFilterContract] = useState<string>("todos");
-  const [filterJobType, setFilterJobType] = useState<string>("todos");
-  const [sortBy, setSortBy] = useState<string>("created_desc");
-  const [activeTab, setActiveTab] = useState<"ativas" | "arquivadas">("ativas");
+...
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
@@ -450,17 +454,36 @@ const GestaoVagas = () => {
       <main className="container py-8">
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="font-heading text-2xl font-bold text-foreground">Gestão de Vagas</h1>
-            <p className="text-sm text-muted-foreground">{jobs.length} vagas cadastradas</p>
+            <h1 className="font-heading text-2xl font-bold text-foreground text-center sm:text-left">Gestão de Vagas</h1>
+            <p className="text-sm text-muted-foreground text-center sm:text-left">{jobs.length} vagas cadastradas</p>
           </div>
-          <Button onClick={openCreateDialog} disabled={jobLimitReached}>
-            <Plus className="mr-2 h-4 w-4" />
-            Nova Vaga
-          </Button>
-          <Button variant="outline" onClick={exportCsv} disabled={sortedJobs.length === 0}>
-            <Download className="mr-2 h-4 w-4" />
-            Exportar CSV
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-end">
+            {company && (
+              <Button
+                variant="outline"
+                className="border-primary/20 text-primary hover:bg-primary/5"
+                disabled={isCopyingLink}
+                onClick={() => {
+                  const url = `${window.location.origin}/?empresa=${company.slug || company.name}`;
+                  navigator.clipboard.writeText(url);
+                  setIsCopyingLink(true);
+                  toast.success("Link da empresa copiado!");
+                  setTimeout(() => setIsCopyingLink(false), 2000);
+                }}
+              >
+                <Link2 className="mr-2 h-4 w-4" />
+                {isCopyingLink ? "Copiado!" : "Link de Vagas"}
+              </Button>
+            )}
+            <Button variant="outline" onClick={exportCsv} disabled={sortedJobs.length === 0}>
+              <Download className="mr-2 h-4 w-4" />
+              Exportar
+            </Button>
+            <Button onClick={openCreateDialog} disabled={jobLimitReached}>
+              <Plus className="mr-2 h-4 w-4" />
+              Nova Vaga
+            </Button>
+          </div>
         </div>
 
         {/* Plan limits banner */}

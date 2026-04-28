@@ -82,18 +82,48 @@ const Index = () => {
   const { user, isCandidato, isEmpresa, initialized } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const companyFilter = searchParams.get("empresa");
+  const tokenFilter = searchParams.get("token");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArea, setSelectedArea] = useState("");
   const [selectedJobType, setSelectedJobType] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [isTokenValid, setIsTokenValid] = useState<boolean | null>(null);
+  const [companyByToken, setCompanyByToken] = useState<{ name: string; id: string } | null>(null);
 
-  // Sync searchQuery with company filter if present
+  // Validate token and fetch company if present
+  useEffect(() => {
+    if (tokenFilter) {
+      const validateToken = async () => {
+        const { data, error } = await supabase
+          .from("public_job_links")
+          .select("is_active, expires_at, company_id, companies(name)")
+          .eq("token", tokenFilter)
+          .single();
+        
+        if (error || !data || !data.is_active || (data.expires_at && new Date(data.expires_at) < new Date())) {
+          setIsTokenValid(false);
+          return;
+        }
+
+        setIsTokenValid(true);
+        setCompanyByToken({ 
+          id: data.company_id, 
+          name: (data.companies as any).name 
+        });
+      };
+      validateToken();
+    }
+  }, [tokenFilter]);
+
+  // Sync searchQuery with company filter or token filter
   useEffect(() => {
     if (companyFilter) {
       setSearchQuery(companyFilter);
+    } else if (companyByToken) {
+      // For token, we'll use it to filter by company_id in useMemo
     }
-  }, [companyFilter]);
+  }, [companyFilter, companyByToken]);
   
   const { data: jobs = [], isLoading } = usePublishedJobs();
 

@@ -92,7 +92,7 @@ const GestaoVagas = () => {
       const { error } = await supabase
         .from("public_job_links")
         .insert({
-          company_id: (company as any).id,
+          company_id: company.id,
           expires_at: expiresAt,
           created_by: user?.id
         });

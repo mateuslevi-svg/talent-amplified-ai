@@ -133,6 +133,11 @@ const Index = () => {
 
   const filteredJobs = useMemo(() => {
     return jobs.filter((job) => {
+      // If filtering by token, only show jobs from that company
+      if (tokenFilter && companyByToken) {
+        if (job.company_id !== companyByToken.id) return false;
+      }
+
       const q = searchQuery.toLowerCase();
       const matchesSearch =
         !searchQuery ||
@@ -145,7 +150,7 @@ const Index = () => {
 
       return matchesSearch && matchesArea && matchesJobType;
     });
-  }, [searchQuery, selectedArea, selectedJobType, jobs]);
+  }, [searchQuery, selectedArea, selectedJobType, jobs, companyByToken, tokenFilter]);
 
   const totalPages = Math.ceil(filteredJobs.length / JOBS_PER_PAGE);
   const paginatedJobs = useMemo(() => {

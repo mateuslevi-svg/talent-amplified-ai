@@ -1247,6 +1247,46 @@ const GestaoVagas = () => {
                                   <Button
                                     variant="ghost"
                                     size="icon"
+                                    className="h-8 w-8 text-blue-500 hover:bg-blue-50"
+                                    onClick={() => renewLink(link.id)}
+                                  >
+                                    <Calendar className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Renovar expiração ({expirationDays === 'never' ? 'Permanente' : `${expirationDays} dias`})</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-indigo-500 hover:bg-indigo-50"
+                                    onClick={() => {
+                                      if (confirm("Ao regenerar o token, o link atual parará de funcionar imediatamente. Deseja continuar?")) {
+                                        regenerateToken(link.id);
+                                      }
+                                    }}
+                                  >
+                                    <RefreshCw className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Regenerar token (invalida o link atual)</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
                                     className={`h-8 w-8 ${link.is_active ? "text-amber-500 hover:bg-amber-50" : "text-emerald-500 hover:bg-emerald-50"}`}
                                     onClick={() => toggleLinkStatus(link.id, link.is_active)}
                                   >

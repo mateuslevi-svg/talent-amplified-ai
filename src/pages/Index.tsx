@@ -213,6 +213,27 @@ const Index = () => {
 
       {/* Job Listings - always visible */}
       <main className="container py-10" id="vagas">
+        {tokenFilter && isTokenValid === false && (
+          <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-8 rounded-xl border border-destructive/20 bg-destructive/5 p-6 text-center"
+          >
+            <AlertTriangle className="mx-auto h-8 w-8 text-destructive" />
+            <h3 className="mt-2 font-heading text-lg font-bold text-destructive">Link Inválido ou Expirado</h3>
+            <p className="mt-1 text-muted-foreground">O link que você acessou não está mais ativo ou expirou.</p>
+            <Button 
+              variant="outline" 
+              className="mt-4"
+              onClick={() => {
+                setSearchParams({});
+                setIsTokenValid(null);
+              }}
+            >
+              Ver todas as vagas disponíveis
+            </Button>
+          </motion.div>
+        )}
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="font-heading text-xl font-bold text-foreground">

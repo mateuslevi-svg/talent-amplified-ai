@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 import { motion } from "framer-motion";
 import PortalHeader from "@/components/portal/PortalHeader";
 import HeroSection from "@/components/portal/HeroSection";

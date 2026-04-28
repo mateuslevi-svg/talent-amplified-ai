@@ -1137,8 +1137,10 @@ const GestaoVagas = () => {
                     return (
                       <div 
                         key={link.id} 
-                        className={`flex flex-col gap-3 rounded-lg border p-3 transition-colors ${
-                          !link.is_active || isExpired ? "bg-muted/50 opacity-70" : "bg-card"
+                        className={`flex flex-col gap-3 rounded-lg border p-3 transition-all duration-300 ${
+                          !link.is_active || isExpired 
+                            ? "bg-muted/50 border-muted opacity-70" 
+                            : "bg-card border-border hover:border-primary/30 shadow-sm"
                         }`}
                       >
                         <div className="flex items-center justify-between">

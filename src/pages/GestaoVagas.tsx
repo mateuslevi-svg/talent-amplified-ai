@@ -63,7 +63,7 @@ const GestaoVagas = () => {
   const [pausing, setPausing] = useState(false);
 
   // Secure Link state
-  const [isCopyingLink, setIsCopyingLink] = useState(false);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
   const [secureLinkDialogOpen, setSecureLinkDialogOpen] = useState(false);
   const [expirationDays, setExpirationDays] = useState("7");
   const [isGeneratingLink, setIsGeneratingLink] = useState(false);

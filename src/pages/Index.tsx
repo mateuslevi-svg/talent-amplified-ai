@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import PortalHeader from "@/components/portal/PortalHeader";
 import HeroSection from "@/components/portal/HeroSection";
@@ -7,8 +8,9 @@ import PortalFooter from "@/components/portal/PortalFooter";
 import { usePublishedJobs } from "@/hooks/useJobs";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
-import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
+import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 
 import areaOperacoes from "@/assets/area-operacoes.jpg";
 import areaLogistica from "@/assets/area-logistica.jpg";
@@ -78,10 +80,20 @@ const JOBS_PER_PAGE = 12;
 
 const Index = () => {
   const { user, isCandidato, isEmpresa, initialized } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const companyFilter = searchParams.get("empresa");
+
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArea, setSelectedArea] = useState("");
   const [selectedJobType, setSelectedJobType] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Sync searchQuery with company filter if present
+  useEffect(() => {
+    if (companyFilter) {
+      setSearchQuery(companyFilter);
+    }
+  }, [companyFilter]);
   
   const { data: jobs = [], isLoading } = usePublishedJobs();
 
@@ -164,19 +176,34 @@ const Index = () => {
       />
 
       {/* Job Listings - always visible */}
-      <main className="container py-10">
-        <div className="mb-8 flex items-end justify-between">
+      <main className="container py-10" id="vagas">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="font-heading text-xl font-bold text-foreground">
-              Vagas Abertas
+              {companyFilter ? `Vagas na ${companyFilter}` : "Vagas Abertas"}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {filteredJobs.length} {filteredJobs.length === 1 ? "oportunidade disponível" : "oportunidades disponíveis"}
             </p>
           </div>
-          <div className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">
-            <Sparkles className="h-3.5 w-3.5 text-accent" />
-            Atualizado em tempo real
+          <div className="flex items-center gap-3">
+            {companyFilter && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => {
+                  setSearchParams({});
+                  setSearchQuery("");
+                }}
+                className="text-xs text-muted-foreground hover:text-foreground"
+              >
+                Ver todas as empresas
+              </Button>
+            )}
+            <div className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">
+              <Sparkles className="h-3.5 w-3.5 text-accent" />
+              Atualizado em tempo real
+            </div>
           </div>
         </div>
 

@@ -227,13 +227,14 @@ const Index = () => {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            {companyFilter && (
+            {(companyFilter || tokenFilter) && (
               <Button 
                 variant="ghost" 
                 size="sm" 
                 onClick={() => {
                   setSearchParams({});
                   setSearchQuery("");
+                  setCompanyByToken(null);
                 }}
                 className="text-xs text-muted-foreground hover:text-foreground"
               >

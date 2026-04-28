@@ -61,7 +61,79 @@ const GestaoVagas = () => {
   const [pauseActiveCount, setPauseActiveCount] = useState<number | null>(null);
   const [pausing, setPausing] = useState(false);
 
+  // Secure Link state
   const [isCopyingLink, setIsCopyingLink] = useState(false);
+  const [secureLinkDialogOpen, setSecureLinkDialogOpen] = useState(false);
+  const [expirationDays, setExpirationDays] = useState("7");
+  const [isGeneratingLink, setIsGeneratingLink] = useState(false);
+
+  const { data: secureLinks = [], refetch: refetchSecureLinks } = useQuery({
+    queryKey: ["secure-job-links", company?.id],
+    enabled: !!company?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("public_job_links")
+        .select("*")
+        .eq("company_id", (company as any).id)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    }
+  });
+
+  const generateSecureLink = async () => {
+    if (!company?.id) return;
+    setIsGeneratingLink(true);
+    try {
+      const expiresAt = expirationDays === "never" 
+        ? null 
+        : new Date(Date.now() + parseInt(expirationDays) * 24 * 60 * 60 * 1000).toISOString();
+      
+      const { error } = await supabase
+        .from("public_job_links")
+        .insert({
+          company_id: (company as any).id,
+          expires_at: expiresAt,
+          created_by: user?.id
+        });
+      
+      if (error) throw error;
+      toast.success("Link seguro gerado com sucesso!");
+      refetchSecureLinks();
+    } catch (err: any) {
+      toast.error("Erro ao gerar link: " + err.message);
+    } finally {
+      setIsGeneratingLink(false);
+    }
+  };
+
+  const toggleLinkStatus = async (linkId: string, currentStatus: boolean) => {
+    try {
+      const { error } = await supabase
+        .from("public_job_links")
+        .update({ is_active: !currentStatus })
+        .eq("id", linkId);
+      if (error) throw error;
+      refetchSecureLinks();
+      toast.success(currentStatus ? "Link desativado" : "Link reativado");
+    } catch (err: any) {
+      toast.error("Erro ao atualizar link");
+    }
+  };
+
+  const deleteLink = async (linkId: string) => {
+    try {
+      const { error } = await supabase
+        .from("public_job_links")
+        .delete()
+        .eq("id", linkId);
+      if (error) throw error;
+      refetchSecureLinks();
+      toast.success("Link excluído");
+    } catch (err: any) {
+      toast.error("Erro ao excluir link");
+    }
+  };
 
   // Filter state
   const [searchQuery, setSearchQuery] = useState("");

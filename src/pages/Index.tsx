@@ -9,9 +9,10 @@ import PortalFooter from "@/components/portal/PortalFooter";
 import { usePublishedJobs } from "@/hooks/useJobs";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
-import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles, ChevronLeft, ChevronRight, X, AlertTriangle } from "lucide-react";
+import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles, ChevronLeft, ChevronRight, X, AlertTriangle, Search } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 import areaOperacoes from "@/assets/area-operacoes.jpg";
 import areaLogistica from "@/assets/area-logistica.jpg";
@@ -205,11 +206,56 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       <PortalHeader />
-      <HeroSection
-        onSearch={handleSearchChange}
-        totalJobs={jobs.length}
-        variant={showCompanyLanding ? "company" : "candidate"}
-      />
+      
+      {!companyByToken && !companyFilter && (
+        <HeroSection
+          onSearch={handleSearchChange}
+          totalJobs={jobs.length}
+          variant={showCompanyLanding ? "company" : "candidate"}
+        />
+      )}
+
+      {/* Hero for Dedicated Company Page */}
+      {(companyByToken || companyFilter) && (
+        <section className="relative overflow-hidden bg-slate-900 py-16 text-white">
+          <div className="absolute inset-0 z-0 opacity-20">
+            <div className="absolute inset-0 bg-gradient-to-br from-primary to-slate-900" />
+            <img 
+              src={areaComercial} 
+              alt="Company header" 
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <div className="container relative z-10">
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col items-center text-center sm:items-start sm:text-left"
+            >
+              <Badge variant="outline" className="mb-4 border-primary/50 bg-primary/10 text-primary-foreground">
+                Portal de Vagas
+              </Badge>
+              <h1 className="font-heading text-4xl font-bold tracking-tight sm:text-5xl">
+                {companyByToken ? companyByToken.name : companyFilter}
+              </h1>
+              <p className="mt-4 max-w-2xl text-lg text-slate-300">
+                Explore as oportunidades abertas e venha fazer parte do nosso time.
+              </p>
+              
+              <div className="mt-8 flex w-full max-w-md items-center gap-2 rounded-xl bg-white/10 p-2 backdrop-blur-md">
+                <Search className="ml-2 h-5 w-5 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Qual vaga você procura?"
+                  className="w-full bg-transparent px-2 py-1 text-sm outline-none placeholder:text-slate-500"
+                  value={searchQuery}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                />
+              </div>
+            </motion.div>
+          </div>
+        </section>
+      )}
 
       {/* Job Listings - always visible */}
       <main className="container py-10" id="vagas">
@@ -237,11 +283,7 @@ const Index = () => {
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="font-heading text-xl font-bold text-foreground">
-              {tokenFilter && companyByToken 
-                ? `Vagas na ${companyByToken.name}` 
-                : companyFilter 
-                  ? `Vagas na ${companyFilter}` 
-                  : "Vagas Abertas"}
+              Resultados
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {filteredJobs.length} {filteredJobs.length === 1 ? "oportunidade disponível" : "oportunidades disponíveis"}

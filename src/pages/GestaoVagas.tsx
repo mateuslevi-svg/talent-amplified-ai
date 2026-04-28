@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy, Archive, ArchiveRestore, Download, ShieldCheck, Clock, Settings2, Trash, Check } from "lucide-react";
+import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy, Archive, ArchiveRestore, Download, ShieldCheck, Clock, Settings2, Trash, Check, RefreshCw, Calendar } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyJobs, useJobApplicationCounts, useJobHiredCounts } from "@/hooks/useJobs";
@@ -133,6 +133,52 @@ const GestaoVagas = () => {
       toast.success("Link excluído");
     } catch (err: any) {
       toast.error("Erro ao excluir link");
+    }
+  };
+
+  const renewLink = async (linkId: string) => {
+    try {
+      const expiresAt = expirationDays === "never" 
+        ? null 
+        : new Date(Date.now() + parseInt(expirationDays) * 24 * 60 * 60 * 1000).toISOString();
+      
+      const { error } = await supabase
+        .from("public_job_links")
+        .update({ 
+          expires_at: expiresAt,
+          is_active: true,
+          updated_at: new Date().toISOString()
+        } as any)
+        .eq("id", linkId);
+      
+      if (error) throw error;
+      refetchSecureLinks();
+      toast.success("Link renovado com sucesso!");
+    } catch (err: any) {
+      toast.error("Erro ao renovar link");
+    }
+  };
+
+  const regenerateToken = async (linkId: string) => {
+    try {
+      // Generate a new random 16-byte hex string (32 chars)
+      const newToken = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+
+      const { error } = await supabase
+        .from("public_job_links")
+        .update({ 
+          token: newToken,
+          updated_at: new Date().toISOString()
+        } as any)
+        .eq("id", linkId);
+      
+      if (error) throw error;
+      refetchSecureLinks();
+      toast.success("Token regenerado! O link antigo parou de funcionar.");
+    } catch (err: any) {
+      toast.error("Erro ao regenerar token");
     }
   };
 
@@ -1191,6 +1237,46 @@ const GestaoVagas = () => {
                                 </TooltipTrigger>
                                 <TooltipContent>
                                   <p>Copiar link com token público</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-blue-500 hover:bg-blue-50"
+                                    onClick={() => renewLink(link.id)}
+                                  >
+                                    <Calendar className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Renovar expiração ({expirationDays === 'never' ? 'Permanente' : `${expirationDays} dias`})</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-indigo-500 hover:bg-indigo-50"
+                                    onClick={() => {
+                                      if (confirm("Ao regenerar o token, o link atual parará de funcionar imediatamente. Deseja continuar?")) {
+                                        regenerateToken(link.id);
+                                      }
+                                    }}
+                                  >
+                                    <RefreshCw className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Regenerar token (invalida o link atual)</p>
                                 </TooltipContent>
                               </Tooltip>
                             </TooltipProvider>

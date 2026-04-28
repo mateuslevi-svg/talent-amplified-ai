@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 import { motion } from "framer-motion";
 import PortalHeader from "@/components/portal/PortalHeader";
 import HeroSection from "@/components/portal/HeroSection";
@@ -8,7 +9,7 @@ import PortalFooter from "@/components/portal/PortalFooter";
 import { usePublishedJobs } from "@/hooks/useJobs";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
-import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles, ChevronLeft, ChevronRight, X, AlertTriangle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 
@@ -82,18 +83,48 @@ const Index = () => {
   const { user, isCandidato, isEmpresa, initialized } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const companyFilter = searchParams.get("empresa");
+  const tokenFilter = searchParams.get("token");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArea, setSelectedArea] = useState("");
   const [selectedJobType, setSelectedJobType] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [isTokenValid, setIsTokenValid] = useState<boolean | null>(null);
+  const [companyByToken, setCompanyByToken] = useState<{ name: string; id: string } | null>(null);
 
-  // Sync searchQuery with company filter if present
+  // Validate token and fetch company if present
+  useEffect(() => {
+    if (tokenFilter) {
+      const validateToken = async () => {
+        const { data, error } = await supabase
+          .from("public_job_links")
+          .select("is_active, expires_at, company_id, companies(name)")
+          .eq("token", tokenFilter)
+          .single();
+        
+        if (error || !data || !data.is_active || (data.expires_at && new Date(data.expires_at) < new Date())) {
+          setIsTokenValid(false);
+          return;
+        }
+
+        setIsTokenValid(true);
+        setCompanyByToken({ 
+          id: data.company_id, 
+          name: (data.companies as any).name 
+        });
+      };
+      validateToken();
+    }
+  }, [tokenFilter]);
+
+  // Sync searchQuery with company filter or token filter
   useEffect(() => {
     if (companyFilter) {
       setSearchQuery(companyFilter);
+    } else if (companyByToken) {
+      // For token, we'll use it to filter by company_id in useMemo
     }
-  }, [companyFilter]);
+  }, [companyFilter, companyByToken]);
   
   const { data: jobs = [], isLoading } = usePublishedJobs();
 
@@ -102,6 +133,11 @@ const Index = () => {
 
   const filteredJobs = useMemo(() => {
     return jobs.filter((job) => {
+      // If filtering by token, only show jobs from that company
+      if (tokenFilter && companyByToken) {
+        if (job.company_id !== companyByToken.id) return false;
+      }
+
       const q = searchQuery.toLowerCase();
       const matchesSearch =
         !searchQuery ||
@@ -114,7 +150,7 @@ const Index = () => {
 
       return matchesSearch && matchesArea && matchesJobType;
     });
-  }, [searchQuery, selectedArea, selectedJobType, jobs]);
+  }, [searchQuery, selectedArea, selectedJobType, jobs, companyByToken, tokenFilter]);
 
   const totalPages = Math.ceil(filteredJobs.length / JOBS_PER_PAGE);
   const paginatedJobs = useMemo(() => {
@@ -177,23 +213,49 @@ const Index = () => {
 
       {/* Job Listings - always visible */}
       <main className="container py-10" id="vagas">
+        {tokenFilter && isTokenValid === false && (
+          <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-8 rounded-xl border border-destructive/20 bg-destructive/5 p-6 text-center"
+          >
+            <AlertTriangle className="mx-auto h-8 w-8 text-destructive" />
+            <h3 className="mt-2 font-heading text-lg font-bold text-destructive">Link Inválido ou Expirado</h3>
+            <p className="mt-1 text-muted-foreground">O link que você acessou não está mais ativo ou expirou.</p>
+            <Button 
+              variant="outline" 
+              className="mt-4"
+              onClick={() => {
+                setSearchParams({});
+                setIsTokenValid(null);
+              }}
+            >
+              Ver todas as vagas disponíveis
+            </Button>
+          </motion.div>
+        )}
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="font-heading text-xl font-bold text-foreground">
-              {companyFilter ? `Vagas na ${companyFilter}` : "Vagas Abertas"}
+              {tokenFilter && companyByToken 
+                ? `Vagas na ${companyByToken.name}` 
+                : companyFilter 
+                  ? `Vagas na ${companyFilter}` 
+                  : "Vagas Abertas"}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {filteredJobs.length} {filteredJobs.length === 1 ? "oportunidade disponível" : "oportunidades disponíveis"}
             </p>
           </div>
           <div className="flex items-center gap-3">
-            {companyFilter && (
+            {(companyFilter || tokenFilter) && (
               <Button 
                 variant="ghost" 
                 size="sm" 
                 onClick={() => {
                   setSearchParams({});
                   setSearchQuery("");
+                  setCompanyByToken(null);
                 }}
                 className="text-xs text-muted-foreground hover:text-foreground"
               >

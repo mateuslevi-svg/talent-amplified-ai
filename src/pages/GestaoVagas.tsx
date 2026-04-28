@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy, Archive, ArchiveRestore, Download } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy, Archive, ArchiveRestore, Download, ShieldCheck, Clock, Settings2, Trash } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyJobs, useJobApplicationCounts, useJobHiredCounts } from "@/hooks/useJobs";
@@ -46,7 +46,7 @@ const GestaoVagas = () => {
     queryFn: async () => {
       const { data: profile } = await supabase.from("profiles").select("company_id").eq("id", user!.id).single();
       if (!profile?.company_id) return null;
-      const { data: company } = await supabase.from("companies").select("name, slug").eq("id", profile.company_id).single();
+      const { data: company } = await supabase.from("companies").select("id, name, slug").eq("id", profile.company_id).single();
       return company;
     }
   });
@@ -61,7 +61,79 @@ const GestaoVagas = () => {
   const [pauseActiveCount, setPauseActiveCount] = useState<number | null>(null);
   const [pausing, setPausing] = useState(false);
 
+  // Secure Link state
   const [isCopyingLink, setIsCopyingLink] = useState(false);
+  const [secureLinkDialogOpen, setSecureLinkDialogOpen] = useState(false);
+  const [expirationDays, setExpirationDays] = useState("7");
+  const [isGeneratingLink, setIsGeneratingLink] = useState(false);
+
+  const { data: secureLinks = [], refetch: refetchSecureLinks } = useQuery({
+    queryKey: ["secure-job-links", company?.id],
+    enabled: !!company?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("public_job_links")
+        .select("*")
+        .eq("company_id", company.id)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    }
+  });
+
+  const generateSecureLink = async () => {
+    if (!company?.id) return;
+    setIsGeneratingLink(true);
+    try {
+      const expiresAt = expirationDays === "never" 
+        ? null 
+        : new Date(Date.now() + parseInt(expirationDays) * 24 * 60 * 60 * 1000).toISOString();
+      
+      const { error } = await supabase
+        .from("public_job_links")
+        .insert({
+          company_id: company.id,
+          expires_at: expiresAt,
+          created_by: user?.id
+        });
+      
+      if (error) throw error;
+      toast.success("Link seguro gerado com sucesso!");
+      refetchSecureLinks();
+    } catch (err: any) {
+      toast.error("Erro ao gerar link: " + err.message);
+    } finally {
+      setIsGeneratingLink(false);
+    }
+  };
+
+  const toggleLinkStatus = async (linkId: string, currentStatus: boolean) => {
+    try {
+      const { error } = await supabase
+        .from("public_job_links")
+        .update({ is_active: !currentStatus })
+        .eq("id", linkId);
+      if (error) throw error;
+      refetchSecureLinks();
+      toast.success(currentStatus ? "Link desativado" : "Link reativado");
+    } catch (err: any) {
+      toast.error("Erro ao atualizar link");
+    }
+  };
+
+  const deleteLink = async (linkId: string) => {
+    try {
+      const { error } = await supabase
+        .from("public_job_links")
+        .delete()
+        .eq("id", linkId);
+      if (error) throw error;
+      refetchSecureLinks();
+      toast.success("Link excluído");
+    } catch (err: any) {
+      toast.error("Erro ao excluir link");
+    }
+  };
 
   // Filter state
   const [searchQuery, setSearchQuery] = useState("");
@@ -473,17 +545,10 @@ const GestaoVagas = () => {
               <Button
                 variant="outline"
                 className="border-primary/20 text-primary hover:bg-primary/5"
-                disabled={isCopyingLink}
-                onClick={() => {
-                  const url = `${window.location.origin}/?empresa=${company.slug || company.name}`;
-                  navigator.clipboard.writeText(url);
-                  setIsCopyingLink(true);
-                  toast.success("Link da empresa copiado!");
-                  setTimeout(() => setIsCopyingLink(false), 2000);
-                }}
+                onClick={() => setSecureLinkDialogOpen(true)}
               >
-                <Link2 className="mr-2 h-4 w-4" />
-                {isCopyingLink ? "Copiado!" : "Link de Vagas"}
+                <ShieldCheck className="mr-2 h-4 w-4" />
+                Link de Vagas
               </Button>
             )}
             <Button variant="outline" onClick={exportCsv} disabled={sortedJobs.length === 0}>
@@ -1009,6 +1074,131 @@ const GestaoVagas = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Secure Link Management Dialog */}
+      <Dialog open={secureLinkDialogOpen} onOpenChange={setSecureLinkDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-primary" />
+              Links de Vagas Seguros
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-6 py-4">
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+              <h4 className="flex items-center gap-2 font-semibold text-primary">
+                <Plus className="h-4 w-4" />
+                Gerar novo link seguro
+              </h4>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Links seguros usam tokens únicos e podem ter data de expiração para maior segurança.
+              </p>
+              
+              <div className="mt-4 flex flex-wrap items-end gap-4">
+                <div className="flex-1 space-y-2 min-w-[200px]">
+                  <Label>Expiração</Label>
+                  <Select value={expirationDays} onValueChange={setExpirationDays}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">24 horas</SelectItem>
+                      <SelectItem value="7">7 dias</SelectItem>
+                      <SelectItem value="30">30 dias</SelectItem>
+                      <SelectItem value="90">90 dias</SelectItem>
+                      <SelectItem value="never">Nunca expira</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button onClick={generateSecureLink} disabled={isGeneratingLink} className="w-full sm:w-auto">
+                  {isGeneratingLink ? "Gerando..." : "Gerar Link"}
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <h4 className="font-semibold text-foreground flex items-center gap-2">
+                <Settings2 className="h-4 w-4" />
+                Links Gerados
+              </h4>
+              
+              <div className="max-h-[300px] overflow-y-auto pr-2 space-y-3">
+                {secureLinks.length === 0 ? (
+                  <p className="text-center py-8 text-sm text-muted-foreground border border-dashed rounded-lg">
+                    Nenhum link seguro gerado ainda.
+                  </p>
+                ) : (
+                  secureLinks.map((link) => {
+                    const isExpired = link.expires_at && new Date(link.expires_at) < new Date();
+                    const url = `${window.location.origin}/?token=${link.token}`;
+                    
+                    return (
+                      <div 
+                        key={link.id} 
+                        className={`flex flex-col gap-3 rounded-lg border p-3 transition-colors ${
+                          !link.is_active || isExpired ? "bg-muted/50 opacity-70" : "bg-card"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Badge variant={link.is_active && !isExpired ? "default" : "secondary"}>
+                              {link.is_active && !isExpired ? "Ativo" : isExpired ? "Expirado" : "Inativo"}
+                            </Badge>
+                            {link.expires_at && (
+                              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                                <Clock className="h-3 w-3" />
+                                Expira em: {new Date(link.expires_at).toLocaleDateString("pt-BR")}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-primary"
+                              onClick={() => {
+                                navigator.clipboard.writeText(url);
+                                toast.success("Link copiado!");
+                              }}
+                              title="Copiar Link"
+                            >
+                              <Copy className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className={`h-8 w-8 ${link.is_active ? "text-amber-500" : "text-emerald-500"}`}
+                              onClick={() => toggleLinkStatus(link.id, link.is_active)}
+                              title={link.is_active ? "Desativar" : "Ativar"}
+                            >
+                              {link.is_active ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                              onClick={() => deleteLink(link.id)}
+                              title="Excluir"
+                            >
+                              <Trash className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="relative group">
+                          <code className="block w-full overflow-hidden text-ellipsis whitespace-nowrap rounded bg-muted px-2 py-1 text-[11px] font-mono text-muted-foreground border">
+                            {url}
+                          </code>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete confirmation dialog */}
       <AlertDialog

@@ -1154,36 +1154,64 @@ const GestaoVagas = () => {
                             )}
                           </div>
                           <div className="flex items-center gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-primary"
-                              onClick={() => {
-                                navigator.clipboard.writeText(url);
-                                toast.success("Link copiado!");
-                              }}
-                              title="Copiar Link"
-                            >
-                              <Copy className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className={`h-8 w-8 ${link.is_active ? "text-amber-500" : "text-emerald-500"}`}
-                              onClick={() => toggleLinkStatus(link.id, link.is_active)}
-                              title={link.is_active ? "Desativar" : "Ativar"}
-                            >
-                              {link.is_active ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                              onClick={() => deleteLink(link.id)}
-                              title="Excluir"
-                            >
-                              <Trash className="h-4 w-4" />
-                            </Button>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className={`h-8 w-8 transition-all ${copiedLinkId === link.id ? "text-emerald-500 bg-emerald-50" : "text-muted-foreground hover:text-primary"}`}
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(url);
+                                      setCopiedLinkId(link.id);
+                                      toast.success("Link seguro copiado!");
+                                      setTimeout(() => setCopiedLinkId(null), 2000);
+                                    }}
+                                  >
+                                    {copiedLinkId === link.id ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Copiar link com token público</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className={`h-8 w-8 ${link.is_active ? "text-amber-500 hover:bg-amber-50" : "text-emerald-500 hover:bg-emerald-50"}`}
+                                    onClick={() => toggleLinkStatus(link.id, link.is_active)}
+                                  >
+                                    {link.is_active ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>{link.is_active ? "Desativar link" : "Ativar link"}</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                    onClick={() => deleteLink(link.id)}
+                                  >
+                                    <Trash className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Excluir permanentemente</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                           </div>
                         </div>
                         <div className="relative group">

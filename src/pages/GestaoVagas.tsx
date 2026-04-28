@@ -1147,10 +1147,20 @@ const GestaoVagas = () => {
                               {link.is_active && !isExpired ? "Ativo" : isExpired ? "Expirado" : "Inativo"}
                             </Badge>
                             {link.expires_at && (
-                              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                                <Clock className="h-3 w-3" />
-                                Expira em: {new Date(link.expires_at).toLocaleDateString("pt-BR")}
-                              </span>
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <span className={`flex items-center gap-1 text-[11px] cursor-help ${isExpired ? "text-destructive font-semibold" : "text-muted-foreground"}`}>
+                                      <Clock className="h-3 w-3" />
+                                      {isExpired ? "Expirado em: " : "Expira em: "} 
+                                      {new Date(link.expires_at).toLocaleDateString("pt-BR")}
+                                    </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p>{isExpired ? "Este link não pode mais ser usado" : "Após esta data o link será desativado automaticamente"}</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
                             )}
                           </div>
                           <div className="flex items-center gap-1">

@@ -74,7 +74,7 @@ const GestaoVagas = () => {
       const { data, error } = await supabase
         .from("public_job_links")
         .select("*")
-        .eq("company_id", (company as any).id)
+        .eq("company_id", company.id)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;

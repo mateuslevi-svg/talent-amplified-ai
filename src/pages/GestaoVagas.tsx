@@ -136,6 +136,52 @@ const GestaoVagas = () => {
     }
   };
 
+  const renewLink = async (linkId: string) => {
+    try {
+      const expiresAt = expirationDays === "never" 
+        ? null 
+        : new Date(Date.now() + parseInt(expirationDays) * 24 * 60 * 60 * 1000).toISOString();
+      
+      const { error } = await supabase
+        .from("public_job_links")
+        .update({ 
+          expires_at: expiresAt,
+          is_active: true,
+          updated_at: new Date().toISOString()
+        } as any)
+        .eq("id", linkId);
+      
+      if (error) throw error;
+      refetchSecureLinks();
+      toast.success("Link renovado com sucesso!");
+    } catch (err: any) {
+      toast.error("Erro ao renovar link");
+    }
+  };
+
+  const regenerateToken = async (linkId: string) => {
+    try {
+      // Generate a new random 16-byte hex string (32 chars)
+      const newToken = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+
+      const { error } = await supabase
+        .from("public_job_links")
+        .update({ 
+          token: newToken,
+          updated_at: new Date().toISOString()
+        } as any)
+        .eq("id", linkId);
+      
+      if (error) throw error;
+      refetchSecureLinks();
+      toast.success("Token regenerado! O link antigo parou de funcionar.");
+    } catch (err: any) {
+      toast.error("Erro ao regenerar token");
+    }
+  };
+
   // Filter state
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("todos");

@@ -1174,6 +1174,12 @@ const GestaoVagas = () => {
                                     size="icon"
                                     className={`h-8 w-8 transition-all ${copiedLinkId === link.id ? "text-emerald-500 bg-emerald-50" : "text-muted-foreground hover:text-primary"}`}
                                     onClick={() => {
+                                      if (!link.is_active) {
+                                        toast.warning("Atenção: Este link está desativado e não funcionará para os candidatos.");
+                                      } else if (isExpired) {
+                                        toast.warning("Atenção: Este link já expirou e não exibirá mais as vagas.");
+                                      }
+                                      
                                       navigator.clipboard.writeText(url);
                                       setCopiedLinkId(link.id);
                                       toast.success("Link seguro copiado!");

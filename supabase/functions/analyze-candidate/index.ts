@@ -294,8 +294,8 @@ serve(async (req) => {
           const basicText = tryBasicTextExtraction(fileBytes, filePath);
           const basicVal = validateExtractedText(basicText);
 
-          if (basicVal.isValid && basicVal.wordCount >= 30) {
-            resumeText = basicText.substring(0, 8000);
+          if (basicVal.isValid && basicVal.wordCount >= 15) {
+            resumeText = basicText.substring(0, 6000);
             resumeParseStatus = "parsed";
             resumeTextExtracted = true;
             extractionMethod = "basic_text";

@@ -294,8 +294,19 @@ serve(async (req) => {
             resumeTextExtracted = true;
             extractionMethod = "basic_text";
           } else {
-            resumeParseStatus = "parse_failed";
-            extractionMethod = "failed";
+            // Level 2: Gemini multimodal fallback
+            console.log("Basic extraction insufficient, trying Gemini fallback...");
+            const geminiText = await extractWithGemini(fileBytes, filePath);
+            const geminiVal = validateExtractedText(geminiText);
+            if (geminiVal.isValid && geminiVal.wordCount >= 30) {
+              resumeText = geminiText.substring(0, 8000);
+              resumeParseStatus = "parsed";
+              resumeTextExtracted = true;
+              extractionMethod = "gemini_multimodal";
+            } else {
+              resumeParseStatus = "parse_failed";
+              extractionMethod = "failed";
+            }
           }
         } else {
           resumeParseStatus = "download_failed";

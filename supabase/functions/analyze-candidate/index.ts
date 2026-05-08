@@ -49,11 +49,16 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 // Gemini multimodal extraction fallback (level 2)
-async function extractWithGemini(bytes: Uint8Array, fileName: string, timeoutMs = 90000): Promise<string> {
+async function extractWithGemini(bytes: Uint8Array, fileName: string, timeoutMs = 35000): Promise<string> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) return "";
   const mime = getMimeType(fileName);
   if (mime === "application/octet-stream") return "";
+  // Skip large files to avoid slow base64 + multimodal calls
+  if (bytes.length > 4 * 1024 * 1024) {
+    console.warn("Resume too large for Gemini fallback, skipping:", bytes.length);
+    return "";
+  }
 
   try {
     const base64 = bytesToBase64(bytes);
@@ -66,13 +71,14 @@ async function extractWithGemini(bytes: Uint8Array, fileName: string, timeoutMs 
       headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: "google/gemini-2.5-flash-lite",
+        max_tokens: 2000,
         messages: [
-          { role: "system", content: "Você é um extrator de texto de currículos. Extraia TODO o conteúdo textual do documento de forma estruturada (experiências, formação, skills, contato, resumo). Retorne apenas o texto extraído, sem comentários." },
+          { role: "system", content: "Extraia o texto do currículo de forma resumida e estruturada (contato, resumo, experiências com cargo/empresa/datas, formação, skills). Seja conciso, sem comentários." },
           {
             role: "user",
             content: [
-              { type: "text", text: "Extraia o texto completo deste currículo, preservando seções e ordem." },
+              { type: "text", text: "Extraia o texto deste currículo." },
               { type: "image_url", image_url: { url: dataUrl } },
             ],
           },
@@ -288,8 +294,8 @@ serve(async (req) => {
           const basicText = tryBasicTextExtraction(fileBytes, filePath);
           const basicVal = validateExtractedText(basicText);
 
-          if (basicVal.isValid && basicVal.wordCount >= 30) {
-            resumeText = basicText.substring(0, 8000);
+          if (basicVal.isValid && basicVal.wordCount >= 15) {
+            resumeText = basicText.substring(0, 6000);
             resumeParseStatus = "parsed";
             resumeTextExtracted = true;
             extractionMethod = "basic_text";

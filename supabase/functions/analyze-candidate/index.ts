@@ -101,7 +101,7 @@ async function extractWithGemini(bytes: Uint8Array, fileName: string, timeoutMs 
 // ═══════════════════════════════════════════════
 // AI Gateway call helper
 // ═══════════════════════════════════════════════
-async function callAI(systemPrompt: string, userPrompt: string, tools: any[], toolChoice: any, timeoutMs = 60000): Promise<any | null> {
+async function callAI(systemPrompt: string, userPrompt: string, tools: any[], toolChoice: any, timeoutMs = 120000): Promise<any | null> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) {
     console.error("LOVABLE_API_KEY not configured");

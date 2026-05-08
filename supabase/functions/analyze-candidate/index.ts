@@ -39,6 +39,59 @@ function getMimeType(fileName: string): string {
   return { pdf: "application/pdf", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }[ext] || "application/octet-stream";
 }
 
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+// Gemini multimodal extraction fallback (level 2)
+async function extractWithGemini(bytes: Uint8Array, fileName: string, timeoutMs = 90000): Promise<string> {
+  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+  if (!LOVABLE_API_KEY) return "";
+  const mime = getMimeType(fileName);
+  if (mime === "application/octet-stream") return "";
+
+  try {
+    const base64 = bytesToBase64(bytes);
+    const dataUrl = `data:${mime};base64,${base64}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        messages: [
+          { role: "system", content: "Você é um extrator de texto de currículos. Extraia TODO o conteúdo textual do documento de forma estruturada (experiências, formação, skills, contato, resumo). Retorne apenas o texto extraído, sem comentários." },
+          {
+            role: "user",
+            content: [
+              { type: "text", text: "Extraia o texto completo deste currículo, preservando seções e ordem." },
+              { type: "image_url", image_url: { url: dataUrl } },
+            ],
+          },
+        ],
+      }),
+    });
+    clearTimeout(timeout);
+    if (!response.ok) {
+      console.error("Gemini extraction error:", response.status, await response.text());
+      return "";
+    }
+    const data = await response.json();
+    return (data.choices?.[0]?.message?.content || "").trim();
+  } catch (e) {
+    console.error("Gemini extraction failed:", e);
+    return "";
+  }
+}
+
 // ═══════════════════════════════════════════════
 // AI Gateway call helper
 // ═══════════════════════════════════════════════
@@ -241,8 +294,19 @@ serve(async (req) => {
             resumeTextExtracted = true;
             extractionMethod = "basic_text";
           } else {
-            resumeParseStatus = "parse_failed";
-            extractionMethod = "failed";
+            // Level 2: Gemini multimodal fallback
+            console.log("Basic extraction insufficient, trying Gemini fallback...");
+            const geminiText = await extractWithGemini(fileBytes, filePath);
+            const geminiVal = validateExtractedText(geminiText);
+            if (geminiVal.isValid && geminiVal.wordCount >= 30) {
+              resumeText = geminiText.substring(0, 8000);
+              resumeParseStatus = "parsed";
+              resumeTextExtracted = true;
+              extractionMethod = "gemini_multimodal";
+            } else {
+              resumeParseStatus = "parse_failed";
+              extractionMethod = "failed";
+            }
           }
         } else {
           resumeParseStatus = "download_failed";

@@ -423,8 +423,36 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
               </div>
             </TabsContent>
 
-            <TabsContent value="history" className="pt-4">
-              <ScrollArea className="h-[50vh] pr-4">
+            <TabsContent value="history" className="pt-4 space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="flex-1">
+                  <Select value={actionFilter} onValueChange={setActionFilter}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="Tipo de alteração" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todas as ações</SelectItem>
+                      <SelectItem value="pipeline_atualizado">Atualização geral</SelectItem>
+                      <SelectItem value="etapa_excluída">Exclusão de etapa</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex-1">
+                  <Select value={dateFilter} onValueChange={setDateFilter}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="Período" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todo o período</SelectItem>
+                      <SelectItem value="7d">Últimos 7 dias</SelectItem>
+                      <SelectItem value="30d">Últimos 30 dias</SelectItem>
+                      <SelectItem value="90d">Últimos 90 dias</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <ScrollArea className="h-[45vh] pr-4">
                 {isLoadingLogs ? (
                   <div className="flex items-center justify-center py-8">
                     <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />

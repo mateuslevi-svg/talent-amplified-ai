@@ -418,18 +418,21 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
             </TabsList>
 
             <TabsContent value="edit" className="space-y-4 pt-4">
-              <Reorder.Group axis="y" values={localStages} onReorder={setLocalStages} className="space-y-2">
-                {localStages.map((stage) => (
+              <div className="space-y-2">
+                {localStages.map((stage, idx) => (
                   <StageItem
                     key={stage.id}
                     stage={stage}
+                    index={idx}
+                    total={localStages.length}
                     handleUpdateStage={handleUpdateStage}
                     handleDeleteAttempt={handleDeleteAttempt}
+                    handleMove={handleMove}
                   />
                 ))}
-              </Reorder.Group>
+              </div>
 
-              <Button variant="outline" onClick={handleAddStage} className="w-full border-dashed">
+              <Button type="button" variant="outline" onClick={handleAddStage} className="w-full border-dashed">
                 <Plus className="mr-2 h-4 w-4" />
                 Adicionar Etapa
               </Button>

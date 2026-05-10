@@ -13,16 +13,17 @@ const PipelineFunnel = () => {
     enabled: !!companyId,
     staleTime: 2 * 60 * 1000,
     queryFn: async () => {
-      const { data: jobs } = await supabase
-        .from("jobs")
-        .select("id")
-        .eq("company_id", companyId!);
-      if (!jobs?.length) return [];
+      const [jobsRes, stagesRes] = await Promise.all([
+        supabase.from("jobs").select("id").eq("company_id", companyId!),
+        supabase.from("pipeline_stages").select("id, name").eq("company_id", companyId!).order("order_index", { ascending: true })
+      ]);
 
-      const jobIds = jobs.map((j) => j.id);
+      if (!jobsRes.data?.length || !stagesRes.data?.length) return [];
+
+      const jobIds = jobsRes.data.map((j) => j.id);
       const { data: apps } = await supabase
         .from("applications")
-        .select("stage")
+        .select("stage_id, stage")
         .in("job_id", jobIds);
 
       const counts: Record<string, number> = {};

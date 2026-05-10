@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, ArrowUp, ArrowDown, Settings2, Info, History, User, Clock } from "lucide-react";
+import { Plus, Trash2, ArrowUp, ArrowDown, Settings2, Info, History, User, Clock, Undo2, Redo2, RotateCcw } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -150,6 +151,9 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [localStages, setLocalStages] = useState<PipelineStage[]>([]);
+  const [history, setHistory] = useState<PipelineStage[][]>([]);
+  const [future, setFuture] = useState<PipelineStage[][]>([]);
+  const [baseline, setBaseline] = useState<PipelineStage[]>([]);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [destinationStageId, setDestinationStageId] = useState<string>("");
   const [hasCandidates, setHasCandidates] = useState<number>(0);
@@ -215,11 +219,51 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   useEffect(() => {
     if (open && stages) {
       setLocalStages(stages);
+      setBaseline(stages);
+      setHistory([]);
+      setFuture([]);
     }
   }, [stages, open]);
 
-  const handleMove = (index: number, dir: -1 | 1) => {
+  // Push current state to history before applying mutation
+  const mutate = (updater: (prev: PipelineStage[]) => PipelineStage[]) => {
     setLocalStages(prev => {
+      setHistory(h => [...h, prev]);
+      setFuture([]);
+      return updater(prev);
+    });
+  };
+
+  const handleUndo = () => {
+    setHistory(h => {
+      if (h.length === 0) return h;
+      const prev = h[h.length - 1];
+      setFuture(f => [localStages, ...f]);
+      setLocalStages(prev);
+      return h.slice(0, -1);
+    });
+  };
+
+  const handleRedo = () => {
+    setFuture(f => {
+      if (f.length === 0) return f;
+      const next = f[0];
+      setHistory(h => [...h, localStages]);
+      setLocalStages(next);
+      return f.slice(1);
+    });
+  };
+
+  const handleRestoreOriginal = () => {
+    if (baseline.length === 0) return;
+    setHistory(h => [...h, localStages]);
+    setFuture([]);
+    setLocalStages(baseline);
+    toast.success("Alterações revertidas ao estado original.");
+  };
+
+  const handleMove = (index: number, dir: -1 | 1) => {
+    mutate(prev => {
       const next = [...prev];
       const target = index + dir;
       if (target < 0 || target >= next.length) return prev;
@@ -232,6 +276,9 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   useEffect(() => {
     if (!open) {
       setLocalStages([]);
+      setHistory([]);
+      setFuture([]);
+      setBaseline([]);
     }
   }, [open]);
 
@@ -247,11 +294,11 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
       is_final_negative: false,
       is_active: true,
     };
-    setLocalStages([...localStages, newStage]);
+    mutate(prev => [...prev, newStage]);
   };
 
   const handleUpdateStage = (id: string, updates: Partial<PipelineStage>) => {
-    setLocalStages(prev =>
+    mutate(prev =>
       prev.map(s => {
         if (s.id !== id) {
           if (updates.is_default_initial && s.is_default_initial) {
@@ -288,7 +335,7 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
       const firstOther = localStages.find(s => s.id !== stage.id);
       setDestinationStageId(firstOther?.id || "");
     } else {
-      setLocalStages(prev => prev.filter(s => s.id !== stage.id));
+      mutate(prev => prev.filter(s => s.id !== stage.id));
       toast.success("Etapa removida");
     }
   };
@@ -306,7 +353,7 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
         if (moveError) throw moveError;
       }
 
-      setLocalStages(prev => prev.filter(s => s.id !== isDeleting));
+      mutate(prev => prev.filter(s => s.id !== isDeleting));
       
       await supabase.from("pipeline_audit_logs").insert({
         user_id: user?.id,
@@ -418,6 +465,49 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
             </TabsList>
 
             <TabsContent value="edit" className="space-y-4 pt-4">
+              <TooltipProvider>
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2">
+                  <span className="text-xs text-muted-foreground">
+                    {history.length > 0
+                      ? `${history.length} alteração(ões) não salva(s)`
+                      : "Sem alterações pendentes"}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5"
+                          onClick={handleUndo} disabled={history.length === 0}>
+                          <Undo2 className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Desfazer</span>
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Desfazer última alteração</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5"
+                          onClick={handleRedo} disabled={future.length === 0}>
+                          <Redo2 className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Refazer</span>
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Refazer alteração desfeita</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button type="button" variant="ghost" size="sm"
+                          className="h-8 gap-1.5 text-muted-foreground hover:text-destructive"
+                          onClick={handleRestoreOriginal} disabled={history.length === 0}>
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Restaurar</span>
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Reverter ao estado original carregado</TooltipContent>
+                    </Tooltip>
+                  </div>
+                </div>
+              </TooltipProvider>
+
               <div className="space-y-2">
                 {localStages.map((stage, idx) => (
                   <StageItem

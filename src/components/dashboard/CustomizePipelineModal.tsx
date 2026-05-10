@@ -43,6 +43,100 @@ const STAGE_COLORS = [
   { name: "Ciano", value: "bg-accent" },
 ];
 
+interface StageItemProps {
+  stage: PipelineStage;
+  handleUpdateStage: (id: string, updates: Partial<PipelineStage>) => void;
+  handleDeleteAttempt: (stage: PipelineStage) => void;
+}
+
+const StageItem = ({ stage, handleUpdateStage, handleDeleteAttempt }: StageItemProps) => {
+  const dragControls = useDragControls();
+
+  return (
+    <Reorder.Item
+      value={stage}
+      dragListener={false}
+      dragControls={dragControls}
+      className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm"
+    >
+      <div 
+        className="cursor-grab text-muted-foreground active:cursor-grabbing p-1"
+        onPointerDown={(e) => dragControls.start(e)}
+      >
+        <GripVertical className="h-5 w-5" />
+      </div>
+      
+      <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+        <Input
+          value={stage.name}
+          onChange={(e) => handleUpdateStage(stage.id, { name: e.target.value })}
+          className="h-8 flex-1"
+          placeholder="Nome da etapa"
+        />
+
+        <div className="flex items-center gap-2">
+          <Select
+            value={stage.color}
+            onValueChange={(val) => handleUpdateStage(stage.id, { color: val })}
+          >
+            <SelectTrigger className="h-8 w-32 text-xs">
+              <div className="flex items-center gap-2">
+                <div className={`h-3 w-3 rounded-full ${stage.color}`} />
+                <span>Cor</span>
+              </div>
+            </SelectTrigger>
+            <SelectContent>
+              {STAGE_COLORS.map(c => (
+                <SelectItem key={c.value} value={c.value}>
+                  <div className="flex items-center gap-2">
+                    <div className={`h-3 w-3 rounded-full ${c.value}`} />
+                    <span>{c.name}</span>
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={
+              stage.is_default_initial ? "initial" :
+              stage.is_final_positive ? "positive" :
+              stage.is_final_negative ? "negative" : "common"
+            }
+            onValueChange={(val) => handleUpdateStage(stage.id, {
+              is_default_initial: val === "initial",
+              is_final_positive: val === "positive",
+              is_final_negative: val === "negative"
+            })}
+          >
+            <SelectTrigger className="h-8 w-36 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="initial">Etapa Inicial</SelectItem>
+              <SelectItem value="common">Etapa Comum</SelectItem>
+              <SelectItem value="positive">Final Positiva</SelectItem>
+              <SelectItem value="negative">Final Negativa</SelectItem>
+            </SelectContent>
+          </Select>
+          
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleDeleteAttempt(stage);
+            }}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+    </Reorder.Item>
+  );
+};
+
 export function CustomizePipelineModal({ open, onOpenChange, companyId }: CustomizePipelineModalProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();

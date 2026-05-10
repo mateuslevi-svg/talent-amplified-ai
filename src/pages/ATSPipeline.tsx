@@ -842,12 +842,12 @@ const ATSPipeline = () => {
                       Mover para outra etapa
                     </summary>
                     <div className="mt-2 flex flex-wrap gap-1">
-                      {STAGES.map((stage) => (
+                      {stages.map((stage) => (
                         <button
                           key={stage.id}
                           disabled={stage.id === selectedApp.stage}
                           onClick={() => {
-                            moveCandidate(selectedApp.id, stage.id as StageId);
+                            moveCandidate(selectedApp.id, stage.id);
                             setSelectedApp({ ...selectedApp, stage: stage.id });
                           }}
                           className={`flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium transition-colors ${
@@ -1542,7 +1542,14 @@ const ATSPipeline = () => {
                       Email: <span className="text-foreground">{selectedApp.candidate_email}</span>
                     </p>
                   )}
-                </div>
+      {companyId && (
+        <CustomizePipelineModal
+          open={isCustomizeModalOpen}
+          onOpenChange={setIsCustomizeModalOpen}
+          companyId={companyId}
+        />
+      )}
+    </div>
 
                 {/* Application Resume */}
                 {selectedApp.resume_snapshot_url && (

@@ -28,7 +28,8 @@ const PipelineFunnel = () => {
 
       const counts: Record<string, number> = {};
       (apps || []).forEach((a) => {
-        counts[a.stage] = (counts[a.stage] || 0) + 1;
+        const stageId = a.stage_id || a.stage;
+        counts[stageId] = (counts[stageId] || 0) + 1;
       });
 
       return STAGE_ORDER.map((stage) => ({

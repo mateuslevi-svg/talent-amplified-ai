@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, GripVertical, Check, X, Settings2, Info } from "lucide-react";
+import { Plus, Trash2, GripVertical, Check, X, Settings2, Info, History, User, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +10,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { motion, Reorder } from "framer-motion";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 
 export interface PipelineStage {
   id: string;
@@ -46,6 +50,25 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [destinationStageId, setDestinationStageId] = useState<string>("");
   const [hasCandidates, setHasCandidates] = useState<number>(0);
+  const [activeTab, setActiveTab] = useState<string>("edit");
+
+  const { data: auditLogs = [], isLoading: isLoadingLogs } = useQuery({
+    queryKey: ["pipeline-audit-logs", companyId],
+    enabled: open && !!companyId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("pipeline_audit_logs")
+        .select(`
+          *,
+          profiles:user_id (full_name)
+        `)
+        .eq("company_id", companyId)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      return data;
+    },
+  });
 
   const { data: stages = [], isLoading } = useQuery({
     queryKey: ["pipeline-stages", companyId],

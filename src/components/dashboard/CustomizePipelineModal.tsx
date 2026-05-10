@@ -146,6 +146,9 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   const [hasCandidates, setHasCandidates] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<string>("edit");
 
+  const [actionFilter, setActionFilter] = useState<string>("all");
+  const [dateFilter, setDateFilter] = useState<string>("all");
+
   const { data: auditLogs = [], isLoading: isLoadingLogs } = useQuery({
     queryKey: ["pipeline-audit-logs", companyId],
     enabled: open && !!companyId,

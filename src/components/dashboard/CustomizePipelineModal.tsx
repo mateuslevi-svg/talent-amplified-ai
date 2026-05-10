@@ -150,7 +150,7 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   const [dateFilter, setDateFilter] = useState<string>("all");
 
   const { data: auditLogs = [], isLoading: isLoadingLogs } = useQuery({
-    queryKey: ["pipeline-audit-logs", companyId],
+    queryKey: ["pipeline-audit-logs", companyId, actionFilter, dateFilter],
     enabled: open && !!companyId,
     queryFn: async () => {
       let query = supabase

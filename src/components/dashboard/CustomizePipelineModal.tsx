@@ -348,7 +348,10 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
         user_id: user?.id,
         company_id: companyId,
         action: "pipeline_atualizado",
-        details: { stage_count: localStages.length }
+        details: { 
+          stage_count: localStages.length,
+          changes: localStages.map(s => ({ name: s.name, color: s.color, order: s.order_index }))
+        }
       });
 
       toast.dismiss(loadingToast);

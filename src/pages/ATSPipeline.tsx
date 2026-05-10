@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList, Filter, UserCircle, FileText, Download, ExternalLink, Mail, Phone, MapPin, Linkedin, Globe, GraduationCap, Briefcase, Award, Languages, BarChart3, AlertCircle, ArrowRight, Ban, Database, ChevronDown } from "lucide-react";
+import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList, Filter, UserCircle, FileText, Download, ExternalLink, Mail, Phone, MapPin, Linkedin, Globe, GraduationCap, Briefcase, Award, Languages, BarChart3, AlertCircle, ArrowRight, Ban, Database, ChevronDown, Settings2 } from "lucide-react";
 import { getScoreBadge, isAiComprehensive, isEnterpriseV2, getSeniorityLabel, getAnalysisTypeLabel, type AiComprehensiveAnalysis } from "@/lib/skillScore";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -16,19 +16,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import PortalHeader from "@/components/portal/PortalHeader";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CustomizePipelineModal, type PipelineStage } from "@/components/dashboard/CustomizePipelineModal";
+import { useCompanyId } from "@/hooks/useCompanyId";
 
-const STAGES = [
-  { id: "candidatura_recebida", label: "Candidatura", color: "bg-muted-foreground" },
-  { id: "triagem_automatica", label: "Triagem IA", color: "bg-primary" },
-  { id: "analise_rh", label: "Análise RH", color: "bg-[hsl(38,92%,50%)]" },
-  { id: "teste_tecnico", label: "Teste Técnico", color: "bg-accent" },
-  { id: "entrevista", label: "Entrevista", color: "bg-[hsl(280,60%,50%)]" },
-  { id: "proposta", label: "Proposta", color: "bg-[hsl(142,71%,45%)]" },
-  { id: "contratado", label: "Contratado", color: "bg-[hsl(142,71%,45%)]" },
-  { id: "reprovado", label: "Reprovado", color: "bg-destructive" },
-] as const;
-
-type StageId = (typeof STAGES)[number]["id"] | "reprovado";
+type StageId = string;
 
 interface AiAnalysis {
   score: number;
@@ -134,7 +125,8 @@ const RECOMMENDATION_MAP: Record<string, { label: string; color: string; icon: t
 };
 
 const ATSPipeline = () => {
-  const { user, isEmpresa } = useAuth();
+  const { user, isEmpresa, isAdmin, isSuperAdmin } = useAuth();
+  const { data: companyId } = useCompanyId();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedApp, setSelectedApp] = useState<AppWithDetails | null>(null);
@@ -143,23 +135,31 @@ const ATSPipeline = () => {
   const [analyzing, setAnalyzing] = useState(false);
   const [scoreFilter, setScoreFilter] = useState<string>("todos");
   const [jobFilter, setJobFilter] = useState<string>("todas");
+  const [isCustomizeModalOpen, setIsCustomizeModalOpen] = useState(false);
 
-  const { data: applications = [], isLoading } = useQuery({
-    queryKey: ["ats-applications"],
-    enabled: isEmpresa,
+  const { data: stages = [], isLoading: isLoadingStages } = useQuery({
+    queryKey: ["pipeline-stages", companyId],
+    enabled: !!companyId,
     queryFn: async () => {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("company_id")
-        .eq("id", user!.id)
-        .single();
+      const { data, error } = await supabase
+        .from("pipeline_stages")
+        .select("*")
+        .eq("company_id", companyId!)
+        .order("order_index", { ascending: true });
+      if (error) throw error;
+      return data as PipelineStage[];
+    },
+  });
 
-      if (!profile?.company_id) return [];
+  const { data: applications = [], isLoading: isLoadingApps } = useQuery({
+    queryKey: ["ats-applications", companyId],
+    enabled: isEmpresa && !!companyId,
+    queryFn: async () => {
 
       const { data: jobs } = await supabase
         .from("jobs")
         .select("id, title, skills")
-        .eq("company_id", profile.company_id);
+        .eq("company_id", companyId);
 
       if (!jobs?.length) return [];
 
@@ -220,7 +220,7 @@ const ATSPipeline = () => {
           id: app.id,
           candidate_id: app.candidate_id,
           job_id: app.job_id,
-          stage: app.stage as StageId,
+          stage: (app.stage_id || app.stage) as StageId,
           ai_score: app.ai_score,
           ai_analysis: app.ai_analysis as unknown as AiAnalysis | null,
           cover_letter: app.cover_letter,
@@ -361,7 +361,7 @@ const ATSPipeline = () => {
     return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   })();
 
-  const stageLabel = (id: string) => STAGES.find((s) => s.id === id)?.label ?? id;
+  const stageLabel = (id: string) => stages.find((s) => s.id === id)?.name ?? id;
 
   const exportApplicationsCsv = () => {
     if (filtered.length === 0) {
@@ -406,7 +406,11 @@ const ATSPipeline = () => {
   const moveCandidate = async (appId: string, newStage: StageId) => {
     const { error } = await supabase
       .from("applications")
-      .update({ stage: newStage, updated_at: new Date().toISOString() })
+      .update({ 
+        stage_id: newStage,
+        stage: stages.find(s => s.id === newStage)?.name as any || "candidatura_recebida",
+        updated_at: new Date().toISOString() 
+      })
       .eq("id", appId);
 
     if (error) {
@@ -575,12 +579,12 @@ const ATSPipeline = () => {
         </div>
 
         {/* Stats bar */}
-        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-          {STAGES.map((stage) => (
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+          {stages.map((stage) => (
             <div key={stage.id} className="rounded-lg border border-border bg-card p-3">
               <div className="flex items-center gap-1.5">
                 <div className={`h-2 w-2 rounded-full ${stage.color}`} />
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{stage.label}</span>
+                <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground" title={stage.name}>{stage.name}</span>
               </div>
               <p className="mt-1 font-heading text-xl font-bold text-foreground">{getStageCount(stage.id)}</p>
             </div>
@@ -588,11 +592,11 @@ const ATSPipeline = () => {
         </div>
 
         {/* Kanban */}
-        {isLoading ? (
+        {isLoadingApps || isLoadingStages ? (
           <p className="py-16 text-center text-muted-foreground">Carregando pipeline...</p>
         ) : (
           <div className="flex gap-3 overflow-x-auto pb-4">
-            {STAGES.map((stage) => {
+            {stages.map((stage) => {
               const stageCandidates = filtered
                 .filter((a) => a.stage === stage.id)
                 .sort((a, b) => getCombinedScore(b) - getCombinedScore(a));
@@ -605,7 +609,7 @@ const ATSPipeline = () => {
                 >
                   <div className="flex items-center gap-2 border-b border-border/30 p-3">
                     <div className={`h-2.5 w-2.5 rounded-full ${stage.color}`} />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-foreground">{stage.label}</span>
+                    <span className="truncate text-xs font-semibold uppercase tracking-wider text-foreground" title={stage.name}>{stage.name}</span>
                     <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-background px-1.5 text-[10px] font-bold text-muted-foreground">
                       {getStageCount(stage.id)}
                     </span>
@@ -692,10 +696,10 @@ const ATSPipeline = () => {
           </DialogHeader>
 
           {selectedApp && (() => {
-            const currentStageIndex = STAGES.findIndex(s => s.id === selectedApp.stage);
-            const currentStage = STAGES[currentStageIndex];
-            const nextStage = currentStageIndex < STAGES.length - 1 ? STAGES[currentStageIndex + 1] : null;
-            const isRejected = selectedApp.stage === ("reprovado" as any);
+            const currentStageIndex = stages.findIndex(s => s.id === selectedApp.stage);
+            const currentStage = stages[currentStageIndex];
+            const nextStage = currentStageIndex < stages.length - 1 ? stages[currentStageIndex + 1] : null;
+            const isRejected = currentStage?.is_final_negative;
 
             const handleAdvance = () => {
               if (!nextStage) return;
@@ -704,8 +708,11 @@ const ATSPipeline = () => {
             };
 
             const handleReject = () => {
-              moveCandidate(selectedApp.id, "reprovado" as any);
-              setSelectedApp({ ...selectedApp, stage: "reprovado" as any });
+              const reprovadaStage = stages.find(s => s.is_final_negative);
+              if (reprovadaStage) {
+                moveCandidate(selectedApp.id, reprovadaStage.id);
+                setSelectedApp({ ...selectedApp, stage: reprovadaStage.id });
+              }
             };
 
             const handleTalentBank = async () => {
@@ -738,7 +745,7 @@ const ATSPipeline = () => {
                     <div className="flex items-center gap-2">
                       <div className={`h-2 w-2 rounded-full ${currentStage?.color || "bg-muted-foreground"}`} />
                       <span className="text-xs font-semibold text-foreground">
-                        Etapa atual: {currentStage?.label || selectedApp.stage}
+                        Etapa atual: {currentStage?.name || selectedApp.stage}
                       </span>
                     </div>
                     {selectedApp.ai_score != null && selectedApp.ai_score > 0 && (() => {
@@ -760,7 +767,7 @@ const ATSPipeline = () => {
                         className="gap-1.5"
                       >
                         <ArrowRight className="h-3.5 w-3.5" />
-                        Aprovar → {nextStage.label}
+                        Aprovar → {nextStage.name}
                       </Button>
                     )}
 
@@ -835,12 +842,12 @@ const ATSPipeline = () => {
                       Mover para outra etapa
                     </summary>
                     <div className="mt-2 flex flex-wrap gap-1">
-                      {STAGES.map((stage) => (
+                      {stages.map((stage) => (
                         <button
                           key={stage.id}
                           disabled={stage.id === selectedApp.stage}
                           onClick={() => {
-                            moveCandidate(selectedApp.id, stage.id as StageId);
+                            moveCandidate(selectedApp.id, stage.id);
                             setSelectedApp({ ...selectedApp, stage: stage.id });
                           }}
                           className={`flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium transition-colors ${
@@ -850,7 +857,7 @@ const ATSPipeline = () => {
                           }`}
                         >
                           <div className={`h-1.5 w-1.5 rounded-full ${stage.color}`} />
-                          {stage.label}
+                          {stage.name}
                         </button>
                       ))}
                     </div>
@@ -1528,14 +1535,21 @@ const ATSPipeline = () => {
                     Candidatura: <span className="text-foreground">{new Date(selectedApp.created_at).toLocaleDateString("pt-BR")}</span>
                   </p>
                   <p className="text-muted-foreground">
-                    Etapa: <Badge variant="secondary">{STAGES.find((s) => s.id === selectedApp.stage)?.label}</Badge>
+                    Etapa: <Badge variant="secondary">{stages.find((s) => s.id === selectedApp.stage)?.name}</Badge>
                   </p>
                   {selectedApp.candidate_email && (
                     <p className="text-muted-foreground">
                       Email: <span className="text-foreground">{selectedApp.candidate_email}</span>
                     </p>
                   )}
-                </div>
+      {companyId && (
+        <CustomizePipelineModal
+          open={isCustomizeModalOpen}
+          onOpenChange={setIsCustomizeModalOpen}
+          companyId={companyId}
+        />
+      )}
+    </div>
 
                 {/* Application Resume */}
                 {selectedApp.resume_snapshot_url && (

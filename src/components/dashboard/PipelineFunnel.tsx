@@ -3,27 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCompanyId } from "@/hooks/useCompanyId";
 
-const STAGE_LABELS: Record<string, string> = {
-  candidatura_recebida: "Candidatura",
-  triagem_automatica: "Triagem",
-  analise_rh: "Análise RH",
-  teste_tecnico: "Teste Técnico",
-  entrevista: "Entrevista",
-  proposta: "Proposta",
-  contratado: "Contratado",
-  reprovado: "Reprovado",
-};
-
-const STAGE_ORDER = [
-  "candidatura_recebida",
-  "triagem_automatica",
-  "analise_rh",
-  "teste_tecnico",
-  "entrevista",
-  "proposta",
-  "contratado",
-  "reprovado",
-];
+// Labels and order are now dynamic based on company pipeline_stages
 
 const PipelineFunnel = () => {
   const { data: companyId } = useCompanyId();
@@ -33,26 +13,28 @@ const PipelineFunnel = () => {
     enabled: !!companyId,
     staleTime: 2 * 60 * 1000,
     queryFn: async () => {
-      const { data: jobs } = await supabase
-        .from("jobs")
-        .select("id")
-        .eq("company_id", companyId!);
-      if (!jobs?.length) return [];
+      const [jobsRes, stagesRes] = await Promise.all([
+        supabase.from("jobs").select("id").eq("company_id", companyId!),
+        supabase.from("pipeline_stages").select("id, name").eq("company_id", companyId!).order("order_index", { ascending: true })
+      ]);
 
-      const jobIds = jobs.map((j) => j.id);
+      if (!jobsRes.data?.length || !stagesRes.data?.length) return [];
+
+      const jobIds = jobsRes.data.map((j) => j.id);
       const { data: apps } = await supabase
         .from("applications")
-        .select("stage")
+        .select("stage_id, stage")
         .in("job_id", jobIds);
 
       const counts: Record<string, number> = {};
       (apps || []).forEach((a) => {
-        counts[a.stage] = (counts[a.stage] || 0) + 1;
+        const stageId = a.stage_id || a.stage;
+        counts[stageId] = (counts[stageId] || 0) + 1;
       });
 
-      return STAGE_ORDER.map((stage) => ({
-        etapa: STAGE_LABELS[stage] || stage,
-        count: counts[stage] || 0,
+      return (stagesRes.data as any[]).map((stage: any) => ({
+        etapa: stage.name,
+        count: counts[stage.id] || 0,
       }));
     },
   });

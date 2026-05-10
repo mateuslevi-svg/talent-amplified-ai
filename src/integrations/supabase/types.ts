@@ -59,6 +59,7 @@ export type Database = {
           resume_snapshot_url: string | null
           skill_responses: Json | null
           stage: Database["public"]["Enums"]["application_stage"]
+          stage_id: string | null
           updated_at: string
         }
         Insert: {
@@ -73,6 +74,7 @@ export type Database = {
           resume_snapshot_url?: string | null
           skill_responses?: Json | null
           stage?: Database["public"]["Enums"]["application_stage"]
+          stage_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -87,6 +89,7 @@ export type Database = {
           resume_snapshot_url?: string | null
           skill_responses?: Json | null
           stage?: Database["public"]["Enums"]["application_stage"]
+          stage_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -95,6 +98,13 @@ export type Database = {
             columns: ["job_id"]
             isOneToOne: false
             referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "applications_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "pipeline_stages"
             referencedColumns: ["id"]
           },
         ]
@@ -760,6 +770,94 @@ export type Database = {
         }
         Relationships: []
       }
+      pipeline_audit_logs: {
+        Row: {
+          action: string
+          company_id: string
+          created_at: string
+          details: Json | null
+          id: string
+          stage_id: string | null
+          user_id: string
+        }
+        Insert: {
+          action: string
+          company_id: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          stage_id?: string | null
+          user_id: string
+        }
+        Update: {
+          action?: string
+          company_id?: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          stage_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pipeline_audit_logs_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pipeline_stages: {
+        Row: {
+          color: string
+          company_id: string
+          created_at: string
+          id: string
+          is_active: boolean
+          is_default_initial: boolean
+          is_final_negative: boolean
+          is_final_positive: boolean
+          name: string
+          order_index: number
+          updated_at: string
+        }
+        Insert: {
+          color?: string
+          company_id: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_default_initial?: boolean
+          is_final_negative?: boolean
+          is_final_positive?: boolean
+          name: string
+          order_index?: number
+          updated_at?: string
+        }
+        Update: {
+          color?: string
+          company_id?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_default_initial?: boolean
+          is_final_negative?: boolean
+          is_final_positive?: boolean
+          name?: string
+          order_index?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pipeline_stages_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -1014,6 +1112,10 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { _token: string }; Returns: Json }
       can_company_access: { Args: { _company_id: string }; Returns: boolean }
+      create_default_pipeline_stages: {
+        Args: { p_company_id: string }
+        Returns: undefined
+      }
       get_public_platform_stats: {
         Args: never
         Returns: {

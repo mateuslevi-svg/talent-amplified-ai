@@ -3,27 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCompanyId } from "@/hooks/useCompanyId";
 
-const STAGE_LABELS: Record<string, string> = {
-  candidatura_recebida: "Candidatura",
-  triagem_automatica: "Triagem",
-  analise_rh: "Análise RH",
-  teste_tecnico: "Teste Técnico",
-  entrevista: "Entrevista",
-  proposta: "Proposta",
-  contratado: "Contratado",
-  reprovado: "Reprovado",
-};
-
-const STAGE_ORDER = [
-  "candidatura_recebida",
-  "triagem_automatica",
-  "analise_rh",
-  "teste_tecnico",
-  "entrevista",
-  "proposta",
-  "contratado",
-  "reprovado",
-];
+// Labels and order are now dynamic based on company pipeline_stages
 
 const PipelineFunnel = () => {
   const { data: companyId } = useCompanyId();

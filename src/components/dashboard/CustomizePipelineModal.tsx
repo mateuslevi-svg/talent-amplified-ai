@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, GripVertical, Check, X, Settings2, Info } from "lucide-react";
+import { Plus, Trash2, GripVertical, Check, X, Settings2, Info, History, User, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +10,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { motion, Reorder } from "framer-motion";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 
 export interface PipelineStage {
   id: string;
@@ -46,6 +50,25 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [destinationStageId, setDestinationStageId] = useState<string>("");
   const [hasCandidates, setHasCandidates] = useState<number>(0);
+  const [activeTab, setActiveTab] = useState<string>("edit");
+
+  const { data: auditLogs = [], isLoading: isLoadingLogs } = useQuery({
+    queryKey: ["pipeline-audit-logs", companyId],
+    enabled: open && !!companyId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("pipeline_audit_logs")
+        .select(`
+          *,
+          profiles:user_id (full_name)
+        `)
+        .eq("company_id", companyId)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      return data;
+    },
+  });
 
   const { data: stages = [], isLoading } = useQuery({
     queryKey: ["pipeline-stages", companyId],
@@ -89,7 +112,6 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
     setLocalStages(prev =>
       prev.map(s => {
         if (s.id !== id) {
-          // If setting one as default initial, unset others
           if (updates.is_default_initial && s.is_default_initial) {
             return { ...s, is_default_initial: false };
           }
@@ -121,7 +143,6 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
     if (count > 0) {
       setHasCandidates(count);
       setIsDeleting(stage.id);
-      // Pick first available stage that isn't the one being deleted
       const firstOther = localStages.find(s => s.id !== stage.id);
       setDestinationStageId(firstOther?.id || "");
     } else {
@@ -134,7 +155,6 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
     if (!isDeleting) return;
 
     try {
-      // Move candidates if necessary
       if (hasCandidates > 0) {
         const { error: moveError } = await supabase
           .from("applications")
@@ -144,11 +164,8 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
         if (moveError) throw moveError;
       }
 
-      // If not temp, delete from DB (or we can just wait for the Save All)
-      // For simplicity in this UI, we'll just update local state and let Save handle the DB sync
       setLocalStages(prev => prev.filter(s => s.id !== isDeleting));
       
-      // Log the action
       await supabase.from("pipeline_audit_logs").insert({
         user_id: user?.id,
         company_id: companyId,
@@ -175,7 +192,6 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
         return;
       }
 
-      // 1. Identify stages to delete
       const localIds = localStages.filter(s => !s.id.startsWith("temp-")).map(s => s.id);
       const stagesToDelete = (stages || []).filter(s => !localIds.includes(s.id));
       
@@ -184,7 +200,6 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
         if (error) throw error;
       }
 
-      // 2. Insert or Update remaining stages
       for (const [index, stage] of localStages.entries()) {
         const stageData = { 
           name: stage.name,
@@ -206,7 +221,6 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
         }
       }
 
-      // 3. Log activity
       await supabase.from("pipeline_audit_logs").insert({
         user_id: user?.id,
         company_id: companyId,
@@ -217,11 +231,11 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
       toast.dismiss(loadingToast);
       toast.success("Processo seletivo atualizado com sucesso!");
       
-      // 4. Force refresh of all related data
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["pipeline-stages", companyId] }),
         queryClient.invalidateQueries({ queryKey: ["ats-applications", companyId] }),
-        queryClient.invalidateQueries({ queryKey: ["dashboard-pipeline", companyId] })
+        queryClient.invalidateQueries({ queryKey: ["dashboard-pipeline", companyId] }),
+        queryClient.invalidateQueries({ queryKey: ["pipeline-audit-logs", companyId] })
       ]);
 
       onOpenChange(false);
@@ -239,115 +253,178 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Settings2 className="h-5 w-5 text-primary" />
-              Personalizar Processo Seletivo
+              Processo Seletivo
             </DialogTitle>
             <DialogDescription>
-              Configure as etapas do funil de seleção da sua empresa. Arraste para reordenar.
+              Personalize as etapas do funil de seleção ou visualize o histórico de alterações.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="my-4 space-y-4">
-            <Reorder.Group axis="y" values={localStages} onReorder={setLocalStages} className="space-y-2">
-              {localStages.map((stage) => (
-                <Reorder.Item
-                  key={stage.id}
-                  value={stage}
-                  className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm"
-                >
-                  <GripVertical className="h-5 w-5 cursor-grab text-muted-foreground active:cursor-grabbing" />
-                  
-                  <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-                    <Input
-                      value={stage.name}
-                      onChange={(e) => handleUpdateStage(stage.id, { name: e.target.value })}
-                      className="h-8 flex-1"
-                      placeholder="Nome da etapa"
-                    />
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-4">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="edit" className="gap-2">
+                <Settings2 className="h-4 w-4" />
+                Editar Etapas
+              </TabsTrigger>
+              <TabsTrigger value="history" className="gap-2">
+                <History className="h-4 w-4" />
+                Histórico
+              </TabsTrigger>
+            </TabsList>
 
-                    <div className="flex items-center gap-2">
-                      <Select
-                        value={stage.color}
-                        onValueChange={(val) => handleUpdateStage(stage.id, { color: val })}
-                      >
-                        <SelectTrigger className="h-8 w-32 text-xs">
-                          <div className="flex items-center gap-2">
-                            <div className={`h-3 w-3 rounded-full ${stage.color}`} />
-                            <span>Cor</span>
-                          </div>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {STAGE_COLORS.map(c => (
-                            <SelectItem key={c.value} value={c.value}>
-                              <div className="flex items-center gap-2">
-                                <div className={`h-3 w-3 rounded-full ${c.value}`} />
-                                <span>{c.name}</span>
-                              </div>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+            <TabsContent value="edit" className="space-y-4 pt-4">
+              <Reorder.Group axis="y" values={localStages} onReorder={setLocalStages} className="space-y-2">
+                {localStages.map((stage) => (
+                  <Reorder.Item
+                    key={stage.id}
+                    value={stage}
+                    className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm"
+                  >
+                    <GripVertical className="h-5 w-5 cursor-grab text-muted-foreground active:cursor-grabbing" />
+                    
+                    <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+                      <Input
+                        value={stage.name}
+                        onChange={(e) => handleUpdateStage(stage.id, { name: e.target.value })}
+                        className="h-8 flex-1"
+                        placeholder="Nome da etapa"
+                      />
 
-                      <Select
-                        value={
-                          stage.is_default_initial ? "initial" :
-                          stage.is_final_positive ? "positive" :
-                          stage.is_final_negative ? "negative" : "common"
-                        }
-                        onValueChange={(val) => handleUpdateStage(stage.id, {
-                          is_default_initial: val === "initial",
-                          is_final_positive: val === "positive",
-                          is_final_negative: val === "negative"
-                        })}
-                      >
-                        <SelectTrigger className="h-8 w-36 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="initial">Etapa Inicial</SelectItem>
-                          <SelectItem value="common">Etapa Comum</SelectItem>
-                          <SelectItem value="positive">Final Positiva</SelectItem>
-                          <SelectItem value="negative">Final Negativa</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                        onClick={() => handleDeleteAttempt(stage)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Select
+                          value={stage.color}
+                          onValueChange={(val) => handleUpdateStage(stage.id, { color: val })}
+                        >
+                          <SelectTrigger className="h-8 w-32 text-xs">
+                            <div className="flex items-center gap-2">
+                              <div className={`h-3 w-3 rounded-full ${stage.color}`} />
+                              <span>Cor</span>
+                            </div>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {STAGE_COLORS.map(c => (
+                              <SelectItem key={c.value} value={c.value}>
+                                <div className="flex items-center gap-2">
+                                  <div className={`h-3 w-3 rounded-full ${c.value}`} />
+                                  <span>{c.name}</span>
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+
+                        <Select
+                          value={
+                            stage.is_default_initial ? "initial" :
+                            stage.is_final_positive ? "positive" :
+                            stage.is_final_negative ? "negative" : "common"
+                          }
+                          onValueChange={(val) => handleUpdateStage(stage.id, {
+                            is_default_initial: val === "initial",
+                            is_final_positive: val === "positive",
+                            is_final_negative: val === "negative"
+                          })}
+                        >
+                          <SelectTrigger className="h-8 w-36 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="initial">Etapa Inicial</SelectItem>
+                            <SelectItem value="common">Etapa Comum</SelectItem>
+                            <SelectItem value="positive">Final Positiva</SelectItem>
+                            <SelectItem value="negative">Final Negativa</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          onClick={() => handleDeleteAttempt(stage)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                </Reorder.Item>
-              ))}
-            </Reorder.Group>
+                  </Reorder.Item>
+                ))}
+              </Reorder.Group>
 
-            <Button variant="outline" onClick={handleAddStage} className="w-full border-dashed">
-              <Plus className="mr-2 h-4 w-4" />
-              Adicionar Etapa
-            </Button>
-            
-            <div className="rounded-lg bg-blue-50 p-3 text-[11px] text-blue-700 dark:bg-blue-900/20 dark:text-blue-400">
-              <div className="flex gap-2">
-                <Info className="h-4 w-4 shrink-0" />
-                <p>
-                  <strong>Dica:</strong> A etapa marcada como "Inicial" será onde todos os novos candidatos entrarão automaticamente.
-                  As alterações serão aplicadas apenas ao processo seletivo da sua empresa.
-                </p>
+              <Button variant="outline" onClick={handleAddStage} className="w-full border-dashed">
+                <Plus className="mr-2 h-4 w-4" />
+                Adicionar Etapa
+              </Button>
+              
+              <div className="rounded-lg bg-blue-50 p-3 text-[11px] text-blue-700 dark:bg-blue-900/20 dark:text-blue-400">
+                <div className="flex gap-2">
+                  <Info className="h-4 w-4 shrink-0" />
+                  <p>
+                    <strong>Dica:</strong> A etapa marcada como "Inicial" será onde todos os novos candidatos entrarão automaticamente.
+                    As alterações serão aplicadas apenas ao processo seletivo da sua empresa.
+                  </p>
+                </div>
               </div>
-            </div>
-          </div>
+            </TabsContent>
 
-          <DialogFooter>
+            <TabsContent value="history" className="pt-4">
+              <ScrollArea className="h-[50vh] pr-4">
+                {isLoadingLogs ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                  </div>
+                ) : auditLogs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
+                    <History className="mb-2 h-8 w-8 opacity-20" />
+                    <p>Nenhuma alteração registrada ainda.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    {auditLogs.map((log: any) => (
+                      <div key={log.id} className="relative pl-6 before:absolute before:left-0 before:top-0 before:h-full before:w-[2px] before:bg-muted">
+                        <div className="absolute left-[-4px] top-0 h-2 w-2 rounded-full bg-primary" />
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-semibold capitalize text-foreground">
+                            {log.action.replace("_", " ")}
+                          </span>
+                          <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                            <Clock className="h-3 w-3" />
+                            {format(new Date(log.created_at), "dd 'de' MMM, HH:mm", { locale: ptBR })}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mb-2">
+                          <User className="h-3 w-3 text-muted-foreground" />
+                          <span className="text-xs text-muted-foreground">
+                            {log.profiles?.full_name || "Sistema"}
+                          </span>
+                        </div>
+                        {log.details && (
+                          <div className="rounded-md bg-secondary/50 p-2 text-[11px] text-muted-foreground">
+                            {log.action === "etapa_excluída" ? (
+                              <p>Etapa removida. {log.details.count} candidatos movidos para outra fase.</p>
+                            ) : log.action === "pipeline_atualizado" ? (
+                              <p>Configuração do funil atualizada. Total de {log.details.stage_count} etapas ativas.</p>
+                            ) : (
+                              <pre className="whitespace-pre-wrap font-sans">
+                                {JSON.stringify(log.details, null, 2)}
+                              </pre>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+            </TabsContent>
+          </Tabs>
+
+          <DialogFooter className="mt-4">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-            <Button onClick={handleSave}>Salvar Alterações</Button>
+            {activeTab === "edit" && <Button onClick={handleSave}>Salvar Alterações</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation with Candidates */}
       <Dialog open={!!isDeleting} onOpenChange={(open) => !open && setIsDeleting(null)}>
         <DialogContent>
           <DialogHeader>

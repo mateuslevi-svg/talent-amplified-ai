@@ -526,7 +526,42 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
                 <Plus className="mr-2 h-4 w-4" />
                 Adicionar Etapa
               </Button>
-              
+
+              <div className="rounded-lg border border-border bg-muted/20 p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-foreground">Pré-visualização do Pipeline</span>
+                  <span className="text-[10px] text-muted-foreground">{localStages.length} etapa(s)</span>
+                </div>
+                {localStages.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-muted-foreground">Nenhuma etapa para exibir.</p>
+                ) : (
+                  <div className="flex gap-2 overflow-x-auto pb-2">
+                    {localStages.map((stage, idx) => (
+                      <div key={stage.id} className="flex w-32 shrink-0 flex-col rounded-md border border-border bg-card shadow-sm">
+                        <div className={`flex items-center gap-1.5 rounded-t-md px-2 py-1.5 ${stage.color}`}>
+                          <span className="text-[10px] font-bold text-white/90">{idx + 1}</span>
+                          <span className="truncate text-[11px] font-semibold text-white">{stage.name || "Sem nome"}</span>
+                        </div>
+                        <div className="flex flex-1 flex-col gap-1 p-2">
+                          {stage.is_default_initial && (
+                            <Badge variant="outline" className="h-4 justify-center px-1 text-[9px]">Inicial</Badge>
+                          )}
+                          {stage.is_final_positive && (
+                            <Badge variant="outline" className="h-4 justify-center border-emerald-500/40 px-1 text-[9px] text-emerald-600">Final +</Badge>
+                          )}
+                          {stage.is_final_negative && (
+                            <Badge variant="outline" className="h-4 justify-center border-destructive/40 px-1 text-[9px] text-destructive">Final −</Badge>
+                          )}
+                          <div className="mt-1 h-6 rounded border border-dashed border-border/50 bg-muted/40" />
+                          <div className="h-6 rounded border border-dashed border-border/50 bg-muted/40" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <p className="mt-2 text-[10px] text-muted-foreground">Prévia apenas — as alterações só serão aplicadas após salvar.</p>
+              </div>
+
               <div className="rounded-lg bg-blue-50 p-3 text-[11px] text-blue-700 dark:bg-blue-900/20 dark:text-blue-400">
                 <div className="flex gap-2">
                   <Info className="h-4 w-4 shrink-0" />

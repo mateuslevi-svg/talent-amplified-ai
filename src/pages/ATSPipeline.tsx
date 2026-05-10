@@ -1535,7 +1535,7 @@ const ATSPipeline = () => {
                     Candidatura: <span className="text-foreground">{new Date(selectedApp.created_at).toLocaleDateString("pt-BR")}</span>
                   </p>
                   <p className="text-muted-foreground">
-                    Etapa: <Badge variant="secondary">{STAGES.find((s) => s.id === selectedApp.stage)?.label}</Badge>
+                    Etapa: <Badge variant="secondary">{stages.find((s) => s.id === selectedApp.stage)?.name}</Badge>
                   </p>
                   {selectedApp.candidate_email && (
                     <p className="text-muted-foreground">

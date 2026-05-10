@@ -151,6 +151,9 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [localStages, setLocalStages] = useState<PipelineStage[]>([]);
+  const [history, setHistory] = useState<PipelineStage[][]>([]);
+  const [future, setFuture] = useState<PipelineStage[][]>([]);
+  const [baseline, setBaseline] = useState<PipelineStage[]>([]);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [destinationStageId, setDestinationStageId] = useState<string>("");
   const [hasCandidates, setHasCandidates] = useState<number>(0);

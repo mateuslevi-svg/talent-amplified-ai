@@ -146,18 +146,42 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   const [hasCandidates, setHasCandidates] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<string>("edit");
 
+  const [actionFilter, setActionFilter] = useState<string>("all");
+  const [dateFilter, setDateFilter] = useState<string>("all");
+
   const { data: auditLogs = [], isLoading: isLoadingLogs } = useQuery({
-    queryKey: ["pipeline-audit-logs", companyId],
+    queryKey: ["pipeline-audit-logs", companyId, actionFilter, dateFilter],
     enabled: open && !!companyId,
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("pipeline_audit_logs")
         .select(`
           *,
           profiles:user_id (full_name)
         `)
-        .eq("company_id", companyId)
-        .order("created_at", { ascending: false });
+        .eq("company_id", companyId);
+
+      if (actionFilter !== "all") {
+        query = query.eq("action", actionFilter);
+      }
+
+      if (dateFilter !== "all") {
+        const now = new Date();
+        let startDate: Date;
+
+        if (dateFilter === "7d") {
+          startDate = new Date(now.setDate(now.getDate() - 7));
+        } else if (dateFilter === "30d") {
+          startDate = new Date(now.setDate(now.getDate() - 30));
+        } else if (dateFilter === "90d") {
+          startDate = new Date(now.setDate(now.getDate() - 90));
+        } else {
+          startDate = new Date(0);
+        }
+        query = query.gte("created_at", startDate.toISOString());
+      }
+
+      const { data, error } = await query.order("created_at", { ascending: false });
 
       if (error) throw error;
       return data;
@@ -324,7 +348,10 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
         user_id: user?.id,
         company_id: companyId,
         action: "pipeline_atualizado",
-        details: { stage_count: localStages.length }
+        details: { 
+          stage_count: localStages.length,
+          changes: localStages.map(s => ({ name: s.name, color: s.color, order: s.order_index }))
+        }
       });
 
       toast.dismiss(loadingToast);
@@ -399,8 +426,36 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
               </div>
             </TabsContent>
 
-            <TabsContent value="history" className="pt-4">
-              <ScrollArea className="h-[50vh] pr-4">
+            <TabsContent value="history" className="pt-4 space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="flex-1">
+                  <Select value={actionFilter} onValueChange={setActionFilter}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="Tipo de alteração" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todas as ações</SelectItem>
+                      <SelectItem value="pipeline_atualizado">Atualização geral</SelectItem>
+                      <SelectItem value="etapa_excluída">Exclusão de etapa</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex-1">
+                  <Select value={dateFilter} onValueChange={setDateFilter}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="Período" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todo o período</SelectItem>
+                      <SelectItem value="7d">Últimos 7 dias</SelectItem>
+                      <SelectItem value="30d">Últimos 30 dias</SelectItem>
+                      <SelectItem value="90d">Últimos 90 dias</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <ScrollArea className="h-[45vh] pr-4">
                 {isLoadingLogs ? (
                   <div className="flex items-center justify-center py-8">
                     <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />

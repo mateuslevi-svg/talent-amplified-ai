@@ -294,11 +294,11 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
       is_final_negative: false,
       is_active: true,
     };
-    setLocalStages([...localStages, newStage]);
+    mutate(prev => [...prev, newStage]);
   };
 
   const handleUpdateStage = (id: string, updates: Partial<PipelineStage>) => {
-    setLocalStages(prev =>
+    mutate(prev =>
       prev.map(s => {
         if (s.id !== id) {
           if (updates.is_default_initial && s.is_default_initial) {

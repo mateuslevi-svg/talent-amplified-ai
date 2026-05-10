@@ -2,12 +2,11 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, GripVertical, Check, X, Settings2, Info, History, User, Clock } from "lucide-react";
+import { Plus, Trash2, ArrowUp, ArrowDown, Settings2, Info, History, User, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
-import { motion, Reorder, useDragControls } from "framer-motion";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -45,27 +44,39 @@ const STAGE_COLORS = [
 
 interface StageItemProps {
   stage: PipelineStage;
+  index: number;
+  total: number;
   handleUpdateStage: (id: string, updates: Partial<PipelineStage>) => void;
   handleDeleteAttempt: (stage: PipelineStage) => void;
+  handleMove: (index: number, dir: -1 | 1) => void;
 }
 
-const StageItem = ({ stage, handleUpdateStage, handleDeleteAttempt }: StageItemProps) => {
-  const dragControls = useDragControls();
-
+const StageItem = ({ stage, index, total, handleUpdateStage, handleDeleteAttempt, handleMove }: StageItemProps) => {
   return (
-    <Reorder.Item
-      value={stage}
-      dragListener={false}
-      dragControls={dragControls}
-      className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm"
-    >
-      <div 
-        className="cursor-grab text-muted-foreground active:cursor-grabbing p-1"
-        onPointerDown={(e) => dragControls.start(e)}
-      >
-        <GripVertical className="h-5 w-5" />
+    <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm">
+      <div className="flex flex-col gap-0.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-5 w-5"
+          disabled={index === 0}
+          onClick={() => handleMove(index, -1)}
+        >
+          <ArrowUp className="h-3.5 w-3.5" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-5 w-5"
+          disabled={index === total - 1}
+          onClick={() => handleMove(index, 1)}
+        >
+          <ArrowDown className="h-3.5 w-3.5" />
+        </Button>
       </div>
-      
+
       <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
         <Input
           value={stage.name}
@@ -121,19 +132,17 @@ const StageItem = ({ stage, handleUpdateStage, handleDeleteAttempt }: StageItemP
           </Select>
           
           <Button
+            type="button"
             variant="ghost"
             size="icon"
             className="h-8 w-8 text-muted-foreground hover:text-destructive"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleDeleteAttempt(stage);
-            }}
+            onClick={() => handleDeleteAttempt(stage)}
           >
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>
       </div>
-    </Reorder.Item>
+    </div>
   );
 };
 
@@ -204,10 +213,20 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   });
 
   useEffect(() => {
-    if (open && stages && localStages.length === 0) {
+    if (open && stages) {
       setLocalStages(stages);
     }
-  }, [stages, open, localStages.length]);
+  }, [stages, open]);
+
+  const handleMove = (index: number, dir: -1 | 1) => {
+    setLocalStages(prev => {
+      const next = [...prev];
+      const target = index + dir;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
 
   // Reset local stages when modal closes
   useEffect(() => {
@@ -399,18 +418,21 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
             </TabsList>
 
             <TabsContent value="edit" className="space-y-4 pt-4">
-              <Reorder.Group axis="y" values={localStages} onReorder={setLocalStages} className="space-y-2">
-                {localStages.map((stage) => (
+              <div className="space-y-2">
+                {localStages.map((stage, idx) => (
                   <StageItem
                     key={stage.id}
                     stage={stage}
+                    index={idx}
+                    total={localStages.length}
                     handleUpdateStage={handleUpdateStage}
                     handleDeleteAttempt={handleDeleteAttempt}
+                    handleMove={handleMove}
                   />
                 ))}
-              </Reorder.Group>
+              </div>
 
-              <Button variant="outline" onClick={handleAddStage} className="w-full border-dashed">
+              <Button type="button" variant="outline" onClick={handleAddStage} className="w-full border-dashed">
                 <Plus className="mr-2 h-4 w-4" />
                 Adicionar Etapa
               </Button>

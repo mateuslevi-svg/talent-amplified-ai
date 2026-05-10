@@ -52,24 +52,6 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   const [hasCandidates, setHasCandidates] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<string>("edit");
 
-  const { data: auditLogs = [], isLoading: isLoadingLogs } = useQuery({
-    queryKey: ["pipeline-audit-logs", companyId],
-    enabled: open && !!companyId,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("pipeline_audit_logs")
-        .select(`
-          *,
-          profiles:user_id (full_name)
-        `)
-        .eq("company_id", companyId)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      return data;
-    },
-  });
-
   const { data: stages = [], isLoading } = useQuery({
     queryKey: ["pipeline-stages", companyId],
     enabled: open && !!companyId,

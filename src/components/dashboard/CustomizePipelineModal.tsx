@@ -1,0 +1,366 @@
+import { useState, useEffect } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Plus, Trash2, GripVertical, Check, X, Settings2, Info } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
+import { motion, Reorder } from "framer-motion";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+
+export interface PipelineStage {
+  id: string;
+  company_id: string;
+  name: string;
+  color: string;
+  order_index: number;
+  is_default_initial: boolean;
+  is_final_positive: boolean;
+  is_final_negative: boolean;
+  is_active: boolean;
+}
+
+interface CustomizePipelineModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  companyId: string;
+}
+
+const STAGE_COLORS = [
+  { name: "Cinza", value: "bg-muted-foreground" },
+  { name: "Azul", value: "bg-primary" },
+  { name: "Laranja", value: "bg-[hsl(38,92%,50%)]" },
+  { name: "Verde", value: "bg-[hsl(142,71%,45%)]" },
+  { name: "Roxo", value: "bg-[hsl(280,60%,50%)]" },
+  { name: "Vermelho", value: "bg-destructive" },
+  { name: "Ciano", value: "bg-accent" },
+];
+
+export function CustomizePipelineModal({ open, onOpenChange, companyId }: CustomizePipelineModalProps) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [localStages, setLocalStages] = useState<PipelineStage[]>([]);
+  const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  const [destinationStageId, setDestinationStageId] = useState<string>("");
+  const [hasCandidates, setHasCandidates] = useState<number>(0);
+
+  const { data: stages = [], isLoading } = useQuery({
+    queryKey: ["pipeline-stages", companyId],
+    enabled: open && !!companyId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("pipeline_stages")
+        .select("*")
+        .eq("company_id", companyId)
+        .order("order_index", { ascending: true });
+
+      if (error) throw error;
+      return data as PipelineStage[];
+    },
+  });
+
+  useEffect(() => {
+    if (stages.length > 0) {
+      setLocalStages(stages);
+    }
+  }, [stages]);
+
+  const handleAddStage = () => {
+    const newStage: PipelineStage = {
+      id: `temp-${Date.now()}`,
+      company_id: companyId,
+      name: "Nova Etapa",
+      color: "bg-muted-foreground",
+      order_index: localStages.length,
+      is_default_initial: false,
+      is_final_positive: false,
+      is_final_negative: false,
+      is_active: true,
+    };
+    setLocalStages([...localStages, newStage]);
+  };
+
+  const handleUpdateStage = (id: string, updates: Partial<PipelineStage>) => {
+    setLocalStages(prev =>
+      prev.map(s => {
+        if (s.id !== id) {
+          // If setting one as default initial, unset others
+          if (updates.is_default_initial && s.is_default_initial) {
+            return { ...s, is_default_initial: false };
+          }
+          return s;
+        }
+        return { ...s, ...updates };
+      })
+    );
+  };
+
+  const checkCandidates = async (stageId: string) => {
+    if (stageId.startsWith("temp-")) return 0;
+    const { count, error } = await supabase
+      .from("applications")
+      .select("*", { count: 'exact', head: true })
+      .eq("stage_id", stageId);
+    
+    if (error) return 0;
+    return count || 0;
+  };
+
+  const handleDeleteAttempt = async (stage: PipelineStage) => {
+    if (localStages.length <= 1) {
+      toast.error("O processo deve ter pelo menos uma etapa.");
+      return;
+    }
+
+    const count = await checkCandidates(stage.id);
+    if (count > 0) {
+      setHasCandidates(count);
+      setIsDeleting(stage.id);
+      // Pick first available stage that isn't the one being deleted
+      const firstOther = localStages.find(s => s.id !== stage.id);
+      setDestinationStageId(firstOther?.id || "");
+    } else {
+      setLocalStages(prev => prev.filter(s => s.id !== stage.id));
+      toast.success("Etapa removida");
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!isDeleting) return;
+
+    try {
+      // Move candidates if necessary
+      if (hasCandidates > 0) {
+        const { error: moveError } = await supabase
+          .from("applications")
+          .update({ stage_id: destinationStageId })
+          .eq("stage_id", isDeleting);
+        
+        if (moveError) throw moveError;
+      }
+
+      // If not temp, delete from DB (or we can just wait for the Save All)
+      // For simplicity in this UI, we'll just update local state and let Save handle the DB sync
+      setLocalStages(prev => prev.filter(s => s.id !== isDeleting));
+      
+      // Log the action
+      await supabase.from("pipeline_audit_logs").insert({
+        user_id: user?.id,
+        company_id: companyId,
+        action: "etapa_excluída",
+        stage_id: isDeleting,
+        details: { candidates_moved_to: destinationStageId, count: hasCandidates }
+      });
+
+      setIsDeleting(null);
+      setHasCandidates(0);
+      toast.success("Etapa excluída e candidatos movidos.");
+    } catch (err) {
+      toast.error("Erro ao excluir etapa.");
+    }
+  };
+
+  const handleSave = async () => {
+    try {
+      const initialStage = localStages.find(s => s.is_default_initial);
+      if (!initialStage && localStages.length > 0) {
+        toast.error("Defina uma etapa inicial padrão.");
+        return;
+      }
+
+      // Process stages: separate existing from new
+      const existingStages = localStages.filter(s => !s.id.startsWith("temp-"));
+      const newStages = localStages.filter(s => s.id.startsWith("temp-"));
+
+      // Update existing
+      for (const [index, stage] of localStages.entries()) {
+        const stageData = { ...stage, order_index: index };
+        if (stage.id.startsWith("temp-")) {
+          const { id, ...data } = stageData;
+          await supabase.from("pipeline_stages").insert({ ...data, company_id: companyId });
+        } else {
+          await supabase.from("pipeline_stages").update(stageData).eq("id", stage.id);
+        }
+      }
+
+      // Delete stages that are no longer in localStages
+      const localIds = localStages.filter(s => !s.id.startsWith("temp-")).map(s => s.id);
+      const toDelete = stages.filter(s => !localIds.includes(s.id));
+      
+      for (const s of toDelete) {
+        await supabase.from("pipeline_stages").delete().eq("id", s.id);
+      }
+
+      await supabase.from("pipeline_audit_logs").insert({
+        user_id: user?.id,
+        company_id: companyId,
+        action: "pipeline_atualizado",
+        details: { stage_count: localStages.length }
+      });
+
+      toast.success("Processo seletivo atualizado!");
+      queryClient.invalidateQueries({ queryKey: ["pipeline-stages", companyId] });
+      queryClient.invalidateQueries({ queryKey: ["ats-applications"] });
+      onOpenChange(false);
+    } catch (err) {
+      toast.error("Erro ao salvar alterações.");
+    }
+  };
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Settings2 className="h-5 w-5 text-primary" />
+              Personalizar Processo Seletivo
+            </DialogTitle>
+            <DialogDescription>
+              Configure as etapas do funil de seleção da sua empresa. Arraste para reordenar.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="my-4 space-y-4">
+            <Reorder.Group axis="y" values={localStages} onReorder={setLocalStages} className="space-y-2">
+              {localStages.map((stage) => (
+                <Reorder.Item
+                  key={stage.id}
+                  value={stage}
+                  className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm"
+                >
+                  <GripVertical className="h-5 w-5 cursor-grab text-muted-foreground active:cursor-grabbing" />
+                  
+                  <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+                    <Input
+                      value={stage.name}
+                      onChange={(e) => handleUpdateStage(stage.id, { name: e.target.value })}
+                      className="h-8 flex-1"
+                      placeholder="Nome da etapa"
+                    />
+
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={stage.color}
+                        onValueChange={(val) => handleUpdateStage(stage.id, { color: val })}
+                      >
+                        <SelectTrigger className="h-8 w-32 text-xs">
+                          <div className="flex items-center gap-2">
+                            <div className={`h-3 w-3 rounded-full ${stage.color}`} />
+                            <span>Cor</span>
+                          </div>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {STAGE_COLORS.map(c => (
+                            <SelectItem key={c.value} value={c.value}>
+                              <div className="flex items-center gap-2">
+                                <div className={`h-3 w-3 rounded-full ${c.value}`} />
+                                <span>{c.name}</span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+
+                      <Select
+                        value={
+                          stage.is_default_initial ? "initial" :
+                          stage.is_final_positive ? "positive" :
+                          stage.is_final_negative ? "negative" : "common"
+                        }
+                        onValueChange={(val) => handleUpdateStage(stage.id, {
+                          is_default_initial: val === "initial",
+                          is_final_positive: val === "positive",
+                          is_final_negative: val === "negative"
+                        })}
+                      >
+                        <SelectTrigger className="h-8 w-36 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="initial">Etapa Inicial</SelectItem>
+                          <SelectItem value="common">Etapa Comum</SelectItem>
+                          <SelectItem value="positive">Final Positiva</SelectItem>
+                          <SelectItem value="negative">Final Negativa</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        onClick={() => handleDeleteAttempt(stage)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </Reorder.Item>
+              ))}
+            </Reorder.Group>
+
+            <Button variant="outline" onClick={handleAddStage} className="w-full border-dashed">
+              <Plus className="mr-2 h-4 w-4" />
+              Adicionar Etapa
+            </Button>
+            
+            <div className="rounded-lg bg-blue-50 p-3 text-[11px] text-blue-700 dark:bg-blue-900/20 dark:text-blue-400">
+              <div className="flex gap-2">
+                <Info className="h-4 w-4 shrink-0" />
+                <p>
+                  <strong>Dica:</strong> A etapa marcada como "Inicial" será onde todos os novos candidatos entrarão automaticamente.
+                  As alterações serão aplicadas apenas ao processo seletivo da sua empresa.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
+            <Button onClick={handleSave}>Salvar Alterações</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation with Candidates */}
+      <Dialog open={!!isDeleting} onOpenChange={(open) => !open && setIsDeleting(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Etapa com candidatos</DialogTitle>
+            <DialogDescription>
+              Esta etapa possui <strong>{hasCandidates}</strong> candidato(s). 
+              Para excluir, escolha para qual etapa eles devem ser movidos.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-4">
+            <span className="mb-2 block text-sm font-medium">Mover para:</span>
+            <Select value={destinationStageId} onValueChange={setDestinationStageId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione a etapa destino" />
+              </SelectTrigger>
+              <SelectContent>
+                {localStages
+                  .filter(s => s.id !== isDeleting)
+                  .map(s => (
+                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                  ))
+                }
+              </SelectContent>
+            </Select>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleting(null)}>Cancelar</Button>
+            <Button variant="destructive" onClick={confirmDelete} disabled={!destinationStageId}>
+              Mover e Excluir
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

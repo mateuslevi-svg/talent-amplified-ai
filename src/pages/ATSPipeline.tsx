@@ -1542,14 +1542,7 @@ const ATSPipeline = () => {
                       Email: <span className="text-foreground">{selectedApp.candidate_email}</span>
                     </p>
                   )}
-      {companyId && (
-        <CustomizePipelineModal
-          open={isCustomizeModalOpen}
-          onOpenChange={setIsCustomizeModalOpen}
-          companyId={companyId}
-        />
-      )}
-    </div>
+                </div>
 
                 {/* Application Resume */}
                 {selectedApp.resume_snapshot_url && (

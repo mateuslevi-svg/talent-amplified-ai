@@ -511,7 +511,7 @@ const ATSPipeline = () => {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            {(isAdmin || isSuperAdmin) && (
+            {isEmpresa && (
               <Button
                 variant="outline"
                 className="gap-2"

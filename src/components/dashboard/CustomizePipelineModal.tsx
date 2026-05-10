@@ -65,8 +65,10 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   useEffect(() => {
     if (stages.length > 0) {
       setLocalStages(stages);
+    } else {
+      setLocalStages([]);
     }
-  }, [stages]);
+  }, [stages, open]);
 
   const handleAddStage = () => {
     const newStage: PipelineStage = {

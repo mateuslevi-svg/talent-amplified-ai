@@ -463,20 +463,39 @@ Retorne análise via tool calling.`;
         processed_at: new Date().toISOString(),
       };
 
+      fullAnalysis.ai_status = "completed";
+      fullAnalysis.ai_processed_at = new Date().toISOString();
+
       await supabase
         .from("applications")
         .update({ ai_score: finalScore, ai_analysis: fullAnalysis, updated_at: new Date().toISOString() })
         .eq("id", application_id);
     } else {
-      fullAnalysis = localScoring(job, profile, skills, experience, education, skillResponses, resumeTextExtracted, resumeParseStatus, extractionMethod);
-      const fallbackScore = fullAnalysis.score;
+      // AI failed: DO NOT overwrite the existing skill_score analysis with a misleading "local" one.
+      // Just attach a failure marker so the UI can show "Análise IA falhou" and a manual retry button.
+      const { data: existing } = await supabase
+        .from("applications")
+        .select("ai_analysis, ai_score")
+        .eq("id", application_id)
+        .single();
+
+      const existingAnalysis: any = (existing?.ai_analysis as any) || {};
+      const merged = {
+        ...existingAnalysis,
+        ai_status: "failed",
+        ai_error: "Serviço de IA temporariamente indisponível. Você pode reanalisar manualmente.",
+        ai_last_attempt_at: new Date().toISOString(),
+      };
+
       await supabase
         .from("applications")
-        .update({ ai_score: fallbackScore, ai_analysis: fullAnalysis, updated_at: new Date().toISOString() })
+        .update({ ai_analysis: merged, updated_at: new Date().toISOString() })
         .eq("id", application_id);
-      return new Response(JSON.stringify({ success: true, analysis: fullAnalysis, fallback: true }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+
+      return new Response(
+        JSON.stringify({ error: "AI_SERVICE_UNAVAILABLE", ai_status: "failed" }),
+        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     // Increment AI usage counter

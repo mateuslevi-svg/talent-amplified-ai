@@ -285,7 +285,9 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
                     value={stage}
                     className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm"
                   >
-                    <GripVertical className="h-5 w-5 cursor-grab text-muted-foreground active:cursor-grabbing" />
+                    <Reorder.Handle>
+                      <GripVertical className="h-5 w-5 cursor-grab text-muted-foreground active:cursor-grabbing" />
+                    </Reorder.Handle>
                     
                     <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
                       <Input
@@ -345,7 +347,10 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          onClick={() => handleDeleteAttempt(stage)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteAttempt(stage);
+                          }}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

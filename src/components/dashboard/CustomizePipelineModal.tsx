@@ -465,6 +465,49 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
             </TabsList>
 
             <TabsContent value="edit" className="space-y-4 pt-4">
+              <TooltipProvider>
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2">
+                  <span className="text-xs text-muted-foreground">
+                    {history.length > 0
+                      ? `${history.length} alteração(ões) não salva(s)`
+                      : "Sem alterações pendentes"}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5"
+                          onClick={handleUndo} disabled={history.length === 0}>
+                          <Undo2 className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Desfazer</span>
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Desfazer última alteração</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5"
+                          onClick={handleRedo} disabled={future.length === 0}>
+                          <Redo2 className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Refazer</span>
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Refazer alteração desfeita</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button type="button" variant="ghost" size="sm"
+                          className="h-8 gap-1.5 text-muted-foreground hover:text-destructive"
+                          onClick={handleRestoreOriginal} disabled={history.length === 0}>
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Restaurar</span>
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Reverter ao estado original carregado</TooltipContent>
+                    </Tooltip>
+                  </div>
+                </div>
+              </TooltipProvider>
+
               <div className="space-y-2">
                 {localStages.map((stage, idx) => (
                   <StageItem

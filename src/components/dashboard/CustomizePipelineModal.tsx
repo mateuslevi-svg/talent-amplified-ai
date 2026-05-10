@@ -153,14 +153,35 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
     queryKey: ["pipeline-audit-logs", companyId],
     enabled: open && !!companyId,
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("pipeline_audit_logs")
         .select(`
           *,
           profiles:user_id (full_name)
         `)
-        .eq("company_id", companyId)
-        .order("created_at", { ascending: false });
+        .eq("company_id", companyId);
+
+      if (actionFilter !== "all") {
+        query = query.eq("action", actionFilter);
+      }
+
+      if (dateFilter !== "all") {
+        const now = new Date();
+        let startDate: Date;
+
+        if (dateFilter === "7d") {
+          startDate = new Date(now.setDate(now.getDate() - 7));
+        } else if (dateFilter === "30d") {
+          startDate = new Date(now.setDate(now.getDate() - 30));
+        } else if (dateFilter === "90d") {
+          startDate = new Date(now.setDate(now.getDate() - 90));
+        } else {
+          startDate = new Date(0);
+        }
+        query = query.gte("created_at", startDate.toISOString());
+      }
+
+      const { data, error } = await query.order("created_at", { ascending: false });
 
       if (error) throw error;
       return data;

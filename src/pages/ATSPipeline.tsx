@@ -510,14 +510,24 @@ const ATSPipeline = () => {
               {applications.length} candidatura{applications.length !== 1 ? "s" : ""} no total
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {(isAdmin || isSuperAdmin) && (
+              <Button
+                variant="outline"
+                className="gap-2"
+                onClick={() => setIsCustomizeModalOpen(true)}
+              >
+                <Settings2 className="h-4 w-4" />
+                <span className="hidden sm:inline">Personalizar Processo</span>
+              </Button>
+            )}
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar candidato, vaga ou habilidade..."
-                className="w-72 pl-9"
+                placeholder="Buscar candidato..."
+                className="w-48 sm:w-72 pl-9"
               />
             </div>
           </div>

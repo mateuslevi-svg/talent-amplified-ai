@@ -213,10 +213,20 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   });
 
   useEffect(() => {
-    if (open && stages && localStages.length === 0) {
+    if (open && stages) {
       setLocalStages(stages);
     }
-  }, [stages, open, localStages.length]);
+  }, [stages, open]);
+
+  const handleMove = (index: number, dir: -1 | 1) => {
+    setLocalStages(prev => {
+      const next = [...prev];
+      const target = index + dir;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
 
   // Reset local stages when modal closes
   useEffect(() => {

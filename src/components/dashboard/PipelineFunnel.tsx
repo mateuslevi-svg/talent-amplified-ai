@@ -32,9 +32,9 @@ const PipelineFunnel = () => {
         counts[stageId] = (counts[stageId] || 0) + 1;
       });
 
-      return STAGE_ORDER.map((stage) => ({
-        etapa: STAGE_LABELS[stage] || stage,
-        count: counts[stage] || 0,
+      return (stagesRes.data as any[]).map((stage: any) => ({
+        etapa: stage.name,
+        count: counts[stage.id] || 0,
       }));
     },
   });

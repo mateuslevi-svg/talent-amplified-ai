@@ -219,11 +219,51 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   useEffect(() => {
     if (open && stages) {
       setLocalStages(stages);
+      setBaseline(stages);
+      setHistory([]);
+      setFuture([]);
     }
   }, [stages, open]);
 
-  const handleMove = (index: number, dir: -1 | 1) => {
+  // Push current state to history before applying mutation
+  const mutate = (updater: (prev: PipelineStage[]) => PipelineStage[]) => {
     setLocalStages(prev => {
+      setHistory(h => [...h, prev]);
+      setFuture([]);
+      return updater(prev);
+    });
+  };
+
+  const handleUndo = () => {
+    setHistory(h => {
+      if (h.length === 0) return h;
+      const prev = h[h.length - 1];
+      setFuture(f => [localStages, ...f]);
+      setLocalStages(prev);
+      return h.slice(0, -1);
+    });
+  };
+
+  const handleRedo = () => {
+    setFuture(f => {
+      if (f.length === 0) return f;
+      const next = f[0];
+      setHistory(h => [...h, localStages]);
+      setLocalStages(next);
+      return f.slice(1);
+    });
+  };
+
+  const handleRestoreOriginal = () => {
+    if (baseline.length === 0) return;
+    setHistory(h => [...h, localStages]);
+    setFuture([]);
+    setLocalStages(baseline);
+    toast.success("Alterações revertidas ao estado original.");
+  };
+
+  const handleMove = (index: number, dir: -1 | 1) => {
+    mutate(prev => {
       const next = [...prev];
       const target = index + dir;
       if (target < 0 || target >= next.length) return prev;
@@ -236,6 +276,9 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   useEffect(() => {
     if (!open) {
       setLocalStages([]);
+      setHistory([]);
+      setFuture([]);
+      setBaseline([]);
     }
   }, [open]);
 

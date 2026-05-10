@@ -353,7 +353,7 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
         if (moveError) throw moveError;
       }
 
-      setLocalStages(prev => prev.filter(s => s.id !== isDeleting));
+      mutate(prev => prev.filter(s => s.id !== isDeleting));
       
       await supabase.from("pipeline_audit_logs").insert({
         user_id: user?.id,

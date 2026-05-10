@@ -166,36 +166,47 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   };
 
   const handleSave = async () => {
+    const loadingToast = toast.loading("Salvando alterações...");
     try {
       const initialStage = localStages.find(s => s.is_default_initial);
       if (!initialStage && localStages.length > 0) {
+        toast.dismiss(loadingToast);
         toast.error("Defina uma etapa inicial padrão.");
         return;
       }
 
-      // Process stages: separate existing from new
-      const existingStages = localStages.filter(s => !s.id.startsWith("temp-"));
-      const newStages = localStages.filter(s => s.id.startsWith("temp-"));
+      // 1. Identify stages to delete
+      const localIds = localStages.filter(s => !s.id.startsWith("temp-")).map(s => s.id);
+      const stagesToDelete = (stages || []).filter(s => !localIds.includes(s.id));
+      
+      for (const s of stagesToDelete) {
+        const { error } = await supabase.from("pipeline_stages").delete().eq("id", s.id);
+        if (error) throw error;
+      }
 
-      // Update existing
+      // 2. Insert or Update remaining stages
       for (const [index, stage] of localStages.entries()) {
-        const stageData = { ...stage, order_index: index };
+        const stageData = { 
+          name: stage.name,
+          color: stage.color,
+          order_index: index,
+          is_default_initial: stage.is_default_initial,
+          is_final_positive: stage.is_final_positive,
+          is_final_negative: stage.is_final_negative,
+          is_active: stage.is_active,
+          company_id: companyId
+        };
+
         if (stage.id.startsWith("temp-")) {
-          const { id, ...data } = stageData;
-          await supabase.from("pipeline_stages").insert({ ...data, company_id: companyId });
+          const { error } = await supabase.from("pipeline_stages").insert(stageData);
+          if (error) throw error;
         } else {
-          await supabase.from("pipeline_stages").update(stageData).eq("id", stage.id);
+          const { error } = await supabase.from("pipeline_stages").update(stageData).eq("id", stage.id);
+          if (error) throw error;
         }
       }
 
-      // Delete stages that are no longer in localStages
-      const localIds = localStages.filter(s => !s.id.startsWith("temp-")).map(s => s.id);
-      const toDelete = stages.filter(s => !localIds.includes(s.id));
-      
-      for (const s of toDelete) {
-        await supabase.from("pipeline_stages").delete().eq("id", s.id);
-      }
-
+      // 3. Log activity
       await supabase.from("pipeline_audit_logs").insert({
         user_id: user?.id,
         company_id: companyId,
@@ -203,12 +214,21 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
         details: { stage_count: localStages.length }
       });
 
-      toast.success("Processo seletivo atualizado!");
-      queryClient.invalidateQueries({ queryKey: ["pipeline-stages", companyId] });
-      queryClient.invalidateQueries({ queryKey: ["ats-applications"] });
+      toast.dismiss(loadingToast);
+      toast.success("Processo seletivo atualizado com sucesso!");
+      
+      // 4. Force refresh of all related data
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["pipeline-stages", companyId] }),
+        queryClient.invalidateQueries({ queryKey: ["ats-applications", companyId] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard-pipeline", companyId] })
+      ]);
+
       onOpenChange(false);
-    } catch (err) {
-      toast.error("Erro ao salvar alterações.");
+    } catch (err: any) {
+      toast.dismiss(loadingToast);
+      console.error("Save error:", err);
+      toast.error(`Erro ao salvar: ${err.message || "Tente novamente"}`);
     }
   };
 

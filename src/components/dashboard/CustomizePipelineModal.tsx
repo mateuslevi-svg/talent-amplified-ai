@@ -44,27 +44,39 @@ const STAGE_COLORS = [
 
 interface StageItemProps {
   stage: PipelineStage;
+  index: number;
+  total: number;
   handleUpdateStage: (id: string, updates: Partial<PipelineStage>) => void;
   handleDeleteAttempt: (stage: PipelineStage) => void;
+  handleMove: (index: number, dir: -1 | 1) => void;
 }
 
-const StageItem = ({ stage, handleUpdateStage, handleDeleteAttempt }: StageItemProps) => {
-  const dragControls = useDragControls();
-
+const StageItem = ({ stage, index, total, handleUpdateStage, handleDeleteAttempt, handleMove }: StageItemProps) => {
   return (
-    <Reorder.Item
-      value={stage}
-      dragListener={false}
-      dragControls={dragControls}
-      className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm"
-    >
-      <div 
-        className="cursor-grab text-muted-foreground active:cursor-grabbing p-1"
-        onPointerDown={(e) => dragControls.start(e)}
-      >
-        <GripVertical className="h-5 w-5" />
+    <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm">
+      <div className="flex flex-col gap-0.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-5 w-5"
+          disabled={index === 0}
+          onClick={() => handleMove(index, -1)}
+        >
+          <ArrowUp className="h-3.5 w-3.5" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-5 w-5"
+          disabled={index === total - 1}
+          onClick={() => handleMove(index, 1)}
+        >
+          <ArrowDown className="h-3.5 w-3.5" />
+        </Button>
       </div>
-      
+
       <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
         <Input
           value={stage.name}
@@ -120,19 +132,17 @@ const StageItem = ({ stage, handleUpdateStage, handleDeleteAttempt }: StageItemP
           </Select>
           
           <Button
+            type="button"
             variant="ghost"
             size="icon"
             className="h-8 w-8 text-muted-foreground hover:text-destructive"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleDeleteAttempt(stage);
-            }}
+            onClick={() => handleDeleteAttempt(stage)}
           >
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>
       </div>
-    </Reorder.Item>
+    </div>
   );
 };
 

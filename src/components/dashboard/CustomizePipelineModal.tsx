@@ -335,7 +335,7 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
       const firstOther = localStages.find(s => s.id !== stage.id);
       setDestinationStageId(firstOther?.id || "");
     } else {
-      setLocalStages(prev => prev.filter(s => s.id !== stage.id));
+      mutate(prev => prev.filter(s => s.id !== stage.id));
       toast.success("Etapa removida");
     }
   };

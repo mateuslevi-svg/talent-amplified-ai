@@ -284,11 +284,16 @@ const ApplicationModal = ({
 
       if (insertError) throw insertError;
 
-      // 7. Trigger assessment analysis async (don't wait)
+      // 7. Trigger assessment + AI candidate analysis async (don't wait)
       if (insertedApp) {
         supabase.functions.invoke("analyze-assessment", {
           body: { application_id: insertedApp.id },
         }).catch((err) => console.error("Assessment analysis failed:", err));
+
+        // Auto-trigger full AI analysis (does not block submission)
+        supabase.functions.invoke("analyze-candidate", {
+          body: { application_id: insertedApp.id },
+        }).catch((err) => console.error("AI candidate analysis failed:", err));
       }
 
       toast.success("Candidatura enviada com sucesso!");

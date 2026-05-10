@@ -1094,8 +1094,19 @@ const ATSPipeline = () => {
                   const rec = RECOMMENDATION_MAP[(analysis as any).recommendation];
                   const RecIcon = rec?.icon || TrendingUp;
 
+                  const aiStatus = (analysis as any).ai_status as string | undefined;
+                  const aiError = (analysis as any).ai_error as string | undefined;
+                  const isProvisional = (analysis as any).type === "skill_score" && !comprehensive;
+
                   return (
                     <>
+                      {(aiStatus === "failed" || isProvisional) && (
+                        <div className={`rounded-lg border px-3 py-2 text-xs ${aiStatus === "failed" ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400"}`}>
+                          {aiStatus === "failed"
+                            ? <>⚠️ <strong>Análise IA falhou.</strong> {aiError || "Tente novamente em instantes."} O score exibido é provisório (baseado em skills/perfil).</>
+                            : <>ℹ️ <strong>Score provisório</strong> calculado pelas skills/avaliação. A análise IA completa será processada automaticamente.</>}
+                        </div>
+                      )}
                       {/* Score Header */}
                       <div className="flex items-center gap-4 rounded-xl border border-border bg-secondary/50 p-4">
                         <div className="text-center">

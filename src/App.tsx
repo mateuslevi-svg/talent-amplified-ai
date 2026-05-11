@@ -180,6 +180,16 @@ const App = () => (
               }
             />
             <Route
+              path="/crm-leads"
+              element={
+                <ProtectedRoute allowedRoles={["super_admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar CRM">
+                    <CRMLeads />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/gestao-empresas"
               element={
                 <ProtectedRoute allowedRoles={["super_admin"]}>

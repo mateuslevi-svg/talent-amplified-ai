@@ -288,6 +288,25 @@ const GestaoEmpresas = () => {
     }
   };
 
+  const handleDelete = async () => {
+    if (!deletingCompany) return;
+    setDeleting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("delete-company", {
+        body: { company_id: deletingCompany.id },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success(`Empresa "${deletingCompany.name}" excluída com sucesso`);
+      setDeletingCompany(null);
+      fetchCompanies();
+    } catch (err: any) {
+      toast.error("Erro ao excluir: " + err.message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const filteredCompanies = companies.filter((c) => {
     const matchesSearch =
       !search ||

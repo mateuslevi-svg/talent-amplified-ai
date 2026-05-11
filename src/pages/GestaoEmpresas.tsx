@@ -8,8 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { CheckCircle2, XCircle } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent } from "@/components/ui/card";
@@ -62,6 +64,15 @@ const PLAN_LABELS: Record<string, string> = {
 
 const GestaoEmpresas = () => {
   const { isSuperAdmin } = useAuth();
+  const queryClient = useQueryClient();
+  const [verification, setVerification] = useState<null | {
+    companyName: string;
+    planName: string;
+    planSlug: string;
+    status: string;
+    isActive: boolean;
+    features: { key: string; value: string; enabled: boolean }[];
+  }>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -319,6 +330,54 @@ const GestaoEmpresas = () => {
             });
           }
         }
+      }
+
+      // ===== Front-end verification: re-read what useCompanyPlan would see =====
+      if (companyId) {
+        const { data: verifySub } = await supabase
+          .from("subscriptions")
+          .select(`
+            status,
+            is_trial,
+            plans ( name, slug, plan_features ( feature_key, limit_value ) )
+          `)
+          .eq("company_id", companyId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        const planObj: any = verifySub?.plans;
+        const isActive = !!verifySub && (verifySub.status === "active" || verifySub.status === "trialing");
+
+        if (planObj && planObj.slug === formPlanCode && isActive) {
+          const features = (planObj.plan_features || []).map((f: any) => {
+            const raw = typeof f.limit_value === "string" ? f.limit_value : JSON.stringify(f.limit_value);
+            const enabled = raw === "true" || raw === '"true"' || (Number.isFinite(Number(raw)) && Number(raw) > 0);
+            return { key: f.feature_key, value: raw.replace(/^"|"$/g, ""), enabled };
+          });
+
+          setVerification({
+            companyName: formName.trim(),
+            planName: planObj.name,
+            planSlug: planObj.slug,
+            status: verifySub.status,
+            isActive: true,
+            features,
+          });
+        } else {
+          setVerification({
+            companyName: formName.trim(),
+            planName: planObj?.name || formPlanCode,
+            planSlug: planObj?.slug || formPlanCode,
+            status: verifySub?.status || "—",
+            isActive: false,
+            features: [],
+          });
+        }
+
+        // Invalidate caches so any open session re-fetches the plan
+        queryClient.invalidateQueries({ queryKey: ["company-plan", companyId] });
+        queryClient.invalidateQueries({ queryKey: ["company-plan"] });
       }
 
       setDialogOpen(false);
@@ -675,6 +734,81 @@ const GestaoEmpresas = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={!!verification} onOpenChange={(open) => !open && setVerification(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {verification?.isActive ? (
+                <CheckCircle2 className="h-5 w-5 text-green-600" />
+              ) : (
+                <XCircle className="h-5 w-5 text-destructive" />
+              )}
+              Verificação do Plano
+            </DialogTitle>
+            <DialogDescription>
+              Validação em tempo real dos recursos liberados para <strong>{verification?.companyName}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+
+          {verification && (
+            <div className="space-y-4 pt-2">
+              <div className="rounded-lg border border-border bg-muted/30 p-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Plano ativo</span>
+                  <Badge variant="outline" className="font-medium">{verification.planName}</Badge>
+                </div>
+                <div className="mt-2 flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Status</span>
+                  <span className={verification.isActive ? "font-medium text-green-600" : "font-medium text-destructive"}>
+                    {verification.isActive ? "Ativo - Recursos liberados" : "Inativo"}
+                  </span>
+                </div>
+              </div>
+
+              {verification.isActive ? (
+                verification.features.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold uppercase text-muted-foreground">Recursos do plano</p>
+                    <div className="max-h-64 space-y-1 overflow-y-auto rounded-md border border-border p-2">
+                      {verification.features.map((f) => (
+                        <div key={f.key} className="flex items-center justify-between text-sm">
+                          <div className="flex items-center gap-2">
+                            {f.enabled ? (
+                              <CheckCircle2 className="h-4 w-4 text-green-600" />
+                            ) : (
+                              <XCircle className="h-4 w-4 text-muted-foreground" />
+                            )}
+                            <span className="font-mono text-xs">{f.key}</span>
+                          </div>
+                          <span className="text-xs text-muted-foreground">{f.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Plano ativo, mas nenhum recurso configurado em <code>plan_features</code>.
+                  </p>
+                )
+              ) : (
+                <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+                  A assinatura não foi sincronizada corretamente. Verifique se existe um plano com slug
+                  <code className="mx-1">{verification.planSlug}</code> na tabela <code>plans</code>.
+                </div>
+              )}
+
+              <p className="text-xs text-muted-foreground">
+                A empresa pode precisar atualizar a página para ver os recursos liberados na sua sessão.
+              </p>
+            </div>
+          )}
+
+          <div className="flex justify-end pt-2">
+            <Button onClick={() => setVerification(null)}>Fechar</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

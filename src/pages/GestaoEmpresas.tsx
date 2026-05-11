@@ -530,6 +530,26 @@ const GestaoEmpresas = () => {
             </div>
 
             <div className="space-y-2">
+              <Label>Status da Assinatura</Label>
+              <Select value={formSubscriptionStatus} onValueChange={setFormSubscriptionStatus}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="free">Gratuito</SelectItem>
+                  <SelectItem value="trialing">Trial</SelectItem>
+                  <SelectItem value="active">Ativo (Upgrade liberado)</SelectItem>
+                  <SelectItem value="past_due">Pendente</SelectItem>
+                  <SelectItem value="canceled">Cancelado</SelectItem>
+                  <SelectItem value="inactive">Inativo</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Defina como "Ativo" para liberar o acesso completo ao plano selecionado, sem precisar de pagamento.
+              </p>
+            </div>
+
+            <div className="space-y-2">
               <Label>Website</Label>
               <Input type="url" value={formWebsite} onChange={(e) => setFormWebsite(e.target.value)} placeholder="https://empresa.com.br" />
             </div>

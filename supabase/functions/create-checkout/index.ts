@@ -54,32 +54,21 @@ serve(async (req) => {
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
 
-    // If planSlug is provided, find the actual Stripe Price ID
+    // If planSlug is provided, find the actual Stripe Price ID for the chosen billing cycle
     if (planSlug) {
       const { data: planData } = await supabase
         .from("plans")
-        .select("stripe_price_id, stripe_product_id, price_monthly, price_yearly")
+        .select("stripe_price_id, stripe_price_id_yearly, stripe_product_id")
         .eq("slug", planSlug)
         .single();
 
-      
       if (planData) {
-        // In a production environment, you should fetch the price from Stripe by lookup_key
-        // For now, we'll try to use the stripe_price_id if it exists, or fall back to the one passed
-        if (planData.stripe_price_id && billingCycle === 'monthly') {
-           targetPriceId = planData.stripe_price_id;
+        if (billingCycle === 'yearly') {
+          targetPriceId = planData.stripe_price_id_yearly || targetPriceId;
         } else {
-           // If yearly, we might need a different price ID. 
-           // For this demo, let's assume we use the one passed or search for it.
-           // Searching Stripe Prices for this product + interval
-           const prices = await stripe.prices.list({
-             product: planData.stripe_product_id || undefined,
-             active: true,
-             limit: 10
-           });
-           const matchingPrice = prices.data.find(p => p.recurring?.interval === (billingCycle === 'yearly' ? 'year' : 'month'));
-           if (matchingPrice) targetPriceId = matchingPrice.id;
+          targetPriceId = planData.stripe_price_id || targetPriceId;
         }
+        log("Resolved price from plan", { planSlug, billingCycle, targetPriceId });
       }
     }
 

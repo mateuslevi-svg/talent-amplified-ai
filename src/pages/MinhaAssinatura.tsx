@@ -121,10 +121,10 @@ const MinhaAssinatura = () => {
                 </div>
               </div>
 
-              {fullPlan?.subscription?.expires_at && (
+            {fullPlan?.subscription?.current_period_end && (
                 <div className="mt-8 pt-6 border-t border-border flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Próxima renovação em:</span>
-                  <span className="font-bold">{new Date(fullPlan.subscription.expires_at).toLocaleDateString("pt-BR")}</span>
+                  <span className="font-bold">{new Date(fullPlan.subscription.current_period_end).toLocaleDateString("pt-BR")}</span>
                 </div>
               )}
             </motion.div>

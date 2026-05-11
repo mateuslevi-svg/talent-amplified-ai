@@ -175,6 +175,16 @@ const App = () => (
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/gestao-analises-ia"
+              element={
+                <ProtectedRoute allowedRoles={["super_admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Análises IA">
+                    <GestaoAnalisesIA />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
 
             {/* Protected: any authenticated user */}
             <Route

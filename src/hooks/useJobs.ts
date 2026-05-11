@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { useCompanyId } from "./useCompanyId";
 
 export type JobWithCompany = Tables<"jobs"> & {
   companies: Pick<Tables<"companies">, "name" | "logo_url"> | null;

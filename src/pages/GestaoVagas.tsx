@@ -1365,8 +1365,8 @@ const GestaoVagas = () => {
                       </p>
                     </div>
                     <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
-                      <p className="font-medium text-amber-800 dark:text-amber-200">
-                        💡 Recomendado: arquive em vez de excluir
+                      <p className="flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-200">
+                        <Lightbulb className="h-4 w-4" /> Recomendado: arquive em vez de excluir
                       </p>
                       <p className="mt-1 text-amber-700 dark:text-amber-300">
                         Arquivar muda o status para "Fechada" e preserva o histórico de candidaturas para análise futura.

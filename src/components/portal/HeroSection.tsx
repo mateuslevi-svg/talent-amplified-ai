@@ -313,32 +313,33 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
             {[
               {
                 name: "Starter",
-                price: "R$ 197",
+                price: "R$ 147",
                 desc: "Para empresas começando",
-                features: STRIPE_PLANS.starter.features as unknown as string[],
+                features: ["Até 3 vagas ativas", "Até 2 usuários", "Score simples de candidatos", "50 análises IA/mês"],
                 highlighted: false,
-                priceId: STRIPE_PLANS.starter.price_id as string | null,
+                priceId: "price_1THGSRCXR5sNBWQDgEZLjwSw",
                 isCurrent: isEmpresa && subscription.plan === 'starter',
               },
               {
                 name: "Growth",
-                price: "R$ 297",
+                price: "R$ 497",
                 desc: "Mais escolhido pelas empresas",
-                features: STRIPE_PLANS.growth.features as unknown as string[],
+                features: ["Até 10 vagas ativas", "Até 5 usuários", "Pipeline personalizável", "500 análises IA/mês", "Automação completa"],
                 highlighted: true,
-                priceId: STRIPE_PLANS.growth.price_id as string | null,
+                priceId: "price_1THGSnCXR5sNBWQDczSp2EWJ",
                 isCurrent: subscription.plan === 'growth',
               },
               {
                 name: "Enterprise",
-                price: "Sob consulta",
+                price: "R$ 1.497",
                 desc: "Para operações robustas",
-                features: STRIPE_PLANS.enterprise.features as unknown as string[],
+                features: ["Vagas e usuários ilimitados", "IA Enterprise avançada", "Analytics executivo", "Suporte dedicado", "SLA Premium"],
                 highlighted: false,
-                priceId: STRIPE_PLANS.enterprise.price_id as string | null,
+                priceId: null,
                 isCurrent: subscription.plan === 'enterprise',
               },
             ].map((plan, i) => (
+
               <motion.div
                 key={plan.name}
                 initial={{ opacity: 0, y: 20 }}

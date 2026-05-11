@@ -60,6 +60,9 @@ const PortalHeader = () => {
                   <Link to="/gestao-cupons" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Cupons</Link>
                   <Link to="/gestao-empresas" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Empresas</Link>
                   <Link to="/gestao-analises-ia" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Análises IA</Link>
+                  {isMasterAdmin && (
+                    <Link to="/crm-leads" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">CRM</Link>
+                  )}
                 </>
               )}
             </>

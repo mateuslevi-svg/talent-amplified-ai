@@ -134,7 +134,7 @@ const AssessmentQuiz = ({ questions, onComplete, loading }: AssessmentQuizProps)
         <div className="mx-auto max-w-sm space-y-2 text-sm text-muted-foreground">
           <p>Você terá <strong className="text-foreground">5 minutos</strong> para responder <strong className="text-foreground">10 perguntas</strong>.</p>
           <p>A avaliação mede seu raciocínio sob pressão e conhecimento prático para a vaga.</p>
-          <p className="text-xs">⏱ O cronômetro inicia ao clicar em "Iniciar". Respostas não marcadas serão consideradas em branco.</p>
+          <p className="text-xs">O cronômetro inicia ao clicar em "Iniciar". Respostas não marcadas serão consideradas em branco.</p>
         </div>
         <Button onClick={startQuiz} className="mt-2">
           Iniciar Avaliação

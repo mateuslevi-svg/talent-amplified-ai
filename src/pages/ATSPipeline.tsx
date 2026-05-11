@@ -738,7 +738,7 @@ const ATSPipeline = () => {
                 await supabase.from("application_notes").insert({
                   application_id: selectedApp.id,
                   author_id: user.id,
-                  content: "📋 Candidato movido para Banco de Talentos — perfil interessante para futuras oportunidades.",
+                  content: "Candidato movido para Banco de Talentos — perfil interessante para futuras oportunidades.",
                 });
               }
 

@@ -324,8 +324,9 @@ const Planos = () => {
                     </div>
 
                     <button
-                      onClick={() => isEnterprise ? window.open("https://wa.me/5500000000000", "_blank") : handleCheckout(plan.stripe_price_id!)}
-                      disabled={checkoutLoading === plan.stripe_price_id}
+                      onClick={() => isEnterprise ? window.open("https://wa.me/5500000000000", "_blank") : handleCheckout(plan.slug)}
+                      disabled={checkoutLoading === plan.slug}
+
                       className={`group relative flex h-14 w-full items-center justify-center overflow-hidden rounded-2xl text-sm font-black transition-all ${
                         isCurrentPlan
                           ? "border-2 border-primary/20 bg-primary/5 text-primary"

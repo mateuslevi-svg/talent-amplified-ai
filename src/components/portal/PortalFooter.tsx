@@ -35,7 +35,7 @@ const PortalFooter = () => {
             <div>
               <h4 className="font-heading text-sm font-semibold text-foreground">Ajuda</h4>
               <nav className="mt-3 flex flex-col gap-2">
-                <Link to="/vagas" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Central de Ajuda</Link>
+                <Link to="/contato" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Contato</Link>
                 <Link to="/sobre" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Termos de Uso</Link>
               </nav>
             </div>

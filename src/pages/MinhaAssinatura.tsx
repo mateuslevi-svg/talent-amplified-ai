@@ -11,6 +11,9 @@ import { useAuth, type PlanCode } from "@/contexts/AuthContext";
 import PortalHeader from "@/components/portal/PortalHeader";
 import { Progress } from "@/components/ui/progress";
 import { useCompanyPlan } from "@/hooks/useCompanyPlan";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
 
 const PLAN_DISPLAY: Record<string, { name: string; icon: any; color: string; price: string }> = {
   starter: { name: "Starter", icon: Shield, color: "text-slate-500", price: "R$ 147" },

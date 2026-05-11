@@ -154,6 +154,7 @@ const GestaoEmpresas = () => {
     setFormDescription("");
     setFormEmployeeCount("");
     setFormPlanCode("starter");
+    setFormSubscriptionStatus("free");
   };
 
   const openCreate = () => {

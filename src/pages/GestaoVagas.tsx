@@ -1357,8 +1357,8 @@ const GestaoVagas = () => {
                 ) : deleteCandidateCount > 0 ? (
                   <div className="space-y-2">
                     <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
-                      <p className="font-medium text-destructive">
-                        ⚠️ {deleteCandidateCount} candidatura{deleteCandidateCount === 1 ? "" : "s"} será{deleteCandidateCount === 1 ? "" : "ão"} afetada{deleteCandidateCount === 1 ? "" : "s"}
+                      <p className="flex items-center gap-1.5 font-medium text-destructive">
+                        <AlertTriangle className="h-4 w-4" /> {deleteCandidateCount} candidatura{deleteCandidateCount === 1 ? "" : "s"} será{deleteCandidateCount === 1 ? "" : "ão"} afetada{deleteCandidateCount === 1 ? "" : "s"}
                       </p>
                       <p className="mt-1 text-muted-foreground">
                         Todos os dados de candidatos vinculados a esta vaga serão removidos do pipeline. Esta ação não pode ser desfeita.

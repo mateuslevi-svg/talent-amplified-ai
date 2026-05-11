@@ -37,25 +37,18 @@ export const useJobById = (id: string | undefined) => {
   });
 };
 
-export const useCompanyJobs = () => {
-  return useQuery({
-    queryKey: ["company-jobs"],
-    queryFn: async () => {
-      const { data: { user } } = await (supabase.auth as any).getUser();
-      if (!user) throw new Error("Not authenticated");
-      
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("company_id")
-        .eq("id", user.id)
-        .single();
-      
-      if (!profile?.company_id) return [];
+import { useCompanyId } from "./useCompanyId";
 
+export const useCompanyJobs = () => {
+  const { data: companyId } = useCompanyId();
+  return useQuery({
+    queryKey: ["company-jobs", companyId],
+    enabled: !!companyId,
+    queryFn: async () => {
       const { data, error } = await supabase
         .from("jobs")
         .select("*, companies(name, logo_url)")
-        .eq("company_id", profile.company_id)
+        .eq("company_id", companyId!)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data as JobWithCompany[];

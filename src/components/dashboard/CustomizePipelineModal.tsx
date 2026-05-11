@@ -452,6 +452,11 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
             </DialogDescription>
           </DialogHeader>
 
+          {!companyId ? (
+            <div className="rounded-lg border border-dashed border-border bg-muted/30 p-6 text-center text-sm text-muted-foreground">
+              Sua conta não está vinculada a nenhuma empresa. Personalize o processo entrando como usuário de uma empresa.
+            </div>
+          ) : (
           <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-4">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="edit" className="gap-2">

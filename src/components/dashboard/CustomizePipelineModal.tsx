@@ -341,6 +341,10 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
   };
 
   const handleDeleteAttempt = async (stage: PipelineStage) => {
+    if (isProtectedStage(stage.name)) {
+      toast.error("As etapas Candidatura e Triagem IA são fixas e não podem ser excluídas.");
+      return;
+    }
     if (localStages.length <= 1) {
       toast.error("O processo deve ter pelo menos uma etapa.");
       return;

@@ -1,13 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MessageCircle, X, Send, Bot, User, Loader2, ExternalLink, Sparkles } from 'lucide-react';
+import { MessageCircle, X, Send, Bot, User, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 
 interface Message {
@@ -18,7 +16,8 @@ interface Message {
 }
 
 const SupportAIAgent = () => {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
+  const [profile, setProfile] = useState<any>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState<Message[]>([
@@ -34,6 +33,17 @@ const SupportAIAgent = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (user) {
+      supabase
+        .from('profiles')
+        .select('company_id')
+        .eq('id', user.id)
+        .maybeSingle()
+        .then(({ data }) => setProfile(data));
+    }
+  }, [user]);
+
+  useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
@@ -43,10 +53,11 @@ const SupportAIAgent = () => {
     e?.preventDefault();
     if (!message.trim() || isLoading) return;
 
+    const currentMsg = message;
     const userMsg: Message = {
       id: Date.now().toString(),
       role: 'user',
-      content: message,
+      content: currentMsg,
       timestamp: new Date(),
     };
 
@@ -57,7 +68,7 @@ const SupportAIAgent = () => {
     try {
       const { data, error } = await supabase.functions.invoke('support-ai-agent', {
         body: {
-          message: userMsg.content,
+          message: currentMsg,
           sessionId,
           userId: user?.id,
           companyId: profile?.company_id,
@@ -136,9 +147,6 @@ const SupportAIAgent = () => {
                       }`}
                     >
                       <Avatar className="h-8 w-8 border">
-                        {msg.role === 'assistant' ? (
-                          <AvatarImage src="/logo-icon.png" />
-                        ) : null}
                         <AvatarFallback className={msg.role === 'assistant' ? 'bg-primary/10' : 'bg-slate-100'}>
                           {msg.role === 'assistant' ? <Bot className="h-4 w-4 text-primary" /> : <User className="h-4 w-4" />}
                         </AvatarFallback>
@@ -151,7 +159,7 @@ const SupportAIAgent = () => {
                         }`}
                       >
                         {msg.content}
-                        {msg.content.includes('Falar com especialista') && (
+                        {(msg.content.includes('Falar com especialista') || msg.content.includes('WhatsApp')) && (
                           <div className="mt-3">
                             <Button 
                               size="sm" 
@@ -193,9 +201,33 @@ const SupportAIAgent = () => {
               {quickActions.map((action) => (
                 <button
                   key={action.label}
+                  type="button"
                   onClick={() => {
-                    setMessage(action.query);
-                    setTimeout(() => handleSendMessage(), 0);
+                    const userMsg: Message = {
+                      id: Date.now().toString(),
+                      role: 'user',
+                      content: action.query,
+                      timestamp: new Date(),
+                    };
+                    setMessages((prev) => [...prev, userMsg]);
+                    setIsLoading(true);
+                    supabase.functions.invoke('support-ai-agent', {
+                      body: {
+                        message: action.query,
+                        sessionId,
+                        userId: user?.id,
+                        companyId: profile?.company_id,
+                      },
+                    }).then(({ data, error }) => {
+                      if (!error) {
+                        setMessages((prev) => [...prev, {
+                          id: (Date.now() + 1).toString(),
+                          role: 'assistant',
+                          content: data.response,
+                          timestamp: new Date(),
+                        }]);
+                      }
+                    }).finally(() => setIsLoading(false));
                   }}
                   className="whitespace-nowrap px-3 py-1.5 rounded-full bg-white dark:bg-slate-800 border text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary transition-all shadow-sm shrink-0"
                 >

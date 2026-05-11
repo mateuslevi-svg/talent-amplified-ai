@@ -3,9 +3,11 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 
 const PRODUCT_TO_PLAN_SLUG: Record<string, string> = {
-  "prod_UFlIs7sl0Uq0FJ": "growth",
-  "prod_UFlXVBNcbEmZEL": "enterprise",
+  "prod_UFm0X9tBgCZSx6": "starter",
+  "prod_UFm0kHXxcxZOtD": "growth",
+  "prod_EnterpriseID": "enterprise",
 };
+
 
 const log = (step: string, details?: Record<string, unknown>) => {
   console.log(`[STRIPE-WEBHOOK] ${step}`, details ? JSON.stringify(details) : "");

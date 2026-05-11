@@ -31,6 +31,7 @@ import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 import { UpgradeModal } from "@/components/dashboard/UpgradeModal";
 import type { Tables } from "@/integrations/supabase/types";
+import { LocationSelect } from "@/components/LocationSelect";
 
 import { Constants } from "@/integrations/supabase/types";
 

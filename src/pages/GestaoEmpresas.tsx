@@ -191,10 +191,17 @@ const GestaoEmpresas = () => {
       return;
     }
 
+    const PLAN_LIMITS: Record<string, { max_jobs: number; max_candidates_per_job: number; max_ai_analyses_per_month: number }> = {
+      starter: { max_jobs: 3, max_candidates_per_job: 50, max_ai_analyses_per_month: 10 },
+      growth: { max_jobs: 20, max_candidates_per_job: 500, max_ai_analyses_per_month: 100 },
+      enterprise: { max_jobs: 9999, max_candidates_per_job: 9999, max_ai_analyses_per_month: 9999 },
+    };
+
     setSaving(true);
     try {
+      let companyId: string | null = editingCompany?.id ?? null;
+
       if (editingCompany) {
-        // Update
         const { error } = await supabase
           .from("companies")
           .update({
@@ -207,6 +214,8 @@ const GestaoEmpresas = () => {
             description: formDescription.trim() || null,
             employee_count: formEmployeeCount.trim() || null,
             plan_code: formPlanCode,
+            subscription_status: formSubscriptionStatus,
+            subscription_active: formSubscriptionStatus === "active" || formSubscriptionStatus === "trialing" || formSubscriptionStatus === "free",
             updated_at: new Date().toISOString(),
           })
           .eq("id", editingCompany.id);
@@ -214,8 +223,7 @@ const GestaoEmpresas = () => {
         if (error) throw error;
         toast.success("Empresa atualizada!");
       } else {
-        // Create
-        const { error } = await supabase.from("companies").insert({
+        const { data: inserted, error } = await supabase.from("companies").insert({
           name: formName.trim(),
           slug,
           industry: formIndustry.trim() || null,
@@ -225,9 +233,9 @@ const GestaoEmpresas = () => {
           description: formDescription.trim() || null,
           employee_count: formEmployeeCount.trim() || null,
           plan_code: formPlanCode,
-          subscription_status: "free",
+          subscription_status: formSubscriptionStatus,
           subscription_active: true,
-        });
+        }).select("id").single();
 
         if (error) {
           if (error.message.includes("duplicate") || error.message.includes("unique")) {
@@ -237,7 +245,35 @@ const GestaoEmpresas = () => {
           }
           return;
         }
+        companyId = inserted?.id ?? null;
         toast.success("Empresa criada com sucesso!");
+      }
+
+      // Sync company_plans limits to match the selected plan
+      if (companyId) {
+        const limits = PLAN_LIMITS[formPlanCode] || PLAN_LIMITS.starter;
+        const { data: existingPlan } = await supabase
+          .from("company_plans")
+          .select("id")
+          .eq("company_id", companyId)
+          .maybeSingle();
+
+        if (existingPlan) {
+          await supabase
+            .from("company_plans")
+            .update({
+              plan_name: formPlanCode,
+              ...limits,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("company_id", companyId);
+        } else {
+          await supabase.from("company_plans").insert({
+            company_id: companyId,
+            plan_name: formPlanCode,
+            ...limits,
+          });
+        }
       }
 
       setDialogOpen(false);

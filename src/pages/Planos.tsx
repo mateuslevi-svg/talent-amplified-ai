@@ -15,14 +15,14 @@ import {
   ZapOff,
 } from "lucide-react";
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 import PortalFooter from "@/components/portal/PortalFooter";
 import SEO from "@/components/SEO";
-import { DemoRequestDialog } from "@/components/DemoRequestDialog";
+
 
 import {
   Accordion,

@@ -13,7 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { useCompanyPlan } from "@/hooks/useCompanyPlan";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DemoRequestDialog } from "@/components/DemoRequestDialog";
+
 
 
 const PLAN_DISPLAY: Record<string, { name: string; icon: any; color: string; price: string }> = {

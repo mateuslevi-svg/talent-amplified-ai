@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth, STRIPE_PLANS } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import dashboardPreview from "@/assets/dashboard-preview.jpg";
-import { DemoRequestDialog } from "@/components/DemoRequestDialog";
+
 
 interface HeroSectionProps {
   onSearch: (query: string) => void;

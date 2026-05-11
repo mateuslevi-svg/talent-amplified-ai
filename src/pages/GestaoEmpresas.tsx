@@ -734,6 +734,81 @@ const GestaoEmpresas = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={!!verification} onOpenChange={(open) => !open && setVerification(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {verification?.isActive ? (
+                <CheckCircle2 className="h-5 w-5 text-green-600" />
+              ) : (
+                <XCircle className="h-5 w-5 text-destructive" />
+              )}
+              Verificação do Plano
+            </DialogTitle>
+            <DialogDescription>
+              Validação em tempo real dos recursos liberados para <strong>{verification?.companyName}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+
+          {verification && (
+            <div className="space-y-4 pt-2">
+              <div className="rounded-lg border border-border bg-muted/30 p-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Plano ativo</span>
+                  <Badge variant="outline" className="font-medium">{verification.planName}</Badge>
+                </div>
+                <div className="mt-2 flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Status</span>
+                  <span className={verification.isActive ? "font-medium text-green-600" : "font-medium text-destructive"}>
+                    {verification.isActive ? "Ativo - Recursos liberados" : "Inativo"}
+                  </span>
+                </div>
+              </div>
+
+              {verification.isActive ? (
+                verification.features.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold uppercase text-muted-foreground">Recursos do plano</p>
+                    <div className="max-h-64 space-y-1 overflow-y-auto rounded-md border border-border p-2">
+                      {verification.features.map((f) => (
+                        <div key={f.key} className="flex items-center justify-between text-sm">
+                          <div className="flex items-center gap-2">
+                            {f.enabled ? (
+                              <CheckCircle2 className="h-4 w-4 text-green-600" />
+                            ) : (
+                              <XCircle className="h-4 w-4 text-muted-foreground" />
+                            )}
+                            <span className="font-mono text-xs">{f.key}</span>
+                          </div>
+                          <span className="text-xs text-muted-foreground">{f.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Plano ativo, mas nenhum recurso configurado em <code>plan_features</code>.
+                  </p>
+                )
+              ) : (
+                <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+                  A assinatura não foi sincronizada corretamente. Verifique se existe um plano com slug
+                  <code className="mx-1">{verification.planSlug}</code> na tabela <code>plans</code>.
+                </div>
+              )}
+
+              <p className="text-xs text-muted-foreground">
+                A empresa pode precisar atualizar a página para ver os recursos liberados na sua sessão.
+              </p>
+            </div>
+          )}
+
+          <div className="flex justify-end pt-2">
+            <Button onClick={() => setVerification(null)}>Fechar</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

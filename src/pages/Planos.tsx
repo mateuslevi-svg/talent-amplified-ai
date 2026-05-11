@@ -116,6 +116,7 @@ const Planos = () => {
     }
   };
 
+
   const handleCheckout = async (slug: string) => {
     if (!user) {
       navigate("/cadastro-empresa");

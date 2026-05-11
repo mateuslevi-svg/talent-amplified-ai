@@ -136,7 +136,9 @@ const Login = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <SEO title="Entrar" description="Acesse sua plataforma de recrutamento Amplify Talentos." />
       <PortalHeader />
+
       <div className="container flex min-h-[calc(100vh-4rem)] items-center justify-center py-12">
         <motion.div
           initial={{ opacity: 0, y: 16 }}

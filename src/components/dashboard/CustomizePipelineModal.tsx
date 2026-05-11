@@ -59,14 +59,14 @@ interface StageItemProps {
 const StageItem = ({ stage, index, total, handleUpdateStage, handleDeleteAttempt, handleMove }: StageItemProps) => {
   const locked = isProtectedStage(stage.name);
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm">
+    <div className={`flex items-center gap-3 rounded-lg border p-3 shadow-sm ${locked ? "border-primary/30 bg-primary/5" : "border-border bg-card"}`}>
       <div className="flex flex-col gap-0.5">
         <Button
           type="button"
           variant="ghost"
           size="icon"
           className="h-5 w-5"
-          disabled={index === 0}
+          disabled={locked || index === 0}
           onClick={() => handleMove(index, -1)}
         >
           <ArrowUp className="h-3.5 w-3.5" />
@@ -76,7 +76,7 @@ const StageItem = ({ stage, index, total, handleUpdateStage, handleDeleteAttempt
           variant="ghost"
           size="icon"
           className="h-5 w-5"
-          disabled={index === total - 1}
+          disabled={locked || index === total - 1}
           onClick={() => handleMove(index, 1)}
         >
           <ArrowDown className="h-3.5 w-3.5" />
@@ -89,14 +89,21 @@ const StageItem = ({ stage, index, total, handleUpdateStage, handleDeleteAttempt
           onChange={(e) => handleUpdateStage(stage.id, { name: e.target.value })}
           className="h-8 flex-1"
           placeholder="Nome da etapa"
+          disabled={locked}
         />
 
         <div className="flex items-center gap-2">
+          {locked && (
+            <Badge variant="outline" className="h-6 border-primary/40 text-[10px] text-primary">
+              Etapa fixa do sistema
+            </Badge>
+          )}
           <Select
             value={stage.color}
             onValueChange={(val) => handleUpdateStage(stage.id, { color: val })}
+            disabled={locked}
           >
-            <SelectTrigger className="h-8 w-32 text-xs">
+            <SelectTrigger className="h-8 w-32 text-xs" disabled={locked}>
               <div className="flex items-center gap-2">
                 <div className={`h-3 w-3 rounded-full ${stage.color}`} />
                 <span>Cor</span>
@@ -125,8 +132,9 @@ const StageItem = ({ stage, index, total, handleUpdateStage, handleDeleteAttempt
               is_final_positive: val === "positive",
               is_final_negative: val === "negative"
             })}
+            disabled={locked}
           >
-            <SelectTrigger className="h-8 w-36 text-xs">
+            <SelectTrigger className="h-8 w-36 text-xs" disabled={locked}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -143,6 +151,7 @@ const StageItem = ({ stage, index, total, handleUpdateStage, handleDeleteAttempt
             size="icon"
             className="h-8 w-8 text-muted-foreground hover:text-destructive"
             onClick={() => handleDeleteAttempt(stage)}
+            disabled={locked}
           >
             <Trash2 className="h-4 w-4" />
           </Button>

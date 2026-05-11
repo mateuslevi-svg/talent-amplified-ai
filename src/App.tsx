@@ -31,6 +31,7 @@ const GestaoCupons = lazy(() => import("./pages/GestaoCupons.tsx"));
 const GestaoEmpresas = lazy(() => import("./pages/GestaoEmpresas.tsx"));
 const GestaoAnalisesIA = lazy(() => import("./pages/GestaoAnalisesIA.tsx"));
 const Contato = lazy(() => import("./pages/Contato.tsx"));
+const CRMLeads = lazy(() => import("./pages/CRMLeads.tsx"));
 import SupportAIAgent from "./components/SupportAIAgent";
 
 const RouteFallback = () => (
@@ -174,6 +175,16 @@ const App = () => (
                 <ProtectedRoute allowedRoles={["super_admin"]}>
                   <ErrorBoundary fallbackTitle="Erro ao carregar Gestão de Cupons">
                     <GestaoCupons />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/crm-leads"
+              element={
+                <ProtectedRoute allowedRoles={["super_admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar CRM">
+                    <CRMLeads />
                   </ErrorBoundary>
                 </ProtectedRoute>
               }

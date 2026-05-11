@@ -7,6 +7,7 @@ import NotificationBell from "@/components/NotificationBell";
 
 const PortalHeader = () => {
   const { user, isEmpresa, isCandidato, isSuperAdmin, loading, initialized, signOut, subscription } = useAuth();
+  const isMasterAdmin = user?.email?.toLowerCase() === "mateuslevi@grupoamplifygrowth.com";
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -59,6 +60,9 @@ const PortalHeader = () => {
                   <Link to="/gestao-cupons" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Cupons</Link>
                   <Link to="/gestao-empresas" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Empresas</Link>
                   <Link to="/gestao-analises-ia" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Análises IA</Link>
+                  {isMasterAdmin && (
+                    <Link to="/crm-leads" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">CRM</Link>
+                  )}
                 </>
               )}
             </>
@@ -124,6 +128,9 @@ const PortalHeader = () => {
                     <Link to="/gestao-cupons" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Cupons</Link>
                     <Link to="/gestao-empresas" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Empresas</Link>
                     <Link to="/gestao-analises-ia" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Análises IA</Link>
+                    {isMasterAdmin && (
+                      <Link to="/crm-leads" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>CRM</Link>
+                    )}
                   </>
                 )}
               </>

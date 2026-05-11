@@ -279,6 +279,48 @@ const GestaoEmpresas = () => {
         }
       }
 
+      // Sync subscription row so feature gates (useCompanyPlan) recognize the manually-assigned plan
+      if (companyId) {
+        const { data: planRow } = await supabase
+          .from("plans")
+          .select("id")
+          .eq("slug", formPlanCode)
+          .maybeSingle();
+
+        if (planRow) {
+          const subStatus = formSubscriptionStatus === "free" ? "active" : formSubscriptionStatus;
+          const { data: existingSub } = await supabase
+            .from("subscriptions")
+            .select("id")
+            .eq("company_id", companyId)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+          if (existingSub) {
+            await supabase
+              .from("subscriptions")
+              .update({
+                plan_id: planRow.id,
+                status: subStatus,
+                is_trial: formSubscriptionStatus === "trialing",
+                updated_at: new Date().toISOString(),
+              })
+              .eq("id", existingSub.id);
+          } else {
+            await supabase.from("subscriptions").insert({
+              company_id: companyId,
+              plan_id: planRow.id,
+              status: subStatus,
+              is_trial: formSubscriptionStatus === "trialing",
+              stripe_customer_id: `manual_${companyId}`,
+              stripe_subscription_id: `manual_${companyId}_${Date.now()}`,
+              billing_cycle: "monthly",
+            });
+          }
+        }
+      }
+
       setDialogOpen(false);
       fetchCompanies();
     } catch (err: any) {

@@ -60,7 +60,12 @@ const Sobre = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <SEO 
+        title="Sobre Nós" 
+        description="A Amplify Talentos conecta profissionais qualificados a empresas que valorizam o potencial humano." 
+      />
       <PortalHeader />
+
 
       <main>
         {/* Hero */}

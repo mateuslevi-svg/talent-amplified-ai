@@ -1335,9 +1335,17 @@ const ATSPipeline = () => {
                         </div>
                       )}
 
-                      <Button variant="outline" size="sm" onClick={runAiAnalysis} disabled={analyzing} className="w-full">
-                        {analyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                        {comprehensive ? "Reanalisar com IA" : "Analisar com IA Completa"}
+                      <Button variant="outline" size="sm" onClick={runAiAnalysis} disabled={analyzing || aiStatus === "processing"} className="w-full">
+                        {(analyzing || aiStatus === "processing") ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                        {aiStatus === "processing"
+                          ? "Análise em andamento..."
+                          : analyzing
+                            ? "Analisando..."
+                            : aiStatus === "failed"
+                              ? "Tentar novamente"
+                              : comprehensive
+                                ? "Reanalisar com IA"
+                                : "Analisar com IA Completa"}
                       </Button>
                     </>
                   );

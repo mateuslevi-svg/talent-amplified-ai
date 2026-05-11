@@ -5,7 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Upload, X, FileText, Loader2, AlertCircle, CheckCircle2, ChevronRight, ChevronLeft } from "lucide-react";
+import { Upload, X, FileText, Loader2, AlertCircle, CheckCircle2, ChevronRight, ChevronLeft, Clock, Check } from "lucide-react";
 import { calculateSkillScore } from "@/lib/skillScore";
 import { checkProfileCompleteness, type ProfileCheckResult } from "@/lib/profileCompleteness";
 import ProfileIncompleteAlert from "./ProfileIncompleteAlert";
@@ -488,7 +488,7 @@ const ApplicationModal = ({
                     </div>
                     <div className="rounded-lg bg-background p-2">
                       <p className="text-muted-foreground">Status</p>
-                      <p className="font-bold text-foreground">{quizResult.status === "completed" ? "✓" : "⏱"}</p>
+                      <p className="font-bold text-foreground">{quizResult.status === "completed" ? <Check className="h-4 w-4 text-[hsl(142,71%,45%)]" /> : <Clock className="h-4 w-4 text-amber-500" />}</p>
                     </div>
                   </div>
                 </div>

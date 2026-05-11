@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy, Archive, ArchiveRestore, Download, ShieldCheck, Clock, Settings2, Trash, Check, RefreshCw, Calendar } from "lucide-react";
+import { Plus, Pencil, Trash2, Eye, EyeOff, Search, ChevronLeft, ChevronRight, Link2, ExternalLink, AlertTriangle, Copy, Archive, ArchiveRestore, Download, ShieldCheck, Clock, Settings2, Trash, Check, RefreshCw, Calendar, Lightbulb } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyJobs, useJobApplicationCounts, useJobHiredCounts } from "@/hooks/useJobs";
@@ -1097,8 +1097,8 @@ const GestaoVagas = () => {
                   <p className="text-sm text-muted-foreground">Verificando candidaturas em andamento...</p>
                 ) : pauseActiveCount > 0 ? (
                   <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
-                    <p className="font-medium text-amber-800 dark:text-amber-200">
-                      ⚠️ {pauseActiveCount} candidatura{pauseActiveCount === 1 ? "" : "s"} em andamento
+                    <p className="flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-200">
+                      <AlertTriangle className="h-4 w-4" /> {pauseActiveCount} candidatura{pauseActiveCount === 1 ? "" : "s"} em andamento
                     </p>
                     <p className="mt-1 text-amber-700 dark:text-amber-300">
                       Candidatos ativos no pipeline (fora de Reprovado e Contratado) continuarão visíveis e podem ser movidos normalmente. Apenas a recepção de novas candidaturas será interrompida.
@@ -1357,16 +1357,16 @@ const GestaoVagas = () => {
                 ) : deleteCandidateCount > 0 ? (
                   <div className="space-y-2">
                     <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
-                      <p className="font-medium text-destructive">
-                        ⚠️ {deleteCandidateCount} candidatura{deleteCandidateCount === 1 ? "" : "s"} será{deleteCandidateCount === 1 ? "" : "ão"} afetada{deleteCandidateCount === 1 ? "" : "s"}
+                      <p className="flex items-center gap-1.5 font-medium text-destructive">
+                        <AlertTriangle className="h-4 w-4" /> {deleteCandidateCount} candidatura{deleteCandidateCount === 1 ? "" : "s"} será{deleteCandidateCount === 1 ? "" : "ão"} afetada{deleteCandidateCount === 1 ? "" : "s"}
                       </p>
                       <p className="mt-1 text-muted-foreground">
                         Todos os dados de candidatos vinculados a esta vaga serão removidos do pipeline. Esta ação não pode ser desfeita.
                       </p>
                     </div>
                     <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
-                      <p className="font-medium text-amber-800 dark:text-amber-200">
-                        💡 Recomendado: arquive em vez de excluir
+                      <p className="flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-200">
+                        <Lightbulb className="h-4 w-4" /> Recomendado: arquive em vez de excluir
                       </p>
                       <p className="mt-1 text-amber-700 dark:text-amber-300">
                         Arquivar muda o status para "Fechada" e preserva o histórico de candidaturas para análise futura.

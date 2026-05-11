@@ -714,7 +714,7 @@ const MeuPerfil = () => {
                 <Upload className="h-10 w-10 text-muted-foreground" />
                 {resumeUrl ? (
                   <div className="text-center">
-                    <p className="text-sm font-medium text-accent">✓ Currículo enviado</p>
+                    <p className="text-sm font-medium text-accent">Currículo enviado</p>
                     <p className="text-xs text-muted-foreground">{resumeFileName || "curriculo.pdf"}</p>
                   </div>
                 ) : (

@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList, Filter, UserCircle, FileText, Download, ExternalLink, Mail, Phone, MapPin, Linkedin, Globe, GraduationCap, Briefcase, Award, Languages, BarChart3, AlertCircle, ArrowRight, Ban, Database, ChevronDown, Settings2 } from "lucide-react";
+import { MessageSquare, GripVertical, Search, Sparkles, ChevronRight, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, ClipboardList, Filter, UserCircle, FileText, Download, ExternalLink, Mail, Phone, MapPin, Linkedin, Globe, GraduationCap, Briefcase, Award, Languages, BarChart3, AlertCircle, ArrowRight, Ban, Database, ChevronDown, Settings2, Info, Check, X, Minus } from "lucide-react";
 import { getScoreBadge, isAiComprehensive, isEnterpriseV2, getSeniorityLabel, getAnalysisTypeLabel, type AiComprehensiveAnalysis } from "@/lib/skillScore";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -738,7 +738,7 @@ const ATSPipeline = () => {
                 await supabase.from("application_notes").insert({
                   application_id: selectedApp.id,
                   author_id: user.id,
-                  content: "📋 Candidato movido para Banco de Talentos — perfil interessante para futuras oportunidades.",
+                  content: "Candidato movido para Banco de Talentos — perfil interessante para futuras oportunidades.",
                 });
               }
 
@@ -1103,8 +1103,8 @@ const ATSPipeline = () => {
                       {(aiStatus === "failed" || isProvisional) && (
                         <div className={`rounded-lg border px-3 py-2 text-xs ${aiStatus === "failed" ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400"}`}>
                           {aiStatus === "failed"
-                            ? <>⚠️ <strong>Análise IA falhou.</strong> {aiError || "Tente novamente em instantes."} O score exibido é provisório (baseado em skills/perfil).</>
-                            : <>ℹ️ <strong>Score provisório</strong> calculado pelas skills/avaliação. A análise IA completa será processada automaticamente.</>}
+                            ? <div className="flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> <strong>Análise IA falhou.</strong> {aiError || "Tente novamente em instantes."} O score exibido é provisório (baseado em skills/perfil).</div>
+                            : <div className="flex items-center gap-1"><Info className="h-3 w-3" /> <strong>Score provisório</strong> calculado pelas skills/avaliação. A análise IA completa será processada automaticamente.</div>}
                         </div>
                       )}
                       {/* Score Header */}
@@ -1197,7 +1197,7 @@ const ATSPipeline = () => {
                                   </div>
                                   <div>
                                     <p className="text-[10px] uppercase text-muted-foreground">Empreendedor</p>
-                                    <p className="font-medium text-foreground">{analysis.parsed_candidate.has_entrepreneurial_exp ? "Sim ✓" : "Não"}</p>
+                                    <p className="font-medium text-foreground">{analysis.parsed_candidate.has_entrepreneurial_exp ? "Sim" : "Não"}</p>
                                   </div>
                                 </div>
                                 {analysis.parsed_candidate.detected_skills?.length > 0 && (
@@ -1238,7 +1238,7 @@ const ATSPipeline = () => {
                                   analysis.score_seniority >= 50 ? "bg-[hsl(38,92%,50%)]/15 text-[hsl(38,92%,50%)]" :
                                   "bg-destructive/15 text-destructive"
                                 }`}>
-                                  {analysis.score_seniority >= 80 ? "✓" : analysis.score_seniority >= 50 ? "~" : "✗"}
+                                  {analysis.score_seniority >= 80 ? <Check className="h-3 w-3" /> : analysis.score_seniority >= 50 ? <Minus className="h-3 w-3" /> : <X className="h-3 w-3" />}
                                 </div>
                                 <div className="flex-1 text-center">
                                   <p className="text-[10px] uppercase text-muted-foreground">Vaga espera</p>
@@ -1521,7 +1521,7 @@ const ATSPipeline = () => {
                                           <span className="font-mono font-bold text-muted-foreground">{opt.value.toUpperCase()}</span>
                                           <span className="flex-1 text-foreground">{opt.label}</span>
                                           {isUser && <span className="text-[10px] font-medium text-primary">← escolhida</span>}
-                                          {isCorrect && !isUser && <span className="text-[10px] font-medium text-[hsl(142,71%,45%)]">✓ correta</span>}
+                                          {isCorrect && !isUser && <span className="flex items-center gap-0.5 text-[10px] font-medium text-[hsl(142,71%,45%)]"><Check className="h-2 w-2" /> correta</span>}
                                         </div>
                                       );
                                     })}

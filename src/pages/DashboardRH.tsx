@@ -141,7 +141,7 @@ const DashboardRH = () => {
           </div>
           <div className="flex items-center gap-3">
             <Link to="/minha-assinatura" className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary capitalize hover:bg-primary/20 transition-colors">
-              {subscription.subscription_status === 'trialing' ? '🎁 Trial Growth' : `Plano ${subscription.plan}`}
+              {subscription.subscription_status === 'trialing' ? 'Trial Growth' : `Plano ${subscription.plan}`}
             </Link>
           </div>
         </div>

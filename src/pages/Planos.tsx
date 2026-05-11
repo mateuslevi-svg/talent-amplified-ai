@@ -62,7 +62,7 @@ const PLANS = [
     period: "/mês",
     priceId: STRIPE_PLANS.growth.price_id,
     highlighted: true,
-    badge: "🔥 Mais escolhido",
+    badge: "Mais escolhido",
     cta: "Assinar plano",
     features: [
       "Até 10 vagas ativas",

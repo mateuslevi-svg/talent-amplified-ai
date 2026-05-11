@@ -43,13 +43,12 @@ const GestaoVagas = () => {
   const { data: plan } = useCompanyPlan();
   
   // Get company info for the shared link
+  const { data: companyId } = useCompanyId();
   const { data: company } = useQuery({
-    queryKey: ["company-info", user?.id],
-    enabled: !!user,
+    queryKey: ["company-info", companyId],
+    enabled: !!companyId,
     queryFn: async () => {
-      const { data: profile } = await supabase.from("profiles").select("company_id").eq("id", user!.id).single();
-      if (!profile?.company_id) return null;
-      const { data: company } = await supabase.from("companies").select("id, name, slug").eq("id", profile.company_id).single();
+      const { data: company } = await supabase.from("companies").select("id, name, slug").eq("id", companyId!).single();
       return company;
     }
   });

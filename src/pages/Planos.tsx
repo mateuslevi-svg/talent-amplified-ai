@@ -289,10 +289,12 @@ const Planos = () => {
                       <div className="mt-6 flex items-baseline gap-1">
                         <span className="text-sm font-semibold text-muted-foreground self-start mt-1">R$</span>
                         <span className="text-5xl font-black tracking-tighter text-foreground">
-                          {currentPrice.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}
+                          {isEnterprise ? "1.497" : currentPrice.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}
                         </span>
                         <span className="text-sm font-medium text-muted-foreground">/mês</span>
+                        {isEnterprise && <span className="ml-1 text-xs font-medium text-muted-foreground">*</span>}
                       </div>
+
                       {billingCycle === 'yearly' && plan.price_monthly > 0 && (
                         <p className="mt-2 text-[10px] font-bold text-green-500 uppercase tracking-wider">
                           Cobrado anualmente (R$ {plan.price_yearly.toLocaleString('pt-BR')})

@@ -1293,6 +1293,50 @@ export type Database = {
           },
         ]
       }
+      support_chat_logs: {
+        Row: {
+          ai_response: string
+          company_id: string | null
+          created_at: string
+          detected_intent: string | null
+          id: string
+          metadata: Json | null
+          session_id: string
+          user_id: string | null
+          user_message: string
+        }
+        Insert: {
+          ai_response: string
+          company_id?: string | null
+          created_at?: string
+          detected_intent?: string | null
+          id?: string
+          metadata?: Json | null
+          session_id: string
+          user_id?: string | null
+          user_message: string
+        }
+        Update: {
+          ai_response?: string
+          company_id?: string | null
+          created_at?: string
+          detected_intent?: string | null
+          id?: string
+          metadata?: Json | null
+          session_id?: string
+          user_id?: string | null
+          user_message?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_chat_logs_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       talent_tags: {
         Row: {
           candidate_id: string

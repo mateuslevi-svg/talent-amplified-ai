@@ -122,10 +122,11 @@ export const useCompanyPlan = () => {
         subscription: subInfo,
         usage,
         // Virtuals
-        max_jobs: getLimit("max_jobs") || 3,
+        max_jobs: getLimit("max_jobs") || (plan.slug === 'starter' ? 3 : (plan.slug === 'growth' ? 10 : 999999)),
         max_candidates_per_job: 99999, // Generalizing this to candidates/month mostly
-        max_ai_analyses_per_month: getLimit("max_ai_analysis") || 50,
+        max_ai_analyses_per_month: getLimit("max_ai_analysis") || (plan.slug === 'starter' ? 50 : (plan.slug === 'growth' ? 500 : 999999)),
         ai_analyses_used: usage["max_ai_analysis"] || 0,
+
         plan_name: plan.name,
       } as CompanyPlan;
     },

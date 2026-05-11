@@ -20,7 +20,7 @@ const SEO = ({
   const siteName = "Amplify Talentos";
   const fullTitle = title ? `${title} | ${siteName}` : `${siteName} | Plataforma de Recrutamento e Seleção com IA`;
   const fullDescription = description || "Plataforma inteligente de recrutamento e seleção com IA. Gerencie vagas, candidatos, pipeline ATS e avaliações automáticas em um só lugar.";
-  const url = window.location.href;
+  const url = typeof window !== 'undefined' ? window.location.href : "https://amplifytalentos.com.br";
   const canonicalUrl = canonical || url;
 
   return (

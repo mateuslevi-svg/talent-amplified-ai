@@ -157,14 +157,12 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                   Começar teste gratuito
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
-                <a
-                  href="https://wa.me/5500000000000?text=Olá! Quero saber mais sobre o Amplify Talentos"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  to="/sobre"
                   className="inline-flex h-12 items-center justify-center rounded-xl border border-primary-foreground/20 bg-primary-foreground/10 px-8 text-sm font-semibold text-primary-foreground backdrop-blur-sm transition-all hover:bg-primary-foreground/20"
                 >
-                  Falar no WhatsApp
-                </a>
+                  Saiba mais
+                </Link>
               </div>
 
               <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-primary-foreground/60">

@@ -11,9 +11,7 @@ const log = (step: string, details?: Record<string, unknown>) => {
 };
 
 serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -43,63 +41,81 @@ serve(async (req) => {
         subscribed: false,
         plan: "starter",
         subscription_active: false,
-      }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // Read from DB (source of truth — synced by webhook)
-    const { data: company } = await supabase
-      .from("companies")
-      .select("plan_code, subscription_status, subscription_active, current_period_end, canceled_at, trial_ends_at")
-      .eq("id", profile.company_id)
-      .single();
+    const companyId = profile.company_id;
 
-    if (!company) {
-      return new Response(JSON.stringify({
-        subscribed: false,
-        plan: "starter",
-        subscription_active: false,
-      }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+    // Get active subscription and plan details
+    const { data: subscription } = await supabase
+      .from("subscriptions")
+      .select(`
+        status,
+        is_trial,
+        trial_ends_at,
+        current_period_end,
+        canceled_at,
+        plans (
+          id,
+          name,
+          slug,
+          plan_features (
+            feature_key,
+            limit_value
+          )
+        )
+      `)
+      .eq("company_id", companyId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    // Get usage
+    const { data: usageData } = await supabase
+      .from("feature_usage")
+      .select("feature_key, current_usage")
+      .eq("company_id", companyId);
+
+    const usage: Record<string, number> = {};
+    usageData?.forEach((u) => { usage[u.feature_key] = u.current_usage; });
+
+    // Fallback logic
+    let planSlug = "starter";
+    let planName = "Starter";
+    let limits: any = { max_jobs: 3, max_ai: 50 };
+    let isActive = false;
+
+    if (subscription && subscription.plans) {
+      const plan = subscription.plans as any;
+      planSlug = plan.slug;
+      planName = plan.name;
+      isActive = ["active", "trialing"].includes(subscription.status);
+      
+      const features = plan.plan_features as any[];
+      features.forEach(f => {
+        if (f.feature_key === "max_jobs") limits.max_jobs = parseInt(f.limit_value);
+        if (f.feature_key === "max_ai_analysis") limits.max_ai = parseInt(f.limit_value);
       });
     }
-
-    // Get usage from company_plans
-    const { data: planData } = await supabase
-      .from("company_plans")
-      .select("plan_name, max_jobs, max_candidates_per_job, max_ai_analyses_per_month, ai_analyses_used")
-      .eq("company_id", profile.company_id)
-      .single();
-
-    // Check access
-    const { data: canAccess } = await supabase.rpc("can_company_access", { _company_id: profile.company_id });
-
-    log("Subscription checked", {
-      companyId: profile.company_id,
-      plan: company.plan_code,
-      status: company.subscription_status,
-      canAccess,
-    });
 
     return new Response(JSON.stringify({
-      subscribed: company.subscription_active,
-      plan: company.plan_code,
-      subscription_status: company.subscription_status,
-      subscription_active: company.subscription_active,
-      current_period_end: company.current_period_end,
-      canceled_at: company.canceled_at,
-      trial_ends_at: company.trial_ends_at,
-      can_access: canAccess ?? true,
-      limits: planData ? {
-        max_jobs: planData.max_jobs,
-        max_candidates_per_job: planData.max_candidates_per_job,
-        max_ai: planData.max_ai_analyses_per_month,
-        ai_used: planData.ai_analyses_used,
-      } : null,
-    }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+      subscribed: isActive,
+      plan: planSlug,
+      plan_name: planName,
+      subscription_status: subscription?.status || "free",
+      subscription_active: isActive,
+      current_period_end: subscription?.current_period_end || null,
+      canceled_at: subscription?.canceled_at || null,
+      trial_ends_at: subscription?.trial_ends_at || null,
+      can_access: true, // simplified for now
+      limits: {
+        max_jobs: limits.max_jobs,
+        max_candidates_per_job: 9999,
+        max_ai: limits.max_ai,
+        ai_used: usage["max_ai_analysis"] || 0,
+      },
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     log("ERROR", { message: msg });

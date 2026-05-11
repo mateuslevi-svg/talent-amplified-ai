@@ -28,7 +28,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
+import { UpgradeModal } from "@/components/dashboard/UpgradeModal";
 import type { Tables } from "@/integrations/supabase/types";
+
 import { Constants } from "@/integrations/supabase/types";
 
 type Job = Tables<"jobs">;
@@ -58,6 +60,9 @@ const GestaoVagas = () => {
   const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
   const [deleteCandidateCount, setDeleteCandidateCount] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [upgradeFeature, setUpgradeFeature] = useState("");
+
   const [jobToPause, setJobToPause] = useState<Job | null>(null);
   const [pauseActiveCount, setPauseActiveCount] = useState<number | null>(null);
   const [pausing, setPausing] = useState(false);
@@ -295,7 +300,8 @@ const GestaoVagas = () => {
 
   const openCreateDialog = () => {
     if (jobLimitReached) {
-      toast.error(`Limite de ${plan?.max_jobs} vagas ativas atingido. Faça upgrade do seu plano.`);
+      setUpgradeFeature("Vagas Ativas");
+      setShowUpgradeModal(true);
       return;
     }
     setEditingJob(null);
@@ -307,6 +313,7 @@ const GestaoVagas = () => {
     setFormErrors({});
     setDialogOpen(true);
   };
+
 
   const openEditDialog = (job: Job) => {
     setEditingJob(job);
@@ -329,9 +336,11 @@ const GestaoVagas = () => {
 
   const openDuplicateDialog = (job: Job) => {
     if (jobLimitReached) {
-      toast.error(`Limite de ${plan?.max_jobs} vagas ativas atingido. Faça upgrade do seu plano.`);
+      setUpgradeFeature("Vagas Ativas");
+      setShowUpgradeModal(true);
       return;
     }
+
     setEditingJob(null); // Treat as new job
     setTitle(`${job.title} (cópia)`);
     setDescription(job.description || "");
@@ -1406,8 +1415,14 @@ const GestaoVagas = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <UpgradeModal 
+        isOpen={showUpgradeModal} 
+        onClose={() => setShowUpgradeModal(false)} 
+        featureName={upgradeFeature}
+      />
     </div>
   );
 };
+
 
 export default GestaoVagas;

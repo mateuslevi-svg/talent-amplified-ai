@@ -61,6 +61,28 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Check user limit if company_id is provided
+    if (company_id) {
+      const { data: limitStr } = await adminClient.rpc('get_company_feature_limit', { 
+        p_company_id: company_id, 
+        p_feature_key: 'max_users' 
+      });
+      
+      const { count } = await adminClient
+        .from("profiles")
+        .select("id", { count: 'exact', head: true })
+        .eq("company_id", company_id);
+
+      const limit = limitStr ? parseInt(limitStr) : 2; // default starter limit
+      if (count && count >= limit && limit < 999999) {
+        return new Response(JSON.stringify({ error: `Limite de ${limit} usuários atingido para esta empresa.` }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+
     // Create user via admin API
     const { data: newUser, error: createError } = await adminClient.auth.admin.createUser({
       email,

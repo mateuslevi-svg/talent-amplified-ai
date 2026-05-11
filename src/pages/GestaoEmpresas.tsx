@@ -332,6 +332,54 @@ const GestaoEmpresas = () => {
         }
       }
 
+      // ===== Front-end verification: re-read what useCompanyPlan would see =====
+      if (companyId) {
+        const { data: verifySub } = await supabase
+          .from("subscriptions")
+          .select(`
+            status,
+            is_trial,
+            plans ( name, slug, plan_features ( feature_key, limit_value ) )
+          `)
+          .eq("company_id", companyId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        const planObj: any = verifySub?.plans;
+        const isActive = !!verifySub && (verifySub.status === "active" || verifySub.status === "trialing");
+
+        if (planObj && planObj.slug === formPlanCode && isActive) {
+          const features = (planObj.plan_features || []).map((f: any) => {
+            const raw = typeof f.limit_value === "string" ? f.limit_value : JSON.stringify(f.limit_value);
+            const enabled = raw === "true" || raw === '"true"' || (Number.isFinite(Number(raw)) && Number(raw) > 0);
+            return { key: f.feature_key, value: raw.replace(/^"|"$/g, ""), enabled };
+          });
+
+          setVerification({
+            companyName: formName.trim(),
+            planName: planObj.name,
+            planSlug: planObj.slug,
+            status: verifySub.status,
+            isActive: true,
+            features,
+          });
+        } else {
+          setVerification({
+            companyName: formName.trim(),
+            planName: planObj?.name || formPlanCode,
+            planSlug: planObj?.slug || formPlanCode,
+            status: verifySub?.status || "—",
+            isActive: false,
+            features: [],
+          });
+        }
+
+        // Invalidate caches so any open session re-fetches the plan
+        queryClient.invalidateQueries({ queryKey: ["company-plan", companyId] });
+        queryClient.invalidateQueries({ queryKey: ["company-plan"] });
+      }
+
       setDialogOpen(false);
       fetchCompanies();
     } catch (err: any) {

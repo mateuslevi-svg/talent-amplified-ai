@@ -488,7 +488,7 @@ const ApplicationModal = ({
                     </div>
                     <div className="rounded-lg bg-background p-2">
                       <p className="text-muted-foreground">Status</p>
-                      <p className="font-bold text-foreground">{quizResult.status === "completed" ? "✓" : "⏱"}</p>
+                      <p className="font-bold text-foreground">{quizResult.status === "completed" ? <Check className="h-4 w-4 text-[hsl(142,71%,45%)]" /> : <Clock className="h-4 w-4 text-amber-500" />}</p>
                     </div>
                   </div>
                 </div>

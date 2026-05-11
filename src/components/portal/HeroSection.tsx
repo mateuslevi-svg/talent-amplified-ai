@@ -438,14 +438,6 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                 Criar conta gratuita
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
-              <a
-                href="https://wa.me/5500000000000?text=Olá! Quero saber mais sobre o Amplify Talentos"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-12 items-center rounded-xl border border-primary-foreground/20 bg-primary-foreground/10 px-8 text-sm font-semibold text-primary-foreground backdrop-blur-sm transition-all hover:bg-primary-foreground/20"
-              >
-                Falar no WhatsApp
-              </a>
             </div>
           </motion.div>
         </div>

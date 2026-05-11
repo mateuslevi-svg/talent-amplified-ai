@@ -116,7 +116,7 @@ const Planos = () => {
     }
   };
 
-  const handleCheckout = async (priceId: string) => {
+  const handleCheckout = async (slug: string) => {
     if (!user) {
       navigate("/cadastro-empresa");
       return;
@@ -126,11 +126,19 @@ const Planos = () => {
       navigate("/cadastro-empresa");
       return;
     }
-    setCheckoutLoading(priceId);
+
+    const plan = plans.find(p => p.slug === slug);
+    if (!plan) return;
+
+    // Use current DB prices if Stripe price IDs aren't fully synced yet
+    // The backend should ideally fetch the correct price based on slug + cycle
+    setCheckoutLoading(slug);
     try {
-      // In a real scenario, we'd pass the billing cycle to create different Stripe sessions
       const { data, error } = await supabase.functions.invoke("create-checkout", {
-        body: { priceId, billingCycle },
+        body: { 
+          planSlug: slug, 
+          billingCycle 
+        },
       });
       if (error) throw error;
       if (data?.url) window.location.href = data.url;
@@ -140,6 +148,7 @@ const Planos = () => {
       setCheckoutLoading(null);
     }
   };
+
 
   const getPlanDetails = (slug: string) => {
     switch (slug) {

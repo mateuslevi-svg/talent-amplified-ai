@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, ArrowUp, ArrowDown, Settings2, Info, History, User, Clock, Undo2, Redo2, RotateCcw } from "lucide-react";
+import { Plus, Trash2, ArrowUp, ArrowDown, Settings2, Info, History, User, Clock, Undo2, Redo2, RotateCcw, Lock, ArrowUpCircle } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -14,6 +14,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { useFeatureFlag } from "@/hooks/useCompanyPlan";
+import { useNavigate } from "react-router-dom";
+
 
 export interface PipelineStage {
   id: string;

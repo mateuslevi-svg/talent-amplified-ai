@@ -21,6 +21,12 @@ const JobDetail = () => {
   const queryClient = useQueryClient();
   const [applyOpen, setApplyOpen] = useState(false);
 
+  const cleanDescription = (html: string | null) => {
+    if (!html) return "";
+    return html.replace(/<[^>]*>?/gm, '').substring(0, 160).trim();
+  };
+
+
   // Check if user already applied
   const { data: hasApplied } = useQuery({
     queryKey: ["has-applied", id, user?.id],

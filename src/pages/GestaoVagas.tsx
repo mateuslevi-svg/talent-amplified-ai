@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyJobs, useJobApplicationCounts, useJobHiredCounts } from "@/hooks/useJobs";
 import { useCompanyPlan } from "@/hooks/useCompanyPlan";
+import { useCompanyId } from "@/hooks/useCompanyId";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,13 +44,12 @@ const GestaoVagas = () => {
   const { data: plan } = useCompanyPlan();
   
   // Get company info for the shared link
+  const { data: companyId } = useCompanyId();
   const { data: company } = useQuery({
-    queryKey: ["company-info", user?.id],
-    enabled: !!user,
+    queryKey: ["company-info", companyId],
+    enabled: !!companyId,
     queryFn: async () => {
-      const { data: profile } = await supabase.from("profiles").select("company_id").eq("id", user!.id).single();
-      if (!profile?.company_id) return null;
-      const { data: company } = await supabase.from("companies").select("id, name, slug").eq("id", profile.company_id).single();
+      const { data: company } = await supabase.from("companies").select("id, name, slug").eq("id", companyId!).single();
       return company;
     }
   });
@@ -369,13 +369,7 @@ const GestaoVagas = () => {
     setSaving(true);
 
     try {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("company_id")
-        .eq("id", user!.id)
-        .single();
-
-      if (!profile?.company_id) {
+      if (!companyId) {
         toast.error("Seu perfil não está vinculado a uma empresa.");
         setSaving(false);
         return;
@@ -409,7 +403,7 @@ const GestaoVagas = () => {
           .from("jobs")
           .insert({
             ...jobData,
-            company_id: profile.company_id,
+            company_id: companyId,
             created_by: user!.id,
             status: "rascunho",
           });

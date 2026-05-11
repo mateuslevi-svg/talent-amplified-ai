@@ -463,12 +463,54 @@ Retorne análise via tool calling.`;
     let fullAnalysis: any;
 
     if (analysis) {
+      // ═══ Sanity guards: corrige inconsistências comuns da IA ═══
+      const clamp = (n: any, min = 0, max = 100) => Math.max(min, Math.min(max, Number(n) || 0));
+      analysis.score_experience = clamp(analysis.score_experience);
+      analysis.score_required_skills = clamp(analysis.score_required_skills);
+      analysis.score_seniority = clamp(analysis.score_seniority);
+      analysis.score_resume_context = clamp(analysis.score_resume_context);
+      analysis.score_desired_skills = clamp(analysis.score_desired_skills);
+
+      const summaryText = String(analysis.summary || "").toLowerCase();
+      const positiveSignals = /(experiência relevante|pontos fortes|conhecimento|destaque|adequad|compatível|aderente|qualificad|sólida|forte)/i.test(summaryText);
+      const negativeSignals = /(sem experiência|não atende|incompatível|inadequad|sem qualquer|nenhuma aderência)/i.test(summaryText);
+      const candidateSeniorityHigher = /(senioridade superior|overqualif|mais experiente|acima do nível|acima da vaga|gerente|gestor|coordenador|diretor)/i.test(summaryText) && !negativeSignals;
+
+      // Floor 1: superqualificação não derruba senioridade abaixo de 60
+      if (candidateSeniorityHigher && analysis.score_seniority < 60) {
+        analysis.score_seniority = 60;
+      }
+
+      // Floor 2: se a IA mesma diz que tem experiência relevante, experiência >= 60
+      if (positiveSignals && !negativeSignals && analysis.score_experience < 60) {
+        analysis.score_experience = 60;
+      }
+
+      // Floor 3: se há sinais positivos sem negativos e a área foi detectada igual à da vaga, skills obrigatórias >= 55
+      const sameArea = analysis.parsed_candidate?.detected_area && analysis.parsed_job?.job_area &&
+        String(analysis.parsed_candidate.detected_area).toLowerCase().includes(String(analysis.parsed_job.job_area).toLowerCase().split(/\s+/)[0] || "___");
+      if (positiveSignals && !negativeSignals && sameArea && analysis.score_required_skills < 55) {
+        analysis.score_required_skills = 55;
+      }
+
       const calculatedTotal = Math.round(
         (analysis.score_experience * 0.30) + (analysis.score_required_skills * 0.25) +
         (analysis.score_seniority * 0.20) + (analysis.score_resume_context * 0.15) +
         (analysis.score_desired_skills * 0.10)
       );
-      const finalScore = Math.min(100, analysis.score_total || calculatedTotal);
+      let finalScore = Math.min(100, calculatedTotal);
+
+      // Floor 4: piso de 50 quando há sinais positivos claros e nenhum negativo
+      if (positiveSignals && !negativeSignals && finalScore < 50) {
+        finalScore = 50;
+      }
+
+      // Recalibra recommendation com base no score final corrigido
+      let recommendation = analysis.recommendation;
+      if (finalScore >= 80) recommendation = "fortemente_recomendado";
+      else if (finalScore >= 65) recommendation = "recomendado";
+      else if (finalScore >= 45) recommendation = "considerar";
+      else recommendation = "nao_recomendado";
 
       fullAnalysis = {
         type: "ai_comprehensive",

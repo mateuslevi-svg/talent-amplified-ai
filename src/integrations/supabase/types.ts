@@ -868,6 +868,30 @@ export type Database = {
           },
         ]
       }
+      impersonation_logs: {
+        Row: {
+          action: string
+          company_id: string
+          created_at: string
+          id: string
+          super_admin_id: string
+        }
+        Insert: {
+          action: string
+          company_id: string
+          created_at?: string
+          id?: string
+          super_admin_id: string
+        }
+        Update: {
+          action?: string
+          company_id?: string
+          created_at?: string
+          id?: string
+          super_admin_id?: string
+        }
+        Relationships: []
+      }
       jobs: {
         Row: {
           area: string | null

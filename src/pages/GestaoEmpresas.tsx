@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Building2, Search, Plus, Pencil, Loader2, Globe, MapPin, Users, X, Save, Trash2 } from "lucide-react";
+import { Building2, Search, Plus, Pencil, Loader2, Globe, MapPin, Users, X, Save, Trash2, LogIn } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -64,6 +66,8 @@ const PLAN_LABELS: Record<string, string> = {
 
 const GestaoEmpresas = () => {
   const { isSuperAdmin } = useAuth();
+  const { startImpersonation } = useImpersonation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [verification, setVerification] = useState<null | {
     companyName: string;
@@ -575,6 +579,20 @@ const GestaoEmpresas = () => {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
+                          {isSuperAdmin && (
+                            <Button
+                              size="sm"
+                              onClick={async () => {
+                                await startImpersonation(company.id, company.name);
+                                toast.success(`Entrando em ${company.name}...`);
+                                navigate("/dashboard");
+                              }}
+                              className="bg-orange-500 text-white hover:bg-orange-600"
+                            >
+                              <LogIn className="mr-1 h-4 w-4" />
+                              Entrar
+                            </Button>
+                          )}
                           <Button variant="ghost" size="sm" onClick={() => openEdit(company)}>
                             <Pencil className="mr-1 h-4 w-4" />
                             Editar

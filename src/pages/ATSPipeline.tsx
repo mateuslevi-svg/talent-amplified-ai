@@ -1743,6 +1743,11 @@ const ATSPipeline = () => {
           })()}
         </DialogContent>
       </Dialog>
+      <CustomizePipelineModal
+        open={isCustomizeModalOpen}
+        onOpenChange={setIsCustomizeModalOpen}
+        companyId={companyId || ""}
+      />
     </div>
   );
 };

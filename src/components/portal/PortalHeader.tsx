@@ -7,6 +7,7 @@ import NotificationBell from "@/components/NotificationBell";
 
 const PortalHeader = () => {
   const { user, isEmpresa, isCandidato, isSuperAdmin, loading, initialized, signOut, subscription } = useAuth();
+  const isMasterAdmin = user?.email?.toLowerCase() === "mateuslevi@grupoamplifygrowth.com";
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 

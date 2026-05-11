@@ -385,7 +385,7 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                   </div>
                 ) : plan.priceId && user && isEmpresa ? (
                   <button
-                    onClick={() => handleCheckout(plan.priceId!)}
+                    onClick={() => plan.name === 'Enterprise' ? window.open("https://wa.me/5500000000000", "_blank") : handleCheckout(plan.priceId!)}
                     disabled={checkoutLoading === plan.priceId}
                     className={`mt-6 flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 ${
                       plan.highlighted
@@ -395,10 +395,13 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                   >
                     {checkoutLoading === plan.priceId ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : plan.name === 'Enterprise' ? (
+                      "Falar com especialista"
                     ) : (
                       "Assinar agora"
                     )}
                   </button>
+
                 ) : (
                   <Link
                     to={user ? "/dashboard" : "/cadastro-empresa"}

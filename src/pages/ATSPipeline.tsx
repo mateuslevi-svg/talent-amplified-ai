@@ -1521,7 +1521,7 @@ const ATSPipeline = () => {
                                           <span className="font-mono font-bold text-muted-foreground">{opt.value.toUpperCase()}</span>
                                           <span className="flex-1 text-foreground">{opt.label}</span>
                                           {isUser && <span className="text-[10px] font-medium text-primary">← escolhida</span>}
-                                          {isCorrect && !isUser && <span className="text-[10px] font-medium text-[hsl(142,71%,45%)]">✓ correta</span>}
+                                          {isCorrect && !isUser && <span className="flex items-center gap-0.5 text-[10px] font-medium text-[hsl(142,71%,45%)]"><Check className="h-2 w-2" /> correta</span>}
                                         </div>
                                       );
                                     })}

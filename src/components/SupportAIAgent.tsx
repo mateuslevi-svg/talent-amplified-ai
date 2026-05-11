@@ -20,16 +20,23 @@ const SupportAIAgent = () => {
   const [profile, setProfile] = useState<any>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState('');
-  const [messages, setMessages] = useState<Message[]>([
+  const initialMessages = (): Message[] => [
     {
       id: 'initial',
       role: 'assistant',
       content: 'Olá 👋\nSou o assistente virtual do Amplify Talentos.\nPosso ajudar você com vagas, planos, recrutamento, assinaturas e dúvidas da plataforma.',
       timestamp: new Date(),
     },
-  ]);
+  ];
+  const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [isLoading, setIsLoading] = useState(false);
-  const [sessionId] = useState(() => Math.random().toString(36).substring(7));
+  const [sessionId, setSessionId] = useState(() => Math.random().toString(36).substring(7));
+
+  const resetConversation = () => {
+    setMessages(initialMessages());
+    setMessage('');
+    setSessionId(Math.random().toString(36).substring(7));
+  };
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -126,7 +133,7 @@ const SupportAIAgent = () => {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => setIsOpen(false)}
+                onClick={() => { setIsOpen(false); resetConversation(); }}
                 className="text-primary-foreground hover:bg-white/10 rounded-full"
               >
                 <X className="h-5 w-5" />
@@ -261,7 +268,7 @@ const SupportAIAgent = () => {
       <motion.button
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => { if (isOpen) resetConversation(); setIsOpen(!isOpen); }}
         className={`h-14 w-14 rounded-full flex items-center justify-center shadow-2xl transition-all duration-300 ${
           isOpen ? 'bg-slate-200 dark:bg-slate-800 text-slate-600' : 'bg-primary text-primary-foreground'
         }`}

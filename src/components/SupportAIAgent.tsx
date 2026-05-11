@@ -96,7 +96,7 @@ const SupportAIAgent = () => {
   const quickActions = [
     { label: 'Ver vagas', query: 'Quais vagas estão disponíveis?' },
     { label: 'Conhecer planos', query: 'Quais são os planos?' },
-    { label: 'Falar com especialista', query: 'Quero falar com um humano' },
+    { label: 'Suporte', query: 'Preciso de ajuda com minha conta' },
   ];
 
   return (
@@ -159,15 +159,15 @@ const SupportAIAgent = () => {
                         }`}
                       >
                         {msg.content}
-                        {(msg.content.includes('Falar com especialista') || msg.content.includes('WhatsApp')) && (
+                        {msg.content.includes('Falar com especialista') && (
                           <div className="mt-3">
                             <Button 
                               size="sm" 
-                              className="w-full bg-green-600 hover:bg-green-700 text-white gap-2 font-bold"
-                              onClick={() => window.open('https://wa.me/5500000000000', '_blank')}
+                              className="w-full bg-primary hover:bg-primary/90 text-white gap-2 font-bold"
+                              onClick={() => handleSendMessage({ preventDefault: () => {} } as any)}
                             >
                               <MessageCircle className="h-4 w-4" />
-                              Falar no WhatsApp
+                              Solicitar Suporte
                             </Button>
                           </div>
                         )}

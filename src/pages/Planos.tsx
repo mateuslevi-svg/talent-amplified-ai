@@ -335,8 +335,9 @@ const Planos = () => {
                             : "border-2 border-slate-200 text-slate-900 hover:border-primary hover:text-primary dark:border-slate-800 dark:text-white"
                       }`}
                     >
-                      {checkoutLoading === plan.stripe_price_id ? (
+                      {checkoutLoading === plan.slug ? (
                         <Loader2 className="h-5 w-5 animate-spin" />
+
                       ) : isCurrentPlan ? (
                         <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" /> Plano Atual</span>
                       ) : (

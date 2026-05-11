@@ -281,6 +281,10 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
       const next = [...prev];
       const target = index + dir;
       if (target < 0 || target >= next.length) return prev;
+      if (isProtectedStage(next[index].name) || isProtectedStage(next[target].name)) {
+        toast.error("As etapas Candidatura e Triagem IA são fixas e não podem ser movidas.");
+        return prev;
+      }
       [next[index], next[target]] = [next[target], next[index]];
       return next;
     });

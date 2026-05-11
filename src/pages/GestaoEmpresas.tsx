@@ -64,6 +64,15 @@ const PLAN_LABELS: Record<string, string> = {
 
 const GestaoEmpresas = () => {
   const { isSuperAdmin } = useAuth();
+  const queryClient = useQueryClient();
+  const [verification, setVerification] = useState<null | {
+    companyName: string;
+    planName: string;
+    planSlug: string;
+    status: string;
+    isActive: boolean;
+    features: { key: string; value: string; enabled: boolean }[];
+  }>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");

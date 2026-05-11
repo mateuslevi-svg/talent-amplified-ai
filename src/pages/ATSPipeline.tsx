@@ -398,17 +398,38 @@ const ATSPipeline = () => {
   const getStageCount = (stageId: string) => filtered.filter((a) => a.stage === stageId).length;
 
   const moveCandidate = async (appId: string, newStage: StageId) => {
+    // Map pipeline_stages.name -> application_stage enum value
+    const STAGE_ENUM_MAP: Record<string, string> = {
+      "candidatura": "candidatura_recebida",
+      "triagem ia": "triagem_automatica",
+      "triagem automatica": "triagem_automatica",
+      "triagem automática": "triagem_automatica",
+      "análise rh": "analise_rh",
+      "analise rh": "analise_rh",
+      "teste técnico": "teste_tecnico",
+      "teste tecnico": "teste_tecnico",
+      "entrevista": "entrevista",
+      "proposta": "proposta",
+      "contratado": "contratado",
+      "reprovado": "reprovado",
+    };
+
+    const stageObj = stages.find((s) => s.id === newStage);
+    const normalized = stageObj?.name?.toLowerCase().trim();
+    const enumValue = (normalized && STAGE_ENUM_MAP[normalized]) || "candidatura_recebida";
+
     const { error } = await supabase
       .from("applications")
-      .update({ 
+      .update({
         stage_id: newStage,
-        stage: stages.find(s => s.id === newStage)?.name as any || "candidatura_recebida",
-        updated_at: new Date().toISOString() 
+        stage: enumValue as any,
+        updated_at: new Date().toISOString(),
       })
       .eq("id", appId);
 
     if (error) {
-      toast.error("Erro ao mover candidato");
+      console.error("moveCandidate error:", error);
+      toast.error("Erro ao mover candidato: " + error.message);
       return;
     }
     toast.success("Candidato movido com sucesso");

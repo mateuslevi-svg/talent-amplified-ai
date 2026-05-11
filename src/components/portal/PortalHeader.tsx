@@ -128,6 +128,9 @@ const PortalHeader = () => {
                     <Link to="/gestao-cupons" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Cupons</Link>
                     <Link to="/gestao-empresas" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Empresas</Link>
                     <Link to="/gestao-analises-ia" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Análises IA</Link>
+                    {isMasterAdmin && (
+                      <Link to="/crm-leads" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>CRM</Link>
+                    )}
                   </>
                 )}
               </>

@@ -16,7 +16,7 @@ export interface CompanyPlan {
     status: string;
     is_trial: boolean;
     trial_ends_at: string | null;
-    expires_at: string | null;
+    current_period_end: string | null;
     billing_cycle: 'monthly' | 'yearly';
   } | null;
   usage: Record<string, number>;
@@ -85,7 +85,7 @@ export const useCompanyPlan = () => {
           status: subscription.status,
           is_trial: subscription.is_trial,
           trial_ends_at: subscription.trial_ends_at,
-          expires_at: subscription.current_period_end,
+          current_period_end: subscription.current_period_end,
           billing_cycle: subscription.billing_cycle || 'monthly',
         };
       } else {

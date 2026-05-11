@@ -137,7 +137,6 @@ const Planos = () => {
         body: { 
           planSlug: slug, 
           billingCycle,
-          priceId: plan.stripe_price_id // still pass it as fallback
         },
       });
       if (error) throw error;

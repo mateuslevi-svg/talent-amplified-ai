@@ -5,7 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 const PRODUCT_TO_PLAN_SLUG: Record<string, string> = {
   "prod_UFm0X9tBgCZSx6": "starter",
   "prod_UFm0kHXxcxZOtD": "growth",
-  "prod_EnterpriseID": "enterprise",
+  "prod_UFlXVBNcbEmZEL": "enterprise",
 };
 
 

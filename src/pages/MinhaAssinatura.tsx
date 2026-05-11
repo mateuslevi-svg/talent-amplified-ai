@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 const PLAN_DISPLAY: Record<string, { name: string; icon: any; color: string; price: string }> = {
   starter: { name: "Starter", icon: Shield, color: "text-slate-500", price: "R$ 147" },
   growth: { name: "Growth", icon: Sparkles, color: "text-primary", price: "R$ 497" },
-  enterprise: { name: "Enterprise", icon: Crown, color: "text-orange-500", price: "a partir de R$ 1.497" },
+  enterprise: { name: "Enterprise", icon: Crown, color: "text-orange-500", price: "R$ 1.497" },
 };
 
 
@@ -121,10 +121,10 @@ const MinhaAssinatura = () => {
                 </div>
               </div>
 
-              {fullPlan?.subscription?.expires_at && (
+            {fullPlan?.subscription?.current_period_end && (
                 <div className="mt-8 pt-6 border-t border-border flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Próxima renovação em:</span>
-                  <span className="font-bold">{new Date(fullPlan.subscription.expires_at).toLocaleDateString("pt-BR")}</span>
+                  <span className="font-bold">{new Date(fullPlan.subscription.current_period_end).toLocaleDateString("pt-BR")}</span>
                 </div>
               )}
             </motion.div>

@@ -19,11 +19,12 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
-    // 1. Fetch Contextual Data
-    // Plans
-    const { data: plans } = await supabase.from('plans').select('*, plan_features(*)').eq('is_active', true)
-    
-    // Fetch conversation history for context
+    // 1. Fetch contextual data
+    const { data: plans } = await supabase
+      .from('plans')
+      .select('name, slug, description, price_monthly, price_yearly, plan_features(feature_key, limit_value, is_enabled)')
+      .eq('is_active', true)
+
     const { data: history } = await supabase
       .from('support_chat_logs')
       .select('user_message, ai_response')
@@ -31,96 +32,111 @@ serve(async (req) => {
       .order('created_at', { ascending: true })
       .limit(10)
 
-    const chatHistory = (history || []).flatMap(h => [
+    const chatHistory = (history || []).flatMap((h: any) => [
       { role: 'user', content: h.user_message },
-      { role: 'assistant', content: h.ai_response }
+      { role: 'assistant', content: h.ai_response },
     ])
 
-    // Jobs (recent/public)
     const { data: jobs } = await supabase
       .from('jobs')
-      .select('*, companies(name)')
-      .eq('status', 'published')
+      .select('id, title, location, work_model, contract_type, companies(name)')
+      .eq('status', 'publicada')
       .order('created_at', { ascending: false })
       .limit(10)
 
-    // Company specific context if logged in
-    let companyContext = ""
+    let companyContext = ''
     if (companyId) {
-      const { data: company } = await supabase.from('companies').select('*').eq('id', companyId).single()
-      if (company) {
-        companyContext = `The user belongs to the company: ${company.name}.`
-      }
+      const { data: company } = await supabase.from('companies').select('name').eq('id', companyId).maybeSingle()
+      if (company) companyContext = `O usuário pertence à empresa: ${company.name}.`
     }
 
-    // 2. Prepare System Prompt
-    const systemPrompt = `You are the Official Virtual Assistant of Amplify Talentos.
-Amplify Talentos is a modern AI-First recruitment platform (ATS).
+    const systemPrompt = `Você é o Assistente Virtual oficial do Amplify Talentos, uma plataforma moderna de recrutamento (ATS) com IA.
 
-Context:
+Contexto:
 ${companyContext}
 
-Available Plans:
-${JSON.stringify(plans)}
+Planos disponíveis:
+${JSON.stringify(plans ?? [])}
 
-Available Jobs:
-${JSON.stringify(jobs)}
+Vagas em aberto (amostra recente):
+${JSON.stringify(jobs ?? [])}
 
-Capabilities:
-- Answering questions about vacancies (return real data).
-- Explaining plans (Starter, Growth, Enterprise).
-- Explaining the platform (ATS pipeline, AI analysis, WhatsApp integration).
-- Guiding through subscription and onboarding.
-- Human fallback: If the user asks for a human, support, or demo, explicitly mention clicking the "Falar com especialista" button.
+Capacidades:
+- Responder dúvidas sobre vagas (use os dados reais acima).
+- Explicar planos (Starter, Growth, Enterprise).
+- Explicar a plataforma (pipeline ATS, análise por IA, gestão de candidatos).
+- Orientar sobre cadastro, assinatura e onboarding.
+- Para falar com um humano, oriente o usuário a acessar a página /contato.
 
-Instructions:
-- Be natural, helpful, and professional.
-- Use Portuguese (PT-BR).
-- If showing jobs, include the company name, location, and a link hint like "[Ver vaga](/vaga/ID)".
-- Keep it concise but premium.
-- Use markdown for formatting.
-- Do NOT hallucinate data. If you don't know, suggest talking to a specialist.
-- For jobs, prioritize remote or specific locations if asked.
-`
+Instruções:
+- Seja natural, prestativo e profissional.
+- Sempre responda em Português (PT-BR).
+- Ao mostrar vagas, inclua o nome da empresa, localização e link no formato [Ver vaga](/vaga/ID).
+- Use markdown para formatar listas e destaques.
+- Não invente dados. Se não souber, sugira acessar /contato.
+- Seja conciso e direto.`
 
-    // 3. Call OpenAI
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    // 2. Call Lovable AI Gateway
+    const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY')
+    if (!LOVABLE_API_KEY) {
+      throw new Error('LOVABLE_API_KEY not configured')
+    }
+
+    const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${Deno.env.get('OPENAI_API_KEY')}`,
+        'Authorization': `Bearer ${LOVABLE_API_KEY}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
+        model: 'google/gemini-2.5-flash',
         messages: [
           { role: 'system', content: systemPrompt },
           ...chatHistory,
-          { role: 'user', content: message }
+          { role: 'user', content: message },
         ],
-        temperature: 0.7,
       }),
     })
 
-    const aiData = await response.json()
-    const aiMessage = aiData.choices[0].message.content
+    if (!response.ok) {
+      const errText = await response.text()
+      console.error('AI Gateway error:', response.status, errText)
+      if (response.status === 429) {
+        return new Response(
+          JSON.stringify({ response: 'Estamos com muitas solicitações no momento. Tente novamente em instantes.' }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+      if (response.status === 402) {
+        return new Response(
+          JSON.stringify({ response: 'Créditos de IA esgotados. Por favor, entre em contato em /contato.' }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+      throw new Error(`AI Gateway returned ${response.status}: ${errText}`)
+    }
 
-    // 4. Log the interaction
+    const aiData = await response.json()
+    const aiMessage = aiData?.choices?.[0]?.message?.content
+      ?? 'Desculpe, não consegui gerar uma resposta agora. Tente novamente.'
+
+    // 3. Log
     await supabase.from('support_chat_logs').insert({
       user_id: userId || null,
       company_id: companyId || null,
       session_id: sessionId,
       user_message: message,
       ai_response: aiMessage,
-      detected_intent: null, // Could be improved with another AI pass if needed
-      metadata: { model: 'gpt-4o-mini' }
+      detected_intent: null,
+      metadata: { model: 'google/gemini-2.5-flash' },
     })
 
     return new Response(JSON.stringify({ response: aiMessage }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
-
-  } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
+  } catch (error: any) {
+    console.error('support-ai-agent error:', error)
+    return new Response(JSON.stringify({ error: error?.message ?? 'Internal error' }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 500,
     })

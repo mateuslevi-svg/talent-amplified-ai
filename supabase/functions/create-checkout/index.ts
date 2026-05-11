@@ -120,15 +120,17 @@ serve(async (req) => {
     // Build checkout session options
     const sessionParams: Stripe.Checkout.SessionCreateParams = {
       customer: customerId,
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [{ price: targetPriceId, quantity: 1 }],
       mode: "subscription",
       success_url: `${origin}/minha-assinatura?checkout=success`,
       cancel_url: `${origin}/minha-assinatura?checkout=cancelled`,
       metadata: {
         company_id: companyId,
         initiated_by_user_id: user.id,
-        plan_price_id: priceId,
+        plan_price_id: targetPriceId,
+        plan_slug: planSlug || "",
       },
+
       subscription_data: {
         metadata: {
           company_id: companyId,

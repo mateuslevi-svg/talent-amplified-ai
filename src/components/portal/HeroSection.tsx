@@ -383,7 +383,7 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                   </div>
                 ) : plan.priceId && user && isEmpresa ? (
                   <button
-                    onClick={() => plan.name === 'Enterprise' ? window.open("https://wa.me/5500000000000", "_blank") : handleCheckout(plan.priceId!)}
+                    onClick={() => plan.name === 'Enterprise' ? window.open("https://wa.me/5588988887803?text=" + encodeURIComponent("Oi, tenho interesse em adquirir o plano personalizado do Amplify Talentos."), "_blank") : handleCheckout(plan.priceId!)}
                     disabled={checkoutLoading === plan.priceId}
                     className={`mt-6 flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 ${
                       plan.highlighted

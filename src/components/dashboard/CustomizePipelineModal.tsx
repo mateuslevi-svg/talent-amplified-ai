@@ -166,8 +166,11 @@ const StageItem = ({ stage, index, total, handleUpdateStage, handleDeleteAttempt
 
 export function CustomizePipelineModal({ open, onOpenChange, companyId }: CustomizePipelineModalProps) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const hasCustomPipeline = useFeatureFlag("custom_pipeline");
   const [localStages, setLocalStages] = useState<PipelineStage[]>([]);
+
   const [history, setHistory] = useState<PipelineStage[][]>([]);
   const [future, setFuture] = useState<PipelineStage[][]>([]);
   const [baseline, setBaseline] = useState<PipelineStage[]>([]);

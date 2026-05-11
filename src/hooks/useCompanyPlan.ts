@@ -89,7 +89,16 @@ export const useCompanyPlan = () => {
           billing_cycle: subscription.billing_cycle || 'monthly',
         };
       } else {
-        const { data: starterPlan } = await supabase
+        // Fallback: use plan_code from companies table as source of truth
+        const { data: company } = await supabase
+          .from("companies")
+          .select("plan_code, subscription_status, trial_ends_at, current_period_end")
+          .eq("id", companyId!)
+          .maybeSingle();
+
+        const fallbackSlug = company?.plan_code || "starter";
+
+        const { data: fallbackPlan } = await supabase
           .from("plans")
           .select(`
             id,
@@ -100,10 +109,20 @@ export const useCompanyPlan = () => {
               limit_value
             )
           `)
-          .eq("slug", "starter")
-          .single();
-        
-        plan = starterPlan;
+          .eq("slug", fallbackSlug)
+          .maybeSingle();
+
+        plan = fallbackPlan;
+
+        if (company) {
+          subInfo = {
+            status: company.subscription_status || 'active',
+            is_trial: company.subscription_status === 'trialing',
+            trial_ends_at: company.trial_ends_at,
+            current_period_end: company.current_period_end,
+            billing_cycle: 'monthly',
+          };
+        }
       }
 
       if (!plan) return null;

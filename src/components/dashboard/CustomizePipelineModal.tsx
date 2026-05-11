@@ -43,6 +43,10 @@ const STAGE_COLORS = [
   { name: "Ciano", value: "bg-accent" },
 ];
 
+const PROTECTED_STAGE_NAMES = ["candidatura", "triagem ia"];
+const isProtectedStage = (name: string) =>
+  PROTECTED_STAGE_NAMES.includes((name || "").trim().toLowerCase());
+
 interface StageItemProps {
   stage: PipelineStage;
   index: number;
@@ -53,6 +57,7 @@ interface StageItemProps {
 }
 
 const StageItem = ({ stage, index, total, handleUpdateStage, handleDeleteAttempt, handleMove }: StageItemProps) => {
+  const locked = isProtectedStage(stage.name);
   return (
     <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm">
       <div className="flex flex-col gap-0.5">

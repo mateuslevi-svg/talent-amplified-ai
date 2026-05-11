@@ -5,7 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Upload, X, FileText, Loader2, AlertCircle, CheckCircle2, ChevronRight, ChevronLeft } from "lucide-react";
+import { Upload, X, FileText, Loader2, AlertCircle, CheckCircle2, ChevronRight, ChevronLeft, Clock, Check } from "lucide-react";
 import { calculateSkillScore } from "@/lib/skillScore";
 import { checkProfileCompleteness, type ProfileCheckResult } from "@/lib/profileCompleteness";
 import ProfileIncompleteAlert from "./ProfileIncompleteAlert";

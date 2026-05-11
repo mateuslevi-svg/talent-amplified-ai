@@ -116,7 +116,8 @@ const Planos = () => {
     }
   };
 
-  const handleCheckout = async (priceId: string) => {
+
+  const handleCheckout = async (slug: string) => {
     if (!user) {
       navigate("/cadastro-empresa");
       return;
@@ -126,11 +127,18 @@ const Planos = () => {
       navigate("/cadastro-empresa");
       return;
     }
-    setCheckoutLoading(priceId);
+
+    const plan = plans.find(p => p.slug === slug);
+    if (!plan) return;
+
+    setCheckoutLoading(slug);
     try {
-      // In a real scenario, we'd pass the billing cycle to create different Stripe sessions
       const { data, error } = await supabase.functions.invoke("create-checkout", {
-        body: { priceId, billingCycle },
+        body: { 
+          planSlug: slug, 
+          billingCycle,
+          priceId: plan.stripe_price_id // still pass it as fallback
+        },
       });
       if (error) throw error;
       if (data?.url) window.location.href = data.url;
@@ -140,6 +148,8 @@ const Planos = () => {
       setCheckoutLoading(null);
     }
   };
+
+
 
   const getPlanDetails = (slug: string) => {
     switch (slug) {
@@ -289,10 +299,12 @@ const Planos = () => {
                       <div className="mt-6 flex items-baseline gap-1">
                         <span className="text-sm font-semibold text-muted-foreground self-start mt-1">R$</span>
                         <span className="text-5xl font-black tracking-tighter text-foreground">
-                          {currentPrice.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}
+                          {isEnterprise ? "1.497" : currentPrice.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}
                         </span>
                         <span className="text-sm font-medium text-muted-foreground">/mês</span>
+                        {isEnterprise && <span className="ml-1 text-xs font-medium text-muted-foreground">*</span>}
                       </div>
+
                       {billingCycle === 'yearly' && plan.price_monthly > 0 && (
                         <p className="mt-2 text-[10px] font-bold text-green-500 uppercase tracking-wider">
                           Cobrado anualmente (R$ {plan.price_yearly.toLocaleString('pt-BR')})
@@ -313,8 +325,9 @@ const Planos = () => {
                     </div>
 
                     <button
-                      onClick={() => isEnterprise ? window.open("https://wa.me/5500000000000", "_blank") : handleCheckout(plan.stripe_price_id!)}
-                      disabled={checkoutLoading === plan.stripe_price_id}
+                      onClick={() => isEnterprise ? window.open("https://wa.me/5500000000000", "_blank") : handleCheckout(plan.slug)}
+                      disabled={checkoutLoading === plan.slug}
+
                       className={`group relative flex h-14 w-full items-center justify-center overflow-hidden rounded-2xl text-sm font-black transition-all ${
                         isCurrentPlan
                           ? "border-2 border-primary/20 bg-primary/5 text-primary"
@@ -323,8 +336,9 @@ const Planos = () => {
                             : "border-2 border-slate-200 text-slate-900 hover:border-primary hover:text-primary dark:border-slate-800 dark:text-white"
                       }`}
                     >
-                      {checkoutLoading === plan.stripe_price_id ? (
+                      {checkoutLoading === plan.slug ? (
                         <Loader2 className="h-5 w-5 animate-spin" />
+
                       ) : isCurrentPlan ? (
                         <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" /> Plano Atual</span>
                       ) : (
@@ -341,10 +355,11 @@ const Planos = () => {
                       </p>
                     )}
                     {isEnterprise && (
-                      <p className="mt-4 text-center text-[11px] font-medium text-orange-500/60">
-                        Estrutura enterprise para operações de recrutamento em escala.
+                      <p className="mt-4 text-center text-[11px] font-medium text-orange-500/60 leading-tight">
+                        * Preço base para até 50 usuários. Estrutura enterprise para operações de recrutamento em escala.
                       </p>
                     )}
+
                   </motion.div>
                 );
               })

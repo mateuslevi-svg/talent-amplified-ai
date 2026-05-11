@@ -315,7 +315,7 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                 name: "Starter",
                 price: "R$ 147",
                 desc: "Para empresas começando",
-                features: ["Até 3 vagas ativas", "Até 2 usuários", "Score simples de candidatos", "50 análises IA/mês"],
+                features: ["Até 3 vagas ativas", "Até 2 usuários", "Score simples de candidatos", "50 análises IA/mês", "Dashboard básico"],
                 highlighted: false,
                 priceId: "price_1THGSRCXR5sNBWQDgEZLjwSw",
                 isCurrent: isEmpresa && subscription.plan === 'starter',
@@ -324,7 +324,7 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                 name: "Growth",
                 price: "R$ 497",
                 desc: "Mais escolhido pelas empresas",
-                features: ["Até 10 vagas ativas", "Até 5 usuários", "Pipeline personalizável", "500 análises IA/mês", "Automação completa"],
+                features: ["Até 10 vagas ativas", "Até 5 usuários", "Pipeline ATS completo", "500 análises IA/mês", "Automação completa", "Suporte prioritário"],
                 highlighted: true,
                 priceId: "price_1THGSnCXR5sNBWQDczSp2EWJ",
                 isCurrent: subscription.plan === 'growth',
@@ -333,12 +333,13 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                 name: "Enterprise",
                 price: "R$ 1.497",
                 desc: "Para operações robustas",
-                features: ["Vagas e usuários ilimitados", "IA Enterprise avançada", "Analytics executivo", "Suporte dedicado", "SLA Premium"],
+                features: ["Vagas e usuários ilimitados", "IA Enterprise avançada", "Analytics executivo", "Webhooks e API Pública", "SLA Premium"],
                 highlighted: false,
-                priceId: null,
+                priceId: "price_EnterpriseID",
                 isCurrent: subscription.plan === 'enterprise',
               },
             ].map((plan, i) => (
+
 
               <motion.div
                 key={plan.name}
@@ -384,7 +385,7 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                   </div>
                 ) : plan.priceId && user && isEmpresa ? (
                   <button
-                    onClick={() => handleCheckout(plan.priceId!)}
+                    onClick={() => plan.name === 'Enterprise' ? window.open("https://wa.me/5500000000000", "_blank") : handleCheckout(plan.priceId!)}
                     disabled={checkoutLoading === plan.priceId}
                     className={`mt-6 flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 ${
                       plan.highlighted
@@ -394,10 +395,13 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                   >
                     {checkoutLoading === plan.priceId ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : plan.name === 'Enterprise' ? (
+                      "Falar com especialista"
                     ) : (
                       "Assinar agora"
                     )}
                   </button>
+
                 ) : (
                   <Link
                     to={user ? "/dashboard" : "/cadastro-empresa"}

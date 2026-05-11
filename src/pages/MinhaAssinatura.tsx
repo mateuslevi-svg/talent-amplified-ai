@@ -18,8 +18,9 @@ import { Button } from "@/components/ui/button";
 const PLAN_DISPLAY: Record<string, { name: string; icon: any; color: string; price: string }> = {
   starter: { name: "Starter", icon: Shield, color: "text-slate-500", price: "R$ 147" },
   growth: { name: "Growth", icon: Sparkles, color: "text-primary", price: "R$ 497" },
-  enterprise: { name: "Enterprise", icon: Crown, color: "text-orange-500", price: "R$ 1.497" },
+  enterprise: { name: "Enterprise", icon: Crown, color: "text-orange-500", price: "a partir de R$ 1.497" },
 };
+
 
 const MinhaAssinatura = () => {
   const { subscription, checkSubscription, isEmpresa } = useAuth();

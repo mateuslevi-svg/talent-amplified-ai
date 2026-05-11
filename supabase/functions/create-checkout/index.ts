@@ -48,11 +48,43 @@ serve(async (req) => {
     const companyId = profile.company_id;
     log("Company found", { companyId });
 
-    const { priceId, couponCode, billingCycle } = await req.json();
-    if (!priceId) throw new Error("priceId is required");
-
+    const { priceId, planSlug, billingCycle, couponCode } = await req.json();
+    
+    let targetPriceId = priceId;
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
+
+    // If planSlug is provided, find the actual Stripe Price ID
+    if (planSlug) {
+      const { data: planData } = await supabase
+        .from("plans")
+        .select("stripe_price_id, stripe_product_id, price_monthly, price_yearly")
+        .eq("slug", planSlug)
+        .single();
+
+      
+      if (planData) {
+        // In a production environment, you should fetch the price from Stripe by lookup_key
+        // For now, we'll try to use the stripe_price_id if it exists, or fall back to the one passed
+        if (planData.stripe_price_id && billingCycle === 'monthly') {
+           targetPriceId = planData.stripe_price_id;
+        } else {
+           // If yearly, we might need a different price ID. 
+           // For this demo, let's assume we use the one passed or search for it.
+           // Searching Stripe Prices for this product + interval
+           const prices = await stripe.prices.list({
+             product: planData.stripe_product_id || undefined,
+             active: true,
+             limit: 10
+           });
+           const matchingPrice = prices.data.find(p => p.recurring?.interval === (billingCycle === 'yearly' ? 'year' : 'month'));
+           if (matchingPrice) targetPriceId = matchingPrice.id;
+        }
+      }
+    }
+
+    if (!targetPriceId) throw new Error("Price ID could not be determined");
+
 
     // Get or create Stripe customer
     const { data: company } = await supabase
@@ -89,15 +121,17 @@ serve(async (req) => {
     // Build checkout session options
     const sessionParams: Stripe.Checkout.SessionCreateParams = {
       customer: customerId,
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [{ price: targetPriceId, quantity: 1 }],
       mode: "subscription",
       success_url: `${origin}/minha-assinatura?checkout=success`,
       cancel_url: `${origin}/minha-assinatura?checkout=cancelled`,
       metadata: {
         company_id: companyId,
         initiated_by_user_id: user.id,
-        plan_price_id: priceId,
+        plan_price_id: targetPriceId,
+        plan_slug: planSlug || "",
       },
+
       subscription_data: {
         metadata: {
           company_id: companyId,

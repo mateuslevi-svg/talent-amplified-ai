@@ -20,16 +20,23 @@ const SupportAIAgent = () => {
   const [profile, setProfile] = useState<any>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState('');
-  const [messages, setMessages] = useState<Message[]>([
+  const initialMessages = (): Message[] => [
     {
       id: 'initial',
       role: 'assistant',
       content: 'Olá 👋\nSou o assistente virtual do Amplify Talentos.\nPosso ajudar você com vagas, planos, recrutamento, assinaturas e dúvidas da plataforma.',
       timestamp: new Date(),
     },
-  ]);
+  ];
+  const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [isLoading, setIsLoading] = useState(false);
-  const [sessionId] = useState(() => Math.random().toString(36).substring(7));
+  const [sessionId, setSessionId] = useState(() => Math.random().toString(36).substring(7));
+
+  const resetConversation = () => {
+    setMessages(initialMessages());
+    setMessage('');
+    setSessionId(Math.random().toString(36).substring(7));
+  };
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

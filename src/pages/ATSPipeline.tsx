@@ -325,13 +325,9 @@ const ATSPipeline = () => {
     }
   };
 
-  // Combined score for sorting: 60% AI + 40% Assessment
+  // Unified score: prioritizing AI match score
   const getCombinedScore = (app: AppWithDetails): number => {
-    const ai = app.ai_score || 0;
-    const assess = app.assessment?.score_total || 0;
-    if (ai > 0 && assess > 0) return Math.round(ai * 0.6 + assess * 0.4);
-    if (assess > 0) return assess;
-    return ai;
+    return app.ai_score || 0;
   };
 
   const filtered = applications.filter((a) => {

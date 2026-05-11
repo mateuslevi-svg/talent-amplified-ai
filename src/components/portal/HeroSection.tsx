@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth, STRIPE_PLANS } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import dashboardPreview from "@/assets/dashboard-preview.jpg";
+import { DemoRequestDialog } from "@/components/DemoRequestDialog";
 
 interface HeroSectionProps {
   onSearch: (query: string) => void;
@@ -384,24 +385,39 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                     Plano atual
                   </div>
                 ) : plan.priceId && user && isEmpresa ? (
-                  <button
-                    onClick={() => plan.name === 'Enterprise' ? window.open("https://wa.me/5588988887803?text=" + encodeURIComponent("Oi, tenho interesse em adquirir o plano personalizado do Amplify Talentos."), "_blank") : handleCheckout(plan.priceId!)}
-                    disabled={checkoutLoading === plan.priceId}
-                    className={`mt-6 flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 ${
-                      plan.highlighted
-                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                        : "border border-border bg-background text-foreground hover:bg-secondary"
-                    }`}
-                  >
-                    {checkoutLoading === plan.priceId ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : plan.name === 'Enterprise' ? (
-                      "Falar com especialista"
-                    ) : (
-                      "Assinar agora"
-                    )}
-                  </button>
-
+                  plan.name === 'Enterprise' ? (
+                    <DemoRequestDialog
+                      source="hero_enterprise_plan"
+                      defaultMessage="Tenho interesse no plano Enterprise/Personalizado do Amplify Talentos."
+                      trigger={
+                        <button
+                          className={`mt-6 flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors ${
+                            plan.highlighted
+                              ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                              : "border border-border bg-background text-foreground hover:bg-secondary"
+                          }`}
+                        >
+                          Agendar demonstração
+                        </button>
+                      }
+                    />
+                  ) : (
+                    <button
+                      onClick={() => handleCheckout(plan.priceId!)}
+                      disabled={checkoutLoading === plan.priceId}
+                      className={`mt-6 flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 ${
+                        plan.highlighted
+                          ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                          : "border border-border bg-background text-foreground hover:bg-secondary"
+                      }`}
+                    >
+                      {checkoutLoading === plan.priceId ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        "Assinar agora"
+                      )}
+                    </button>
+                  )
                 ) : (
                   <Link
                     to={user ? "/dashboard" : "/cadastro-empresa"}

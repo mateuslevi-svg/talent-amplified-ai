@@ -13,6 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { useCompanyPlan } from "@/hooks/useCompanyPlan";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DemoRequestDialog } from "@/components/DemoRequestDialog";
 
 
 const PLAN_DISPLAY: Record<string, { name: string; icon: any; color: string; price: string }> = {
@@ -191,9 +192,13 @@ const MinhaAssinatura = () => {
              <Card className="p-6 rounded-3xl border-dashed">
                 <h4 className="font-bold mb-4">Precisa de ajuda?</h4>
                 <p className="text-xs text-muted-foreground mb-4">Dúvidas sobre faturamento ou limites? Nosso time está à disposição.</p>
-                <Button variant="outline" className="w-full text-xs rounded-xl" asChild>
-                  <a href="https://wa.me/5500000000000" target="_blank" rel="noopener noreferrer">Falar com Suporte</a>
-                </Button>
+                 <DemoRequestDialog
+                   source="minha_assinatura_suporte"
+                   defaultMessage="Preciso de ajuda com minha assinatura/limites do plano."
+                   trigger={
+                     <Button variant="outline" className="w-full text-xs rounded-xl">Falar com Suporte</Button>
+                   }
+                 />
              </Card>
           </div>
         </div>

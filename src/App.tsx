@@ -230,6 +230,7 @@ const App = () => (
           </Routes>
           </Suspense>
           <SupportAIAgent />
+          </ImpersonationProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

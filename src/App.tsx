@@ -30,6 +30,7 @@ const Planos = lazy(() => import("./pages/Planos.tsx"));
 const GestaoCupons = lazy(() => import("./pages/GestaoCupons.tsx"));
 const GestaoEmpresas = lazy(() => import("./pages/GestaoEmpresas.tsx"));
 const GestaoAnalisesIA = lazy(() => import("./pages/GestaoAnalisesIA.tsx"));
+const Contato = lazy(() => import("./pages/Contato.tsx"));
 import SupportAIAgent from "./components/SupportAIAgent";
 
 const RouteFallback = () => (
@@ -64,6 +65,7 @@ const App = () => (
             <Route path="/sobre" element={<ErrorBoundary fallbackTitle="Erro ao carregar página"><Sobre /></ErrorBoundary>} />
             <Route path="/aceitar-convite" element={<ErrorBoundary fallbackTitle="Erro ao carregar convite"><AceitarConvite /></ErrorBoundary>} />
             <Route path="/planos" element={<ErrorBoundary fallbackTitle="Erro ao carregar planos"><Planos /></ErrorBoundary>} />
+            <Route path="/contato" element={<ErrorBoundary fallbackTitle="Erro ao carregar Contato"><Contato /></ErrorBoundary>} />
             <Route
               path="/cadastro-empresa"
               element={

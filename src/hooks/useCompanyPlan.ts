@@ -85,7 +85,7 @@ export const useCompanyPlan = () => {
           status: subscription.status,
           is_trial: subscription.is_trial,
           trial_ends_at: subscription.trial_ends_at,
-          expires_at: subscription.current_period_end,
+          current_period_end: subscription.current_period_end,
           billing_cycle: subscription.billing_cycle || 'monthly',
         };
       } else {

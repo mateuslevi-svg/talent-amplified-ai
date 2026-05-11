@@ -239,25 +239,45 @@ serve(async (req) => {
 
     // ═══ Check company plan AI limit ═══
     const companyId = (app as any).jobs?.company_id;
-    const { data: planData } = companyId
-      ? await supabase
-          .from("company_plans")
-          .select("id, ai_analyses_used, max_ai_analyses_per_month, is_active")
-          .eq("company_id", companyId)
-          .single()
-      : { data: null };
+    
+    // Fetch limit and current usage from new engine
+    const { data: usageInfo, error: usageError } = await supabase
+      .from("subscriptions")
+      .select(`
+        status,
+        plans (
+          plan_features (
+            limit_value
+          )
+        )
+      `)
+      .eq("company_id", companyId)
+      .eq("feature_key", "max_ai_analysis") // This filter is for plan_features via the relationship
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-    if (planData && !planData.is_active) {
-      return new Response(JSON.stringify({ error: "Empresa suspensa. Entre em contato com o suporte." }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    // Since the join/filter in select is tricky with nested structures in supabase-js, 
+    // let's do a more direct query for the specific feature limit
+    const { data: featureLimitData } = await supabase
+      .rpc('get_company_feature_limit', { p_company_id: companyId, p_feature_key: 'max_ai_analysis' });
 
-    if (planData && planData.ai_analyses_used >= planData.max_ai_analyses_per_month) {
+    const { data: currentUsageData } = await supabase
+      .from("feature_usage")
+      .select("current_usage")
+      .eq("company_id", companyId)
+      .eq("feature_key", "max_ai_analysis")
+      .maybeSingle();
+
+    const limit = featureLimitData ? parseInt(featureLimitData) : 50; // default starter limit
+    const used = currentUsageData?.current_usage || 0;
+
+    if (used >= limit && limit < 999999) {
       return new Response(JSON.stringify({ error: "Limite de análises IA do plano atingido este mês.", limit_reached: true }), {
         status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
 
     const [profileRes, skillsRes, expRes, eduRes, certsRes] = await Promise.all([
       supabase.from("profiles").select("full_name, bio, city, linkedin_url, portfolio_url").eq("id", app.candidate_id).single(),

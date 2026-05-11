@@ -546,12 +546,23 @@ Retorne análise via tool calling.`;
     }
 
     // Increment AI usage counter
-    if (planData?.id) {
+    if (companyId) {
+      await supabase.rpc('increment_feature_usage', { 
+        company_id: companyId, 
+        feature_key: 'max_ai_analysis',
+        increment_val: 1
+      });
+      
+      // Also update legacy company_plans for backward compatibility
       await supabase
         .from("company_plans")
-        .update({ ai_analyses_used: (planData.ai_analyses_used || 0) + 1, updated_at: new Date().toISOString() })
-        .eq("id", planData.id);
+        .update({ 
+          ai_analyses_used: (used + 1), 
+          updated_at: new Date().toISOString() 
+        })
+        .eq("company_id", companyId);
     }
+
 
     return new Response(JSON.stringify({ success: true, analysis: fullAnalysis }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

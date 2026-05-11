@@ -31,6 +31,7 @@ const GestaoCupons = lazy(() => import("./pages/GestaoCupons.tsx"));
 const GestaoEmpresas = lazy(() => import("./pages/GestaoEmpresas.tsx"));
 const GestaoAnalisesIA = lazy(() => import("./pages/GestaoAnalisesIA.tsx"));
 const Contato = lazy(() => import("./pages/Contato.tsx"));
+const CRMLeads = lazy(() => import("./pages/CRMLeads.tsx"));
 import SupportAIAgent from "./components/SupportAIAgent";
 
 const RouteFallback = () => (

@@ -625,7 +625,7 @@ const GestaoVagas = () => {
             <div className="text-sm">
               {jobLimitReached && (
                 <p className="text-amber-800 dark:text-amber-200">
-                  <strong>Limite de vagas atingido:</strong> {activeJobsCount}/{plan.max_jobs} vagas ativas (plano {plan.plan_name}).
+                  <strong>Limite de vagas atingido:</strong> {activeJobsCount}/{plan.max_jobs >= 9999 ? "∞" : plan.max_jobs} vagas ativas (plano {plan.plan_name}).
                 </p>
               )}
               {aiLimitReached && (

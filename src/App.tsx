@@ -27,6 +27,7 @@ import GestaoCupons from "./pages/GestaoCupons.tsx";
 import GestaoEmpresas from "./pages/GestaoEmpresas.tsx";
 import GestaoAnalisesIA from "./pages/GestaoAnalisesIA.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import SupportAIAgent from "./components/SupportAIAgent";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -200,6 +201,7 @@ const App = () => (
 
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <SupportAIAgent />
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

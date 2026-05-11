@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyJobs, useJobApplicationCounts, useJobHiredCounts } from "@/hooks/useJobs";
 import { useCompanyPlan } from "@/hooks/useCompanyPlan";
+import { useCompanyId } from "@/hooks/useCompanyId";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

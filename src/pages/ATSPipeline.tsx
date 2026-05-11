@@ -1197,7 +1197,7 @@ const ATSPipeline = () => {
                                   </div>
                                   <div>
                                     <p className="text-[10px] uppercase text-muted-foreground">Empreendedor</p>
-                                    <p className="font-medium text-foreground">{analysis.parsed_candidate.has_entrepreneurial_exp ? "Sim ✓" : "Não"}</p>
+                                    <p className="font-medium text-foreground">{analysis.parsed_candidate.has_entrepreneurial_exp ? "Sim" : "Não"}</p>
                                   </div>
                                 </div>
                                 {analysis.parsed_candidate.detected_skills?.length > 0 && (

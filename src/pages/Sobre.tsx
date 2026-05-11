@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import PortalHeader from "@/components/portal/PortalHeader";
 import PortalFooter from "@/components/portal/PortalFooter";
+import SEO from "@/components/SEO";
+
 
 const values = [
   {
@@ -58,7 +60,12 @@ const Sobre = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <SEO 
+        title="Sobre Nós" 
+        description="A Amplify Talentos conecta profissionais qualificados a empresas que valorizam o potencial humano." 
+      />
       <PortalHeader />
+
 
       <main>
         {/* Hero */}

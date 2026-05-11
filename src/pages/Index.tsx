@@ -13,6 +13,8 @@ import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles, ChevronLeft,
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import SEO from "@/components/SEO";
+
 
 import areaOperacoes from "@/assets/area-operacoes.jpg";
 import areaLogistica from "@/assets/area-logistica.jpg";
@@ -205,7 +207,24 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <SEO 
+        description="Automatize recrutamento e seleção com IA. Pipeline ATS, score inteligente, banco de talentos e avaliações automáticas em uma plataforma moderna."
+        schema={{
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          "name": "Amplify Talentos",
+          "operatingSystem": "Web",
+          "applicationCategory": "BusinessApplication",
+          "description": "Plataforma inteligente de recrutamento e seleção com IA.",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "BRL"
+          }
+        }}
+      />
       <PortalHeader />
+
       
       {!companyByToken && !companyFilter && (
         <HeroSection

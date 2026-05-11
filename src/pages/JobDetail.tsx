@@ -10,6 +10,8 @@ import { supabase } from "@/integrations/supabase/client";
 import PortalHeader from "@/components/portal/PortalHeader";
 import PortalFooter from "@/components/portal/PortalFooter";
 import ApplicationModal from "@/components/portal/ApplicationModal";
+import SEO from "@/components/SEO";
+
 
 const JobDetail = () => {
   const { id } = useParams();
@@ -18,6 +20,12 @@ const JobDetail = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [applyOpen, setApplyOpen] = useState(false);
+
+  const cleanDescription = (html: string | null) => {
+    if (!html) return "";
+    return html.replace(/<[^>]*>?/gm, '').substring(0, 160).trim();
+  };
+
 
   // Check if user already applied
   const { data: hasApplied } = useQuery({
@@ -88,7 +96,35 @@ const JobDetail = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      {job && (
+        <SEO 
+          title={`${job.title} em ${job.companies?.name || "Amplify Talentos"}`}
+          description={cleanDescription(job.description) || `Candidate-se para a vaga de ${job.title} no Amplify Talentos. Veja os requisitos e envie seu currículo.`}
+          ogType="job_posting"
+          schema={{
+            "@context": "https://schema.org/",
+            "@type": "JobPosting",
+            "title": job.title,
+            "description": cleanDescription(job.description),
+            "datePosted": job.published_at,
+            "hiringOrganization": {
+              "@type": "Organization",
+              "name": job.companies?.name || "Amplify Talentos",
+              "logo": job.companies?.logo_url
+            },
+            "jobLocation": {
+              "@type": "Place",
+              "address": {
+                "@type": "PostalAddress",
+                "addressLocality": job.location || "Brasil"
+              }
+            }
+          }}
+        />
+      )}
+
       <PortalHeader />
+
 
       <main className="container max-w-3xl py-8">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>

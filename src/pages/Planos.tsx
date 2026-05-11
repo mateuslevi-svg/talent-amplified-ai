@@ -21,6 +21,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 import PortalFooter from "@/components/portal/PortalFooter";
+import SEO from "@/components/SEO";
+
 import {
   Accordion,
   AccordionContent,
@@ -195,7 +197,12 @@ const Planos = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <SEO 
+        title="Planos" 
+        description="Conheça os planos do Amplify Talentos e transforme seu recrutamento com IA, automações e pipeline ATS inteligente." 
+      />
       <PortalHeader />
+
 
       {/* ─── HERO ─── */}
       <section className="relative overflow-hidden bg-slate-950 px-4 pt-20 pb-32 md:pt-32 md:pb-48">

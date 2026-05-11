@@ -3,27 +3,31 @@ import { useSearchParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   CreditCard, CheckCircle2, AlertTriangle, Loader2, ArrowRight,
-  Shield, Zap, Crown, RefreshCw, ExternalLink, BarChart3
+  Shield, Zap, Crown, RefreshCw, ExternalLink, BarChart3, Sparkles
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth, STRIPE_PLANS, type PlanCode } from "@/contexts/AuthContext";
+import { useAuth, type PlanCode } from "@/contexts/AuthContext";
 import PortalHeader from "@/components/portal/PortalHeader";
 import { Progress } from "@/components/ui/progress";
+import { useCompanyPlan } from "@/hooks/useCompanyPlan";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
-const PLAN_DISPLAY: Record<PlanCode, { name: string; icon: typeof Shield; color: string }> = {
-  starter: { name: "Starter", icon: Shield, color: "text-muted-foreground" },
-  growth: { name: "Growth", icon: Zap, color: "text-primary" },
-  enterprise: { name: "Enterprise", icon: Crown, color: "text-amber-500" },
+
+const PLAN_DISPLAY: Record<string, { name: string; icon: any; color: string; price: string }> = {
+  starter: { name: "Starter", icon: Shield, color: "text-slate-500", price: "R$ 147" },
+  growth: { name: "Growth", icon: Sparkles, color: "text-primary", price: "R$ 497" },
+  enterprise: { name: "Enterprise", icon: Crown, color: "text-orange-500", price: "R$ 1.497" },
 };
 
 const MinhaAssinatura = () => {
-  const { subscription, checkSubscription, isAdmin, isEmpresa } = useAuth();
+  const { subscription, checkSubscription, isEmpresa } = useAuth();
+  const { data: fullPlan, isLoading: planLoading } = useCompanyPlan();
   const [searchParams] = useSearchParams();
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
   const [portalLoading, setPortalLoading] = useState(false);
 
-  // Handle checkout return
   useEffect(() => {
     const checkout = searchParams.get("checkout");
     if (checkout === "success") {
@@ -41,7 +45,7 @@ const MinhaAssinatura = () => {
         body: { priceId },
       });
       if (error) throw error;
-      if (data?.url) window.open(data.url, '_blank');
+      if (data?.url) window.location.href = data.url;
     } catch (err: any) {
       toast.error("Erro ao iniciar checkout: " + (err.message || "Tente novamente"));
     } finally {
@@ -54,7 +58,7 @@ const MinhaAssinatura = () => {
     try {
       const { data, error } = await supabase.functions.invoke('customer-portal');
       if (error) throw error;
-      if (data?.url) window.open(data.url, '_blank');
+      if (data?.url) window.location.href = data.url;
     } catch (err: any) {
       toast.error(err.message || "Erro ao abrir portal de assinatura");
     } finally {
@@ -62,327 +66,145 @@ const MinhaAssinatura = () => {
     }
   };
 
-  const plan = PLAN_DISPLAY[subscription.plan] || PLAN_DISPLAY.starter;
-  const PlanIcon = plan.icon;
+  const planSlug = fullPlan?.slug || 'starter';
+  const planInfo = PLAN_DISPLAY[planSlug] || PLAN_DISPLAY.starter;
+  const PlanIcon = planInfo.icon;
   const isDelinquent = ['past_due', 'unpaid', 'incomplete'].includes(subscription.subscription_status);
-  const isCanceled = subscription.subscription_status === 'canceled';
   const isTrialing = subscription.subscription_status === 'trialing';
-  const trialDaysLeft = subscription.trial_ends_at
-    ? Math.max(0, Math.ceil((new Date(subscription.trial_ends_at).getTime() - Date.now()) / 86400000))
-    : 0;
 
   return (
     <div className="min-h-screen bg-background">
       <PortalHeader />
-      <main className="container max-w-4xl py-8">
+      <main className="container max-w-5xl py-8">
         <div className="mb-8">
-          <h1 className="font-heading text-2xl font-bold text-foreground">Minha Assinatura</h1>
-          <p className="text-sm text-muted-foreground">Gerencie seu plano, limites e cobrança</p>
+          <h1 className="font-heading text-3xl font-bold text-foreground tracking-tight">Faturamento e Assinatura</h1>
+          <p className="text-muted-foreground">Gerencie o plano da sua empresa e histórico de pagamentos.</p>
         </div>
 
-        {/* Trial Banner */}
-        {isTrialing && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-6 rounded-xl border border-primary/30 bg-primary/5 p-4"
-          >
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                <Zap className="h-5 w-5 text-primary" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-foreground">
-                  Período de teste gratuito — {trialDaysLeft} {trialDaysLeft === 1 ? 'dia restante' : 'dias restantes'}
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Você está usando o plano Growth gratuitamente. Ao final do trial, sua conta será rebaixada para o plano Starter.
-                  Assine para manter todos os recursos.
-                </p>
-                {subscription.trial_ends_at && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Trial expira em: {new Date(subscription.trial_ends_at).toLocaleDateString('pt-BR')}
-                  </p>
-                )}
-                <Link
-                  to="/planos"
-                  className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-                >
-                  <CreditCard className="h-3 w-3" />
-                  Escolher plano e assinar
-                </Link>
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {/* Delinquent Banner */}
-        {isDelinquent && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-6 rounded-xl border border-destructive/30 bg-destructive/5 p-4"
-          >
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
-              <div>
-                <p className="font-semibold text-destructive">Pendência na assinatura</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Seu plano está com pagamento pendente. Regularize para continuar usando todos os recursos.
-                </p>
-                <button
-                  onClick={handlePortal}
-                  disabled={portalLoading}
-                  className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-destructive px-4 text-xs font-semibold text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50"
-                >
-                  {portalLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <CreditCard className="h-3 w-3" />}
-                  Regularizar agora
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {/* Upgrade CTA — Starter / Growth */}
-        {(subscription.plan === "starter" || subscription.plan === "growth") &&
-          subscription.subscription_active &&
-          !isTrialing && (
+        <div className="grid gap-8 lg:grid-cols-3">
+          <div className="lg:col-span-2 space-y-6">
+            {/* Current Plan Summary */}
             <motion.div
-              initial={{ opacity: 0, y: -10 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mb-6 overflow-hidden rounded-xl border border-primary/30 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-5 shadow-sm"
+              className="rounded-3xl border border-border bg-card p-8 shadow-sm"
             >
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15">
-                    {subscription.plan === "starter" ? (
-                      <Zap className="h-5 w-5 text-primary" />
-                    ) : (
-                      <Crown className="h-5 w-5 text-amber-500" />
-                    )}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                <div className="flex items-center gap-4">
+                  <div className={`flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-50 dark:bg-slate-900 ${planInfo.color}`}>
+                    <PlanIcon className="h-8 w-8" />
                   </div>
                   <div>
-                    <p className="font-heading text-base font-bold text-foreground">
-                      {subscription.plan === "starter"
-                        ? "Desbloqueie mais vagas, usuários e IA com o Growth"
-                        : "Leve sua operação ao próximo nível com o Enterprise"}
-                    </p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {subscription.plan === "starter"
-                        ? "Pipeline completo, score inteligente e suporte prioritário."
-                        : "Vagas ilimitadas, IA avançada, dashboard executivo e suporte dedicado."}
-                    </p>
+                    <h2 className="font-heading text-2xl font-bold">Plano {planInfo.name}</h2>
+                    <div className="mt-1 flex items-center gap-2">
+                       <Badge variant={subscription.subscription_active ? "default" : "secondary"}>
+                         {subscription.subscription_active ? "Assinatura Ativa" : "Inativo"}
+                       </Badge>
+                       {fullPlan?.subscription?.billing_cycle && (
+                         <span className="text-xs text-muted-foreground uppercase font-bold tracking-wider">
+                           Cobrança {fullPlan.subscription.billing_cycle === 'yearly' ? 'Anual' : 'Mensal'}
+                         </span>
+                       )}
+                    </div>
                   </div>
                 </div>
-                <Link
-                  to="/planos"
-                  className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-6 text-sm font-bold text-primary-foreground shadow-md transition-all hover:bg-primary/90 hover:shadow-lg hover:-translate-y-0.5"
-                >
-                  Fazer upgrade
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-            </motion.div>
-          )}
-
-        {/* Current Plan Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-6 rounded-xl border border-border bg-card p-6 shadow-sm"
-        >
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className={`flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10`}>
-                <PlanIcon className={`h-6 w-6 ${plan.color}`} />
-              </div>
-              <div>
-                <h2 className="font-heading text-lg font-bold text-foreground">Plano {plan.name}</h2>
-                <div className="mt-0.5 flex items-center gap-2">
-                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
-                    isTrialing
-                      ? "bg-primary/10 text-primary"
-                      : subscription.subscription_active
-                        ? "bg-emerald-100 text-emerald-700"
-                        : isDelinquent
-                          ? "bg-destructive/10 text-destructive"
-                          : isCanceled
-                            ? "bg-amber-100 text-amber-700"
-                            : "bg-secondary text-muted-foreground"
-                  }`}>
-                    {isTrialing ? `Trial • ${trialDaysLeft}d` : subscription.subscription_active ? "Ativo" : isDelinquent ? "Pendente" : isCanceled ? "Cancelado" : "Inativo"}
-                  </span>
-                  {subscription.canceled_at && (
-                    <span className="text-xs text-muted-foreground">
-                      Cancelado em {new Date(subscription.canceled_at).toLocaleDateString("pt-BR")}
-                    </span>
-                  )}
+                
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => checkSubscription()} disabled={subscription.loading}>
+                    <RefreshCw className={`h-4 w-4 ${subscription.loading ? "animate-spin" : ""}`} />
+                  </Button>
+                  <Button variant="default" size="sm" onClick={handlePortal} disabled={portalLoading}>
+                    {portalLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ExternalLink className="h-4 w-4 mr-2" />}
+                    Configurações Stripe
+                  </Button>
                 </div>
               </div>
-            </div>
 
-            <div className="flex gap-2">
-              <button
-                onClick={() => checkSubscription()}
-                disabled={subscription.loading}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-secondary"
-                title="Atualizar status"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${subscription.loading ? "animate-spin" : ""}`} />
-              </button>
-              {subscription.subscribed && (
-                <button
-                  onClick={handlePortal}
-                  disabled={portalLoading}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium hover:bg-secondary disabled:opacity-50"
-                >
-                  {portalLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <ExternalLink className="h-3 w-3" />}
-                  Gerenciar no Stripe
-                </button>
+              {fullPlan?.subscription?.expires_at && (
+                <div className="mt-8 pt-6 border-t border-border flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Próxima renovação em:</span>
+                  <span className="font-bold">{new Date(fullPlan.subscription.expires_at).toLocaleDateString("pt-BR")}</span>
+                </div>
               )}
-            </div>
-          </div>
+            </motion.div>
 
-          {/* Period info */}
-          {subscription.current_period_end && (
-            <div className="mt-4 rounded-lg bg-secondary/50 p-3">
-              <p className="text-xs text-muted-foreground">
-                Próxima cobrança: <span className="font-semibold text-foreground">{new Date(subscription.current_period_end).toLocaleDateString("pt-BR")}</span>
-              </p>
-            </div>
-          )}
-        </motion.div>
-
-        {/* Usage / Limits */}
-        {subscription.limits && (
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="mb-6 rounded-xl border border-border bg-card p-6 shadow-sm"
-          >
-            <div className="mb-4 flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-primary" />
-              <h3 className="font-heading text-sm font-semibold text-foreground">Consumo do Plano</h3>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <p className="text-xs text-muted-foreground">Vagas ativas</p>
-                <p className="mt-1 font-heading text-lg font-bold text-foreground">
-                  — / {subscription.limits.max_jobs >= 9999 ? "∞" : subscription.limits.max_jobs}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Candidatos por vaga</p>
-                <p className="mt-1 font-heading text-lg font-bold text-foreground">
-                  — / {subscription.limits.max_candidates_per_job >= 9999 ? "∞" : subscription.limits.max_candidates_per_job}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Análises de IA (mês)</p>
-                <p className="mt-1 font-heading text-lg font-bold text-foreground">
-                  {subscription.limits.ai_used} / {subscription.limits.max_ai >= 9999 ? "∞" : subscription.limits.max_ai}
-                </p>
-                {subscription.limits.max_ai < 9999 && (
-                  <Progress
-                    value={(subscription.limits.ai_used / subscription.limits.max_ai) * 100}
-                    className="mt-2 h-1.5"
-                  />
-                )}
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {/* Plan comparison / Upgrade */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="rounded-xl border border-border bg-card p-6 shadow-sm"
-        >
-          <h3 className="mb-6 font-heading text-base font-semibold text-foreground">
-            {subscription.plan === 'starter' ? 'Faça upgrade para desbloquear mais recursos' : 'Comparação de planos'}
-          </h3>
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            {[
-              {
-                code: "starter" as PlanCode,
-                name: "Starter",
-                price: "R$ 197",
-                features: STRIPE_PLANS.starter.features as unknown as string[],
-                priceId: STRIPE_PLANS.starter.price_id as string | null,
-              },
-              {
-                code: "growth" as PlanCode,
-                name: "Growth",
-                price: "R$ 297",
-                features: STRIPE_PLANS.growth.features as unknown as string[],
-                priceId: STRIPE_PLANS.growth.price_id as string | null,
-              },
-              {
-                code: "enterprise" as PlanCode,
-                name: "Enterprise",
-                price: "Sob consulta",
-                features: STRIPE_PLANS.enterprise.features as unknown as string[],
-                priceId: STRIPE_PLANS.enterprise.price_id as string | null,
-              },
-            ].map((p) => {
-              const isCurrent = subscription.plan === p.code;
-              const isUpgrade = !isCurrent && (
-                (subscription.plan === 'starter') ||
-                (subscription.plan === 'growth' && p.code === 'enterprise')
-              );
-
-              return (
-                <div
-                  key={p.code}
-                  className={`rounded-xl border p-4 ${
-                    isCurrent ? "border-primary ring-2 ring-primary/20" : "border-border"
-                  }`}
-                >
-                  {isCurrent && (
-                    <span className="mb-2 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                      Plano atual
-                    </span>
-                  )}
-                  <h4 className="font-heading text-sm font-bold text-foreground">{p.name}</h4>
-                  <p className="mt-1 font-heading text-xl font-extrabold text-foreground">
-                    {p.price}<span className="text-xs font-normal text-muted-foreground">/mês</span>
-                  </p>
-                  <ul className="mt-3 space-y-1.5">
-                    {p.features.map((f) => (
-                      <li key={f} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <CheckCircle2 className="h-3 w-3 shrink-0 text-primary" />
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                  {isUpgrade && p.priceId && (
-                    <button
-                      onClick={() => handleCheckout(p.priceId!)}
-                      disabled={checkoutLoading === p.priceId}
-                      className="mt-4 flex h-8 w-full items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                    >
-                      {checkoutLoading === p.priceId ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <>
-                          Fazer upgrade <ArrowRight className="ml-1 h-3 w-3" />
-                        </>
-                      )}
-                    </button>
-                  )}
+            {/* Feature Usage */}
+            <div className="grid gap-6 sm:grid-cols-2">
+              <Card className="p-6 rounded-3xl">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="p-2 rounded-xl bg-primary/10 text-primary">
+                    <Zap className="h-5 w-5" />
+                  </div>
+                  <h3 className="font-bold">Uso de IA</h3>
                 </div>
-              );
-            })}
+                <div className="space-y-4">
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-3xl font-black">{fullPlan?.ai_analyses_used || 0}</span>
+                    <span className="text-sm text-muted-foreground">de {fullPlan?.max_ai_analyses_per_month >= 9999 ? "∞" : fullPlan?.max_ai_analyses_per_month} créditos</span>
+                  </div>
+                  <Progress value={((fullPlan?.ai_analyses_used || 0) / (fullPlan?.max_ai_analyses_per_month || 1)) * 100} className="h-2" />
+                  <p className="text-xs text-muted-foreground">Créditos de análise IA renovam mensalmente.</p>
+                </div>
+              </Card>
+
+              <Card className="p-6 rounded-3xl">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="p-2 rounded-xl bg-orange-500/10 text-orange-500">
+                    <BarChart3 className="h-5 w-5" />
+                  </div>
+                  <h3 className="font-bold">Vagas Ativas</h3>
+                </div>
+                <div className="space-y-4">
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-3xl font-black">—</span>
+                    <span className="text-sm text-muted-foreground">de {fullPlan?.max_jobs >= 9999 ? "∞" : fullPlan?.max_jobs} vagas</span>
+                  </div>
+                  <Progress value={0} className="h-2" />
+                  <p className="text-xs text-muted-foreground">Vagas publicadas simultaneamente.</p>
+                </div>
+              </Card>
+            </div>
           </div>
-        </motion.div>
+
+          {/* Upgrade Anchor Card */}
+          <div className="space-y-6">
+             {planSlug !== 'enterprise' && (
+               <motion.div
+                 initial={{ opacity: 0, x: 20 }}
+                 animate={{ opacity: 1, x: 0 }}
+                 className="rounded-3xl bg-slate-900 p-8 text-white shadow-2xl"
+               >
+                 <Sparkles className="h-8 w-8 text-orange-400 mb-6" />
+                 <h3 className="text-2xl font-bold mb-4">Upgrade para {planSlug === 'starter' ? 'Growth' : 'Enterprise'}</h3>
+                 <p className="text-slate-400 text-sm mb-8 leading-relaxed">
+                   {planSlug === 'starter' 
+                    ? "Libere pipelines personalizados, 500 créditos de IA e automação completa de etapas." 
+                    : "Obtenha escala ilimitada, IA Enterprise e suporte dedicado para sua operação."}
+                 </p>
+                 <Button asChild className="w-full h-12 bg-primary text-primary-foreground font-bold rounded-2xl hover:scale-[1.02] transition-transform">
+                   <Link to="/planos">Ver Novos Planos</Link>
+                 </Button>
+               </motion.div>
+             )}
+
+             <Card className="p-6 rounded-3xl border-dashed">
+                <h4 className="font-bold mb-4">Precisa de ajuda?</h4>
+                <p className="text-xs text-muted-foreground mb-4">Dúvidas sobre faturamento ou limites? Nosso time está à disposição.</p>
+                <Button variant="outline" className="w-full text-xs rounded-xl" asChild>
+                  <a href="https://wa.me/5500000000000" target="_blank" rel="noopener noreferrer">Falar com Suporte</a>
+                </Button>
+             </Card>
+          </div>
+        </div>
       </main>
     </div>
   );
 };
+
+const Card = ({ children, className = "" }: { children: React.ReactNode, className?: string }) => (
+  <div className={`bg-card border border-border shadow-sm ${className}`}>
+    {children}
+  </div>
+);
 
 export default MinhaAssinatura;

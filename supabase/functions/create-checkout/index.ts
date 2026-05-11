@@ -48,8 +48,9 @@ serve(async (req) => {
     const companyId = profile.company_id;
     log("Company found", { companyId });
 
-    const { priceId, couponCode } = await req.json();
+    const { priceId, couponCode, billingCycle } = await req.json();
     if (!priceId) throw new Error("priceId is required");
+
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
 

@@ -625,12 +625,12 @@ const GestaoVagas = () => {
             <div className="text-sm">
               {jobLimitReached && (
                 <p className="text-amber-800 dark:text-amber-200">
-                  <strong>Limite de vagas atingido:</strong> {activeJobsCount}/{plan.max_jobs} vagas ativas (plano {plan.plan_name}).
+                  <strong>Limite de vagas atingido:</strong> {activeJobsCount}/{plan.max_jobs >= 9999 ? "∞" : plan.max_jobs} vagas ativas (plano {plan.plan_name}).
                 </p>
               )}
               {aiLimitReached && (
                 <p className="text-amber-800 dark:text-amber-200">
-                  <strong>Limite de análises IA atingido:</strong> {plan.ai_analyses_used}/{plan.max_ai_analyses_per_month} este mês.
+                  <strong>Limite de análises IA atingido:</strong> {plan.ai_analyses_used}/{plan.max_ai_analyses_per_month >= 9999 ? "∞" : plan.max_ai_analyses_per_month} este mês.
                 </p>
               )}
             </div>
@@ -639,9 +639,10 @@ const GestaoVagas = () => {
 
         {plan && !jobLimitReached && !aiLimitReached && (
           <div className="mb-5 flex items-center gap-4 text-xs text-muted-foreground">
-            <span>Vagas ativas: {activeJobsCount}/{plan.max_jobs}</span>
+            <span>Vagas ativas: {activeJobsCount}/{plan.max_jobs >= 9999 ? "∞" : plan.max_jobs}</span>
             <span>·</span>
-            <span>Análises IA: {plan.ai_analyses_used}/{plan.max_ai_analyses_per_month}</span>
+            <span>Análises IA: {plan.ai_analyses_used}/{plan.max_ai_analyses_per_month >= 9999 ? "∞" : plan.max_ai_analyses_per_month}</span>
+
             <span>·</span>
             <span className="capitalize">Plano {plan.plan_name}</span>
           </div>

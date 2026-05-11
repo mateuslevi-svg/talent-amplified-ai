@@ -75,24 +75,25 @@ export const STRIPE_PLANS = {
     price_id: "price_1THGSRCXR5sNBWQDgEZLjwSw",
     product_id: "prod_UFm0X9tBgCZSx6",
     name: "Starter",
-    price: 197,
-    features: ["Até 3 vagas ativas", "Até 2 usuários", "Cadastro de candidatos", "Pipeline básico"],
+    price: 147,
+    features: ["Até 3 vagas ativas", "Até 2 usuários", "Score simples de candidatos", "50 análises IA/mês"],
   },
   growth: {
     price_id: "price_1THGSnCXR5sNBWQDczSp2EWJ",
     product_id: "prod_UFm0kHXxcxZOtD",
     name: "Growth",
-    price: 297,
-    features: ["Até 10 vagas ativas", "Até 5 usuários", "Pipeline completo", "Score de candidatos", "Análise inteligente", "Suporte prioritário"],
+    price: 497,
+    features: ["Até 10 vagas ativas", "Até 5 usuários", "Pipeline personalizável", "500 análises IA/mês", "Automação completa"],
   },
   enterprise: {
     price_id: null,
     product_id: null,
     name: "Enterprise",
-    price: null,
-    features: ["Vagas ampliadas ou ilimitadas", "Usuários ampliados", "IA avançada", "Dashboard executivo", "Suporte dedicado"],
+    price: 1497,
+    features: ["Vagas e usuários ilimitados", "IA Enterprise avançada", "Analytics executivo", "Suporte dedicado", "SLA Premium"],
   },
 } as const;
+
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [session, setSession] = useState<Session | null>(null);

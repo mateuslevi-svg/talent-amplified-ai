@@ -176,10 +176,11 @@ const CadastroEmpresa = () => {
 
               <div className="rounded-lg border border-primary/20 bg-primary/5 p-3">
                 <p className="text-xs text-muted-foreground">
-                  <strong className="text-foreground">Plano Gratuito:</strong> Inclui até 3 vagas ativas,
-                  50 candidatos por vaga e 10 análises de IA por mês. Você pode fazer upgrade a qualquer momento.
+                  <strong className="text-foreground">Plano Starter Incluso:</strong> Comece com até 3 vagas ativas,
+                  2 usuários e 50 análises de IA por mês. Sem custos iniciais para organizar seu recrutamento.
                 </p>
               </div>
+
 
               <Button type="submit" className="w-full" disabled={loading} size="lg">
                 {loading ? (

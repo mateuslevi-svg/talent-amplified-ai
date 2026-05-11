@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 
-const PLAN_LABELS: Record<string, string> = { free: "Gratuito", pro: "Pro", enterprise: "Enterprise" };
+const PLAN_LABELS: Record<string, string> = { starter: "Starter", growth: "Growth", enterprise: "Enterprise" };
 
 const ConfigEmpresa = () => {
   const { user, isEmpresa } = useAuth();
@@ -168,7 +168,7 @@ const ConfigEmpresa = () => {
                     Plano {PLAN_LABELS[plan.plan_name] || plan.plan_name}
                   </Badge>
                   <span className="text-xs text-muted-foreground">
-                    {plan.max_jobs} vagas · {plan.max_candidates_per_job} cand./vaga · {plan.ai_analyses_used}/{plan.max_ai_analyses_per_month} IA
+                    {plan.max_jobs >= 9999 ? "∞" : plan.max_jobs} vagas · {plan.ai_analyses_used}/{plan.max_ai_analyses_per_month >= 9999 ? "∞" : plan.max_ai_analyses_per_month} IA
                   </span>
                 </div>
               </CardContent>

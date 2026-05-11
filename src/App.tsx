@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -6,28 +7,36 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import ErrorBoundary from "@/components/ErrorBoundary";
+// Eager: landing page (LCP) and lightweight 404
 import Index from "./pages/Index.tsx";
-import JobDetail from "./pages/JobDetail.tsx";
-import DashboardRH from "./pages/DashboardRH.tsx";
-import Login from "./pages/Login.tsx";
-import MeuPerfil from "./pages/MeuPerfil.tsx";
-import ATSPipeline from "./pages/ATSPipeline.tsx";
-import GestaoVagas from "./pages/GestaoVagas.tsx";
-import GestaoUsuarios from "./pages/GestaoUsuarios.tsx";
-import Sobre from "./pages/Sobre.tsx";
-import CadastroEmpresa from "./pages/CadastroEmpresa.tsx";
-import GestaoPlanos from "./pages/GestaoPlanos.tsx";
-import ConfigEmpresa from "./pages/ConfigEmpresa.tsx";
-import ConvidarMembros from "./pages/ConvidarMembros.tsx";
-import AceitarConvite from "./pages/AceitarConvite.tsx";
-import OnboardingEmpresa from "./pages/OnboardingEmpresa.tsx";
-import MinhaAssinatura from "./pages/MinhaAssinatura.tsx";
-import Planos from "./pages/Planos.tsx";
-import GestaoCupons from "./pages/GestaoCupons.tsx";
-import GestaoEmpresas from "./pages/GestaoEmpresas.tsx";
-import GestaoAnalisesIA from "./pages/GestaoAnalisesIA.tsx";
 import NotFound from "./pages/NotFound.tsx";
+// Lazy: all other routes (code-split to reduce initial JS)
+const JobDetail = lazy(() => import("./pages/JobDetail.tsx"));
+const DashboardRH = lazy(() => import("./pages/DashboardRH.tsx"));
+const Login = lazy(() => import("./pages/Login.tsx"));
+const MeuPerfil = lazy(() => import("./pages/MeuPerfil.tsx"));
+const ATSPipeline = lazy(() => import("./pages/ATSPipeline.tsx"));
+const GestaoVagas = lazy(() => import("./pages/GestaoVagas.tsx"));
+const GestaoUsuarios = lazy(() => import("./pages/GestaoUsuarios.tsx"));
+const Sobre = lazy(() => import("./pages/Sobre.tsx"));
+const CadastroEmpresa = lazy(() => import("./pages/CadastroEmpresa.tsx"));
+const GestaoPlanos = lazy(() => import("./pages/GestaoPlanos.tsx"));
+const ConfigEmpresa = lazy(() => import("./pages/ConfigEmpresa.tsx"));
+const ConvidarMembros = lazy(() => import("./pages/ConvidarMembros.tsx"));
+const AceitarConvite = lazy(() => import("./pages/AceitarConvite.tsx"));
+const OnboardingEmpresa = lazy(() => import("./pages/OnboardingEmpresa.tsx"));
+const MinhaAssinatura = lazy(() => import("./pages/MinhaAssinatura.tsx"));
+const Planos = lazy(() => import("./pages/Planos.tsx"));
+const GestaoCupons = lazy(() => import("./pages/GestaoCupons.tsx"));
+const GestaoEmpresas = lazy(() => import("./pages/GestaoEmpresas.tsx"));
+const GestaoAnalisesIA = lazy(() => import("./pages/GestaoAnalisesIA.tsx"));
 import SupportAIAgent from "./components/SupportAIAgent";
+
+const RouteFallback = () => (
+  <div className="min-h-screen flex items-center justify-center">
+    <div className="h-8 w-8 rounded-full border-2 border-muted border-t-primary animate-spin" />
+  </div>
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -45,6 +54,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <Suspense fallback={<RouteFallback />}>
           <Routes>
             {/* Public routes */}
             <Route path="/" element={<ErrorBoundary fallbackTitle="Erro ao carregar portal"><Index /></ErrorBoundary>} />
@@ -201,6 +211,7 @@ const App = () => (
 
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
           <SupportAIAgent />
         </AuthProvider>
       </BrowserRouter>

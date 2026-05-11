@@ -10,6 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 import { Loader2, Building2 } from "lucide-react";
+import SEO from "@/components/SEO";
+
 
 const Login = () => {
   const navigate = useNavigate();

@@ -343,10 +343,11 @@ const Planos = () => {
                       </p>
                     )}
                     {isEnterprise && (
-                      <p className="mt-4 text-center text-[11px] font-medium text-orange-500/60">
-                        Estrutura enterprise para operações de recrutamento em escala.
+                      <p className="mt-4 text-center text-[11px] font-medium text-orange-500/60 leading-tight">
+                        * Preço base para até 50 usuários. Estrutura enterprise para operações de recrutamento em escala.
                       </p>
                     )}
+
                   </motion.div>
                 );
               })

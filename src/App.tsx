@@ -58,6 +58,8 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <ImpersonationProvider>
+          <ImpersonationBanner />
           <Suspense fallback={<RouteFallback />}>
           <Routes>
             {/* Public routes */}

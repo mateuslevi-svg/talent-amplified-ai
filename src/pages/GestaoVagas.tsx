@@ -60,6 +60,9 @@ const GestaoVagas = () => {
   const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
   const [deleteCandidateCount, setDeleteCandidateCount] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [upgradeFeature, setUpgradeFeature] = useState("");
+
   const [jobToPause, setJobToPause] = useState<Job | null>(null);
   const [pauseActiveCount, setPauseActiveCount] = useState<number | null>(null);
   const [pausing, setPausing] = useState(false);

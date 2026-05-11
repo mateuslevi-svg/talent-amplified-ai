@@ -403,7 +403,7 @@ const GestaoVagas = () => {
           .from("jobs")
           .insert({
             ...jobData,
-            company_id: profile.company_id,
+            company_id: companyId,
             created_by: user!.id,
             status: "rascunho",
           });

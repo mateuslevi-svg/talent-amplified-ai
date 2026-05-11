@@ -325,13 +325,9 @@ const ATSPipeline = () => {
     }
   };
 
-  // Combined score for sorting: 60% AI + 40% Assessment
+  // Unified score: prioritizing AI match score
   const getCombinedScore = (app: AppWithDetails): number => {
-    const ai = app.ai_score || 0;
-    const assess = app.assessment?.score_total || 0;
-    if (ai > 0 && assess > 0) return Math.round(ai * 0.6 + assess * 0.4);
-    if (assess > 0) return assess;
-    return ai;
+    return app.ai_score || 0;
   };
 
   const filtered = applications.filter((a) => {
@@ -372,16 +368,14 @@ const ATSPipeline = () => {
       const s = v === null || v === undefined ? "" : String(v);
       return `"${s.replace(/"/g, '""')}"`;
     };
-    const headers = ["Nome", "Email", "Vaga", "Score IA", "Score Avaliação", "Score Combinado", "Etapa atual", "Data da candidatura"];
+    const headers = ["Nome", "Email", "Vaga", "Score IA", "Data da candidatura", "Etapa atual"];
     const rows = filtered.map((a) => [
       a.candidate_name,
       a.candidate_email,
       a.job_title,
-      a.ai_score ?? "",
-      a.assessment?.score_total ?? "",
-      getCombinedScore(a) || "",
-      stageLabel(a.stage),
+      a.ai_score ?? "0",
       new Date(a.created_at).toLocaleDateString("pt-BR"),
+      stageLabel(a.stage),
     ]);
     const csv = [headers, ...rows].map((r) => r.map(escape).join(",")).join("\n");
     const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });

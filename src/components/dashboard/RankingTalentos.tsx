@@ -57,20 +57,10 @@ const RankingTalentos = () => {
 
       const results = apps.map((a: any) => {
         const aiScore = Number(a.ai_score) || 0;
-        const assessScore = assessmentMap[a.candidate_id] || 0;
-        let combinedScore: number;
-        if (aiScore > 0 && assessScore > 0) {
-          combinedScore = Math.round(aiScore * 0.6 + assessScore * 0.4);
-        } else if (assessScore > 0) {
-          combinedScore = assessScore;
-        } else {
-          combinedScore = aiScore;
-        }
         return {
           nome: profileMap[a.candidate_id] || "Candidato",
-          score: combinedScore,
+          score: aiScore,
           aiScore,
-          assessScore,
           vaga: jobMap[a.job_id] || "",
           habilidades: skillsMap[a.candidate_id] || [],
         };
@@ -120,11 +110,6 @@ const RankingTalentos = () => {
                 />
                 <span className="min-w-[2.5rem] text-right font-heading text-sm font-bold text-accent">
                   {candidato.score}%
-                  {candidato.aiScore > 0 && candidato.assessScore > 0 && (
-                    <span className="ml-1 text-[9px] font-normal text-muted-foreground">
-                      (IA:{candidato.aiScore} + Av:{candidato.assessScore})
-                    </span>
-                  )}
                 </span>
               </div>
             </motion.div>

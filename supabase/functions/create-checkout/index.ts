@@ -58,9 +58,10 @@ serve(async (req) => {
     if (planSlug) {
       const { data: planData } = await supabase
         .from("plans")
-        .select("stripe_price_id, price_monthly, price_yearly")
+        .select("stripe_price_id, stripe_product_id, price_monthly, price_yearly")
         .eq("slug", planSlug)
         .single();
+
       
       if (planData) {
         // In a production environment, you should fetch the price from Stripe by lookup_key

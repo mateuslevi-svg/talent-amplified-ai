@@ -90,7 +90,34 @@ const JobDetail = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      {job && (
+        <SEO 
+          title={`${job.title} em ${job.companies?.name || "Amplify Talentos"}`}
+          description={`Candidate-se para a vaga de ${job.title} no Amplify Talentos. Veja os requisitos e envie seu currículo.`}
+          ogType="job_posting"
+          schema={{
+            "@context": "https://schema.org/",
+            "@type": "JobPosting",
+            "title": job.title,
+            "description": job.description,
+            "datePosted": job.published_at,
+            "hiringOrganization": {
+              "@type": "Organization",
+              "name": job.companies?.name || "Amplify Talentos",
+              "logo": job.companies?.logo_url
+            },
+            "jobLocation": {
+              "@type": "Place",
+              "address": {
+                "@type": "PostalAddress",
+                "addressLocality": job.location || "Brasil"
+              }
+            }
+          }}
+        />
+      )}
       <PortalHeader />
+
 
       <main className="container max-w-3xl py-8">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>

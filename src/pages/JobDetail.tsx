@@ -10,6 +10,8 @@ import { supabase } from "@/integrations/supabase/client";
 import PortalHeader from "@/components/portal/PortalHeader";
 import PortalFooter from "@/components/portal/PortalFooter";
 import ApplicationModal from "@/components/portal/ApplicationModal";
+import SEO from "@/components/SEO";
+
 
 const JobDetail = () => {
   const { id } = useParams();

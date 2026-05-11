@@ -23,13 +23,26 @@ serve(async (req) => {
     // Plans
     const { data: plans } = await supabase.from('plans').select('*, plan_features(*)').eq('is_active', true)
     
+    // Fetch conversation history for context
+    const { data: history } = await supabase
+      .from('support_chat_logs')
+      .select('user_message, ai_response')
+      .eq('session_id', sessionId)
+      .order('created_at', { ascending: true })
+      .limit(10)
+
+    const chatHistory = (history || []).flatMap(h => [
+      { role: 'user', content: h.user_message },
+      { role: 'assistant', content: h.ai_response }
+    ])
+
     // Jobs (recent/public)
     const { data: jobs } = await supabase
       .from('jobs')
       .select('*, companies(name)')
       .eq('status', 'published')
       .order('created_at', { ascending: false })
-      .limit(5)
+      .limit(10)
 
     // Company specific context if logged in
     let companyContext = ""
@@ -81,6 +94,7 @@ Instructions:
         model: 'gpt-4o-mini',
         messages: [
           { role: 'system', content: systemPrompt },
+          ...chatHistory,
           { role: 'user', content: message }
         ],
         temperature: 0.7,

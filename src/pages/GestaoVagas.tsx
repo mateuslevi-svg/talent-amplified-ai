@@ -336,9 +336,11 @@ const GestaoVagas = () => {
 
   const openDuplicateDialog = (job: Job) => {
     if (jobLimitReached) {
-      toast.error(`Limite de ${plan?.max_jobs} vagas ativas atingido. Faça upgrade do seu plano.`);
+      setUpgradeFeature("Vagas Ativas");
+      setShowUpgradeModal(true);
       return;
     }
+
     setEditingJob(null); // Treat as new job
     setTitle(`${job.title} (cópia)`);
     setDescription(job.description || "");

@@ -13,13 +13,14 @@ const SEO = ({
   title,
   description,
   canonical,
-  ogImage = "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/9594db36-1a70-4ac8-ab35-eeafbe4e3575/id-preview-e93be8f1--671280d7-fb33-4bec-8aab-5e0871b493fc.lovable.app-1773849327091.png",
+  ogImage = "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/9594db36-1a70-4ac8-ab35-eeafbe4e3575/id-preview-6330ce1e--f649a212-6805-4c01-8b0b-6060c29f62c0.lovable.app-1741549424128.png",
   ogType = "website",
   schema,
 }: SEOProps) => {
   const siteName = "Amplify Talentos";
-  const fullTitle = title ? `${title} | ${siteName}` : `${siteName} | Plataforma de Recrutamento e Seleção com IA`;
-  const fullDescription = description || "Plataforma inteligente de recrutamento e seleção com IA. Gerencie vagas, candidatos, pipeline ATS e avaliações automáticas em um só lugar.";
+  const defaultTitle = `${siteName} | Plataforma de Recrutamento e Seleção com IA`;
+  const fullTitle = title ? `${title} | ${siteName}` : defaultTitle;
+  const fullDescription = description || "Automatize recrutamento e seleção com IA. Gerencie vagas, candidatos, pipeline ATS, avaliações inteligentes e processos seletivos em uma única plataforma.";
   const url = typeof window !== 'undefined' ? window.location.href : "https://amplifytalentos.com.br";
   const canonicalUrl = canonical || url;
 
@@ -46,7 +47,17 @@ const SEO = ({
       <meta name="twitter:image" content={ogImage} />
 
       {/* Structured Data */}
-      {schema && (
+      <script type="application/ld+json">
+        {JSON.stringify(schema || {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Amplify Talentos",
+          "url": "https://amplifytalentos.com.br",
+          "logo": "https://amplifytalentos.com.br/favicon.png",
+          "description": "Plataforma de Recrutamento e Seleção com Inteligência Artificial"
+        })}
+      </script>
+      {schema && schema["@type"] !== "Organization" && (
         <script type="application/ld+json">
           {JSON.stringify(schema)}
         </script>

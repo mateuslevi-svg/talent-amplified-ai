@@ -16,7 +16,7 @@ export interface CompanyPlan {
     status: string;
     is_trial: boolean;
     trial_ends_at: string | null;
-    expires_at: string | null;
+    current_period_end: string | null;
     billing_cycle: 'monthly' | 'yearly';
   } | null;
   usage: Record<string, number>;

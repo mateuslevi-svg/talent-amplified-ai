@@ -657,6 +657,7 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
               </ScrollArea>
             </TabsContent>
           </Tabs>
+          )}
 
           <DialogFooter className="mt-4">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>

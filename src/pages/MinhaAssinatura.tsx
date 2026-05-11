@@ -93,7 +93,7 @@ const MinhaAssinatura = () => {
               </div>
               <div className="flex-1">
                 <p className="font-semibold text-foreground">
-                  🎁 Período de teste gratuito — {trialDaysLeft} {trialDaysLeft === 1 ? 'dia restante' : 'dias restantes'}
+                  Período de teste gratuito — {trialDaysLeft} {trialDaysLeft === 1 ? 'dia restante' : 'dias restantes'}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Você está usando o plano Growth gratuitamente. Ao final do trial, sua conta será rebaixada para o plano Starter.

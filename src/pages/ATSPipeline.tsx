@@ -368,16 +368,14 @@ const ATSPipeline = () => {
       const s = v === null || v === undefined ? "" : String(v);
       return `"${s.replace(/"/g, '""')}"`;
     };
-    const headers = ["Nome", "Email", "Vaga", "Score IA", "Score Avaliação", "Score Combinado", "Etapa atual", "Data da candidatura"];
+    const headers = ["Nome", "Email", "Vaga", "Score IA", "Data da candidatura", "Etapa atual"];
     const rows = filtered.map((a) => [
       a.candidate_name,
       a.candidate_email,
       a.job_title,
-      a.ai_score ?? "",
-      a.assessment?.score_total ?? "",
-      getCombinedScore(a) || "",
-      stageLabel(a.stage),
+      a.ai_score ?? "0",
       new Date(a.created_at).toLocaleDateString("pt-BR"),
+      stageLabel(a.stage),
     ]);
     const csv = [headers, ...rows].map((r) => r.map(escape).join(",")).join("\n");
     const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });

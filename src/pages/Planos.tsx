@@ -324,30 +324,45 @@ const Planos = () => {
                       </ul>
                     </div>
 
-                    <button
-                      onClick={() => isEnterprise ? window.open("https://wa.me/5588988887803?text=" + encodeURIComponent("Oi, tenho interesse em adquirir o plano personalizado do Amplify Talentos."), "_blank") : handleCheckout(plan.slug)}
-                      disabled={checkoutLoading === plan.slug}
-
-                      className={`group relative flex h-14 w-full items-center justify-center overflow-hidden rounded-2xl text-sm font-black transition-all ${
-                        isCurrentPlan
-                          ? "border-2 border-primary/20 bg-primary/5 text-primary"
-                          : isGrowth
-                            ? "bg-primary text-primary-foreground shadow-lg shadow-primary/30 hover:shadow-xl hover:shadow-primary/40 hover:scale-[1.02] active:scale-[0.98]"
-                            : "border-2 border-slate-200 text-slate-900 hover:border-primary hover:text-primary dark:border-slate-800 dark:text-white"
-                      }`}
-                    >
-                      {checkoutLoading === plan.slug ? (
-                        <Loader2 className="h-5 w-5 animate-spin" />
-
-                      ) : isCurrentPlan ? (
-                        <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" /> Plano Atual</span>
-                      ) : (
-                        <span className="flex items-center gap-2">
-                          {details.cta}
-                          {!isCurrentPlan && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}
-                        </span>
-                      )}
-                    </button>
+                    {isEnterprise ? (
+                      <DemoRequestDialog
+                        source="planos_enterprise"
+                        defaultMessage="Tenho interesse no plano Enterprise/Personalizado do Amplify Talentos."
+                        trigger={
+                          <button
+                            className={`group relative flex h-14 w-full items-center justify-center overflow-hidden rounded-2xl text-sm font-black transition-all border-2 border-slate-200 text-slate-900 hover:border-primary hover:text-primary dark:border-slate-800 dark:text-white`}
+                          >
+                            <span className="flex items-center gap-2">
+                              Agendar demonstração
+                              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                            </span>
+                          </button>
+                        }
+                      />
+                    ) : (
+                      <button
+                        onClick={() => handleCheckout(plan.slug)}
+                        disabled={checkoutLoading === plan.slug}
+                        className={`group relative flex h-14 w-full items-center justify-center overflow-hidden rounded-2xl text-sm font-black transition-all ${
+                          isCurrentPlan
+                            ? "border-2 border-primary/20 bg-primary/5 text-primary"
+                            : isGrowth
+                              ? "bg-primary text-primary-foreground shadow-lg shadow-primary/30 hover:shadow-xl hover:shadow-primary/40 hover:scale-[1.02] active:scale-[0.98]"
+                              : "border-2 border-slate-200 text-slate-900 hover:border-primary hover:text-primary dark:border-slate-800 dark:text-white"
+                        }`}
+                      >
+                        {checkoutLoading === plan.slug ? (
+                          <Loader2 className="h-5 w-5 animate-spin" />
+                        ) : isCurrentPlan ? (
+                          <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" /> Plano Atual</span>
+                        ) : (
+                          <span className="flex items-center gap-2">
+                            {details.cta}
+                            {!isCurrentPlan && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}
+                          </span>
+                        )}
+                      </button>
+                    )}
                     
                     {isGrowth && (
                       <p className="mt-4 text-center text-[11px] font-medium text-primary/60">

@@ -47,7 +47,17 @@ const SEO = ({
       <meta name="twitter:image" content={ogImage} />
 
       {/* Structured Data */}
-      {schema && (
+      <script type="application/ld+json">
+        {JSON.stringify(schema || {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Amplify Talentos",
+          "url": "https://amplifytalentos.com.br",
+          "logo": "https://amplifytalentos.com.br/favicon.png",
+          "description": "Plataforma de Recrutamento e Seleção com Inteligência Artificial"
+        })}
+      </script>
+      {schema && schema["@type"] !== "Organization" && (
         <script type="application/ld+json">
           {JSON.stringify(schema)}
         </script>

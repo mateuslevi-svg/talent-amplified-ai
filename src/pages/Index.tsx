@@ -13,6 +13,8 @@ import { MapPin, Clock, ArrowRight, Building2, Briefcase, Sparkles, ChevronLeft,
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import SEO from "@/components/SEO";
+
 
 import areaOperacoes from "@/assets/area-operacoes.jpg";
 import areaLogistica from "@/assets/area-logistica.jpg";

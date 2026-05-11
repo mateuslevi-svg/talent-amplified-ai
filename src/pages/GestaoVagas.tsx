@@ -369,13 +369,7 @@ const GestaoVagas = () => {
     setSaving(true);
 
     try {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("company_id")
-        .eq("id", user!.id)
-        .single();
-
-      if (!profile?.company_id) {
+      if (!companyId) {
         toast.error("Seu perfil não está vinculado a uma empresa.");
         setSaving(false);
         return;

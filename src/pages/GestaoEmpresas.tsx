@@ -579,6 +579,20 @@ const GestaoEmpresas = () => {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
+                          {isSuperAdmin && (
+                            <Button
+                              size="sm"
+                              onClick={async () => {
+                                await startImpersonation(company.id, company.name);
+                                toast.success(`Entrando em ${company.name}...`);
+                                navigate("/dashboard");
+                              }}
+                              className="bg-orange-500 text-white hover:bg-orange-600"
+                            >
+                              <LogIn className="mr-1 h-4 w-4" />
+                              Entrar
+                            </Button>
+                          )}
                           <Button variant="ghost" size="sm" onClick={() => openEdit(company)}>
                             <Pencil className="mr-1 h-4 w-4" />
                             Editar

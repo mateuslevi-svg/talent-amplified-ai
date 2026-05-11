@@ -19,6 +19,12 @@ export interface CompanyPlan {
     expires_at: string | null;
   } | null;
   usage: Record<string, number>;
+  // Virtual properties for backward compatibility
+  max_jobs: number;
+  max_candidates_per_job: number;
+  max_ai_analyses_per_month: number;
+  ai_analyses_used: number;
+  plan_name: string;
 }
 
 export const useCompanyPlan = () => {
@@ -67,8 +73,19 @@ export const useCompanyPlan = () => {
         usage[u.feature_key] = u.current_usage;
       });
 
-      // 3. Fallback to starter plan if no subscription
-      if (!subscription || !subscription.plans) {
+      // 3. Get plan data (either from sub or fallback to starter)
+      let plan: any;
+      let subInfo: any = null;
+
+      if (subscription && subscription.plans) {
+        plan = subscription.plans;
+        subInfo = {
+          status: subscription.status,
+          is_trial: subscription.is_trial,
+          trial_ends_at: subscription.trial_ends_at,
+          expires_at: subscription.current_period_end,
+        };
+      } else {
         const { data: starterPlan } = await supabase
           .from("plans")
           .select(`
@@ -82,31 +99,31 @@ export const useCompanyPlan = () => {
           `)
           .eq("slug", "starter")
           .single();
-
-        return {
-          id: starterPlan?.id || "",
-          name: starterPlan?.name || "Starter",
-          slug: starterPlan?.slug || "starter",
-          features: (starterPlan?.plan_features || []) as any,
-          subscription: null,
-          usage,
-        } as CompanyPlan;
+        
+        plan = starterPlan;
       }
 
-      const plan = subscription.plans as any;
+      if (!plan) return null;
+
+      const features = plan.plan_features as PlanFeature[];
+      const getLimit = (key: string) => {
+        const f = features.find(feat => feat.feature_key === key);
+        return f ? parseInt(f.limit_value as string) : 0;
+      };
 
       return {
         id: plan.id,
         name: plan.name,
         slug: plan.slug,
-        features: plan.plan_features as PlanFeature[],
-        subscription: {
-          status: subscription.status,
-          is_trial: subscription.is_trial,
-          trial_ends_at: subscription.trial_ends_at,
-          expires_at: subscription.current_period_end,
-        },
+        features,
+        subscription: subInfo,
         usage,
+        // Virtuals
+        max_jobs: getLimit("max_jobs") || 3,
+        max_candidates_per_job: 99999, // Generalizing this to candidates/month mostly
+        max_ai_analyses_per_month: getLimit("max_ai_analysis") || 50,
+        ai_analyses_used: usage["max_ai_analysis"] || 0,
+        plan_name: plan.name,
       } as CompanyPlan;
     },
   });

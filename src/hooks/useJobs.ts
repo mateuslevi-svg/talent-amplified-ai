@@ -38,7 +38,6 @@ export const useJobById = (id: string | undefined) => {
   });
 };
 
-import { useCompanyId } from "./useCompanyId";
 
 export const useCompanyJobs = () => {
   const { data: companyId } = useCompanyId();

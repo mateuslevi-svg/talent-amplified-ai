@@ -1351,6 +1351,10 @@ export type Database = {
         Args: { p_company_id: string }
         Returns: undefined
       }
+      get_company_feature_limit: {
+        Args: { p_company_id: string; p_feature_key: string }
+        Returns: string
+      }
       get_public_platform_stats: {
         Args: never
         Returns: {

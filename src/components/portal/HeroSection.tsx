@@ -194,8 +194,10 @@ const HeroSection = ({ onSearch, totalJobs, variant = "candidate" }: HeroSection
                   src={dashboardPreview}
                   alt="Dashboard do Amplify Talentos mostrando pipeline de recrutamento e analytics"
                   className="relative rounded-xl border border-primary-foreground/10 shadow-2xl"
-                  width={640}
-                  height={400}
+                  width={1024}
+                  height={1024}
+                  fetchPriority="high"
+                  decoding="async"
                 />
               </div>
             </motion.div>

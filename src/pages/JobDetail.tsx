@@ -99,13 +99,13 @@ const JobDetail = () => {
       {job && (
         <SEO 
           title={`${job.title} em ${job.companies?.name || "Amplify Talentos"}`}
-          description={`Candidate-se para a vaga de ${job.title} no Amplify Talentos. Veja os requisitos e envie seu currículo.`}
+          description={cleanDescription(job.description) || `Candidate-se para a vaga de ${job.title} no Amplify Talentos. Veja os requisitos e envie seu currículo.`}
           ogType="job_posting"
           schema={{
             "@context": "https://schema.org/",
             "@type": "JobPosting",
             "title": job.title,
-            "description": job.description,
+            "description": cleanDescription(job.description),
             "datePosted": job.published_at,
             "hiringOrganization": {
               "@type": "Organization",
@@ -122,6 +122,7 @@ const JobDetail = () => {
           }}
         />
       )}
+
       <PortalHeader />
 
 

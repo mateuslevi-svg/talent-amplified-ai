@@ -1575,11 +1575,6 @@ const ATSPipeline = () => {
                       Email: <span className="text-foreground">{selectedApp.candidate_email}</span>
                     </p>
                   )}
-      <CustomizePipelineModal
-        open={isCustomizeModalOpen}
-        onOpenChange={setIsCustomizeModalOpen}
-        companyId={companyId || ""}
-      />
     </div>
 
                 {/* Application Resume */}
@@ -1748,6 +1743,11 @@ const ATSPipeline = () => {
           })()}
         </DialogContent>
       </Dialog>
+      <CustomizePipelineModal
+        open={isCustomizeModalOpen}
+        onOpenChange={setIsCustomizeModalOpen}
+        companyId={companyId || ""}
+      />
     </div>
   );
 };

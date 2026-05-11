@@ -1097,8 +1097,8 @@ const GestaoVagas = () => {
                   <p className="text-sm text-muted-foreground">Verificando candidaturas em andamento...</p>
                 ) : pauseActiveCount > 0 ? (
                   <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
-                    <p className="font-medium text-amber-800 dark:text-amber-200">
-                      ⚠️ {pauseActiveCount} candidatura{pauseActiveCount === 1 ? "" : "s"} em andamento
+                    <p className="flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-200">
+                      <AlertTriangle className="h-4 w-4" /> {pauseActiveCount} candidatura{pauseActiveCount === 1 ? "" : "s"} em andamento
                     </p>
                     <p className="mt-1 text-amber-700 dark:text-amber-300">
                       Candidatos ativos no pipeline (fora de Reprovado e Contratado) continuarão visíveis e podem ser movidos normalmente. Apenas a recepção de novas candidaturas será interrompida.

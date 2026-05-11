@@ -208,7 +208,7 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       <SEO 
-        description="Automatize recrutamento e seleção com IA. Pipeline ATS, score inteligente, banco de talentos e avaliações automáticas em uma plataforma moderna."
+        description="Automatize recrutamento e seleção com IA. Gerencie vagas, candidatos, pipeline ATS, avaliações inteligentes e processos seletivos em uma única plataforma."
         schema={{
           "@context": "https://schema.org",
           "@type": "SoftwareApplication",

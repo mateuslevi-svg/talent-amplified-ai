@@ -133,7 +133,7 @@ const SupportAIAgent = () => {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => setIsOpen(false)}
+                onClick={() => { setIsOpen(false); resetConversation(); }}
                 className="text-primary-foreground hover:bg-white/10 rounded-full"
               >
                 <X className="h-5 w-5" />

@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Building2, Search, Plus, Pencil, Loader2, Globe, MapPin, Users, X, Save, Trash2 } from "lucide-react";
+import { Building2, Search, Plus, Pencil, Loader2, Globe, MapPin, Users, X, Save, Trash2, LogIn } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

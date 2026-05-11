@@ -1103,8 +1103,8 @@ const ATSPipeline = () => {
                       {(aiStatus === "failed" || isProvisional) && (
                         <div className={`rounded-lg border px-3 py-2 text-xs ${aiStatus === "failed" ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400"}`}>
                           {aiStatus === "failed"
-                            ? <>⚠️ <strong>Análise IA falhou.</strong> {aiError || "Tente novamente em instantes."} O score exibido é provisório (baseado em skills/perfil).</>
-                            : <>ℹ️ <strong>Score provisório</strong> calculado pelas skills/avaliação. A análise IA completa será processada automaticamente.</>}
+                            ? <div className="flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> <strong>Análise IA falhou.</strong> {aiError || "Tente novamente em instantes."} O score exibido é provisório (baseado em skills/perfil).</div>
+                            : <div className="flex items-center gap-1"><Info className="h-3 w-3" /> <strong>Score provisório</strong> calculado pelas skills/avaliação. A análise IA completa será processada automaticamente.</div>}
                         </div>
                       )}
                       {/* Score Header */}

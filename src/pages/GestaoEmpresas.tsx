@@ -35,13 +35,14 @@ interface Company {
 }
 
 const STATUS_LABELS: Record<string, string> = {
-  free: "Gratuito",
+  starter: "Starter",
   active: "Ativo",
   trialing: "Trial",
   past_due: "Pendente",
   canceled: "Cancelado",
   inactive: "Inativo",
 };
+
 
 const STATUS_COLORS: Record<string, string> = {
   free: "bg-muted text-muted-foreground",

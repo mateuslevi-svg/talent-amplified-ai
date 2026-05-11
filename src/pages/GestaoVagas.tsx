@@ -630,7 +630,7 @@ const GestaoVagas = () => {
               )}
               {aiLimitReached && (
                 <p className="text-amber-800 dark:text-amber-200">
-                  <strong>Limite de análises IA atingido:</strong> {plan.ai_analyses_used}/{plan.max_ai_analyses_per_month} este mês.
+                  <strong>Limite de análises IA atingido:</strong> {plan.ai_analyses_used}/{plan.max_ai_analyses_per_month >= 9999 ? "∞" : plan.max_ai_analyses_per_month} este mês.
                 </p>
               )}
             </div>

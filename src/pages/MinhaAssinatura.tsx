@@ -192,13 +192,9 @@ const MinhaAssinatura = () => {
              <Card className="p-6 rounded-3xl border-dashed">
                 <h4 className="font-bold mb-4">Precisa de ajuda?</h4>
                 <p className="text-xs text-muted-foreground mb-4">Dúvidas sobre faturamento ou limites? Nosso time está à disposição.</p>
-                 <DemoRequestDialog
-                   source="minha_assinatura_suporte"
-                   defaultMessage="Preciso de ajuda com minha assinatura/limites do plano."
-                   trigger={
-                     <Button variant="outline" className="w-full text-xs rounded-xl">Falar com Suporte</Button>
-                   }
-                 />
+                 <Button variant="outline" className="w-full text-xs rounded-xl" asChild>
+                   <Link to="/contato">Falar com Suporte</Link>
+                 </Button>
              </Card>
           </div>
         </div>

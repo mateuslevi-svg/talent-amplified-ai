@@ -325,20 +325,15 @@ const Planos = () => {
                     </div>
 
                     {isEnterprise ? (
-                      <DemoRequestDialog
-                        source="planos_enterprise"
-                        defaultMessage="Tenho interesse no plano Enterprise/Personalizado do Amplify Talentos."
-                        trigger={
-                          <button
-                            className={`group relative flex h-14 w-full items-center justify-center overflow-hidden rounded-2xl text-sm font-black transition-all border-2 border-slate-200 text-slate-900 hover:border-primary hover:text-primary dark:border-slate-800 dark:text-white`}
-                          >
-                            <span className="flex items-center gap-2">
-                              Agendar demonstração
-                              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                            </span>
-                          </button>
-                        }
-                      />
+                      <a
+                        href="/contato"
+                        className={`group relative flex h-14 w-full items-center justify-center overflow-hidden rounded-2xl text-sm font-black transition-all border-2 border-slate-200 text-slate-900 hover:border-primary hover:text-primary dark:border-slate-800 dark:text-white`}
+                      >
+                        <span className="flex items-center gap-2">
+                          Falar com especialista
+                          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                        </span>
+                      </a>
                     ) : (
                       <button
                         onClick={() => handleCheckout(plan.slug)}

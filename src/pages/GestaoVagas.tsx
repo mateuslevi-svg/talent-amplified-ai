@@ -1415,8 +1415,14 @@ const GestaoVagas = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <UpgradeModal 
+        isOpen={showUpgradeModal} 
+        onClose={() => setShowUpgradeModal(false)} 
+        featureName={upgradeFeature}
+      />
     </div>
   );
 };
+
 
 export default GestaoVagas;

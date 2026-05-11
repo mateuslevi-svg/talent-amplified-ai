@@ -130,14 +130,13 @@ const Planos = () => {
     const plan = plans.find(p => p.slug === slug);
     if (!plan) return;
 
-    // Use current DB prices if Stripe price IDs aren't fully synced yet
-    // The backend should ideally fetch the correct price based on slug + cycle
     setCheckoutLoading(slug);
     try {
       const { data, error } = await supabase.functions.invoke("create-checkout", {
         body: { 
           planSlug: slug, 
-          billingCycle 
+          billingCycle,
+          priceId: plan.stripe_price_id // still pass it as fallback
         },
       });
       if (error) throw error;
@@ -148,6 +147,7 @@ const Planos = () => {
       setCheckoutLoading(null);
     }
   };
+
 
 
   const getPlanDetails = (slug: string) => {

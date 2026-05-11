@@ -470,6 +470,33 @@ Retorne análise via tool calling.`;
         .from("applications")
         .update({ ai_score: finalScore, ai_analysis: fullAnalysis, updated_at: new Date().toISOString() })
         .eq("id", application_id);
+
+      // Auto-advance to "Triagem IA" stage if still in initial stage
+      try {
+        if (companyId) {
+          const { data: stages } = await supabase
+            .from("pipeline_stages")
+            .select("id, name, is_default_initial, order_index")
+            .eq("company_id", companyId)
+            .eq("is_active", true)
+            .order("order_index", { ascending: true });
+
+          const initialStage = stages?.find((s: any) => s.is_default_initial);
+          const triagemStage = stages?.find((s: any) => /triagem\s*ia/i.test(s.name));
+
+          const currentStageId = (app as any).stage_id;
+          const isInInitial = !currentStageId || (initialStage && currentStageId === initialStage.id);
+
+          if (triagemStage && isInInitial) {
+            await supabase
+              .from("applications")
+              .update({ stage_id: triagemStage.id, updated_at: new Date().toISOString() })
+              .eq("id", application_id);
+          }
+        }
+      } catch (e) {
+        console.warn("Auto-advance to Triagem IA failed:", e);
+      }
     } else {
       // AI failed: DO NOT overwrite the existing skill_score analysis with a misleading "local" one.
       // Just attach a failure marker so the UI can show "Análise IA falhou" and a manual retry button.

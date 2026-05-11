@@ -1238,7 +1238,7 @@ const ATSPipeline = () => {
                                   analysis.score_seniority >= 50 ? "bg-[hsl(38,92%,50%)]/15 text-[hsl(38,92%,50%)]" :
                                   "bg-destructive/15 text-destructive"
                                 }`}>
-                                  {analysis.score_seniority >= 80 ? "✓" : analysis.score_seniority >= 50 ? "~" : "✗"}
+                                  {analysis.score_seniority >= 80 ? <Check className="h-3 w-3" /> : analysis.score_seniority >= 50 ? <Minus className="h-3 w-3" /> : <X className="h-3 w-3" />}
                                 </div>
                                 <div className="flex-1 text-center">
                                   <p className="text-[10px] uppercase text-muted-foreground">Vaga espera</p>

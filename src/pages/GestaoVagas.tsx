@@ -975,12 +975,11 @@ const GestaoVagas = () => {
               </div>
               <div className="space-y-2">
                 <Label>Localização {!isRemote && <span className="text-destructive">*</span>}</Label>
-                <Input
+                <LocationSelect
                   value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="São Paulo, SP"
-                  aria-invalid={!!formErrors.location}
-                  className={formErrors.location ? "border-destructive focus-visible:ring-destructive" : ""}
+                  onChange={setLocation}
+                  disabled={isRemote}
+                  invalid={!!formErrors.location}
                 />
                 {formErrors.location && <p className="text-xs text-destructive">{formErrors.location}</p>}
               </div>

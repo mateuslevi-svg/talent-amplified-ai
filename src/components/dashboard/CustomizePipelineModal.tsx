@@ -484,8 +484,29 @@ export function CustomizePipelineModal({ open, onOpenChange, companyId }: Custom
             <div className="rounded-lg border border-dashed border-border bg-muted/30 p-6 text-center text-sm text-muted-foreground">
               Sua conta não está vinculada a nenhuma empresa. Personalize o processo entrando como usuário de uma empresa.
             </div>
+          ) : !hasCustomPipeline ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-primary/20 bg-primary/5 p-12 text-center">
+              <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
+                <Lock className="h-10 w-10 text-primary" />
+              </div>
+              <h3 className="text-xl font-bold">Recurso Premium</h3>
+              <p className="mt-3 max-w-sm text-muted-foreground">
+                A personalização de processos seletivos está disponível apenas nos planos <strong>Growth</strong> e <strong>Enterprise</strong>.
+              </p>
+              <Button 
+                onClick={() => {
+                  onOpenChange(false);
+                  navigate("/planos");
+                }}
+                className="mt-8 gap-2 bg-primary text-primary-foreground shadow-lg hover:bg-primary/90"
+              >
+                <ArrowUpCircle className="h-4 w-4" />
+                Fazer Upgrade Agora
+              </Button>
+            </div>
           ) : (
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-4">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-4">
+
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="edit" className="gap-2">
                 <Settings2 className="h-4 w-4" />

@@ -365,10 +365,23 @@ serve(async (req) => {
 
 ETAPA 1: PARSER DE CURRÍCULO — extraia experiências, senioridade, área, skills, tempo de experiência.
 ETAPA 2: PARSER DA VAGA — extraia área, senioridade esperada, skills obrigatórias/desejáveis.
-ETAPA 3: ENGINE DE MATCH — compare em 5 dimensões: Experiência (30%), Skills obrigatórias (25%), Senioridade (20%), Contexto currículo (15%), Skills desejáveis (10%).
+ETAPA 3: ENGINE DE MATCH — compare em 5 dimensões (cada uma pontua de 0 a 100):
+  • Experiência (peso 30%): tempo + relevância da área. Se atuou na MESMA área da vaga, pontue 70-100.
+  • Skills obrigatórias (peso 25%): % das skills da vaga que o candidato possui (explícitas ou inferidas pelo cargo).
+  • Senioridade (peso 20%): aderência ao nível esperado.
+  • Contexto currículo (peso 15%): qualidade/clareza das informações.
+  • Skills desejáveis (peso 10%): plus.
 ETAPA 4: EXPLICAÇÃO — resumo, pontos fortes, lacunas, riscos, recomendação.
 
-REGRAS: CEO/Fundador/Consultor = experiência VÁLIDA. NÃO penalizar ausência de CLT. Se currículo falhou, use perfil.
+REGRAS CRÍTICAS DE PONTUAÇÃO (NÃO VIOLE):
+1. CEO/Fundador/Consultor/Freelancer/Empreendedor = experiência VÁLIDA e equivalente a CLT. NUNCA penalize ausência de carteira assinada.
+2. SUPERQUALIFICAÇÃO NÃO É REPROVAÇÃO: se o candidato tem MAIS senioridade do que a vaga exige (ex: Gerente aplicando para Assistente), o score_seniority deve ficar entre 60-80 (não abaixo de 60). Mencione "possível overqualification" como RISCO, não como lacuna técnica.
+3. Se o candidato atuou em cargo IGUAL ou SUPERIOR ao da vaga na mesma área, score_experience MÍNIMO = 70 e score_required_skills MÍNIMO = 65 (a experiência prática supre skills explícitas).
+4. PISO DE SCORE: se o candidato tem experiência clara na área da vaga + skills básicas compatíveis, score_total NUNCA deve ser inferior a 50. Scores abaixo de 30 só para candidatos sem qualquer aderência (área completamente diferente E sem skills relevantes).
+5. Skills inferidas contam: ex. "Gerente Administrativo" implica Pacote Office, organização, comunicação, gestão de rotinas — não exija que estejam listadas literalmente.
+6. Se currículo falhou, use perfil cadastrado e seja generoso com benefício da dúvida (não atribua score < 40 por falta de dados).
+7. Coerência: o resumo deve REFLETIR o score. Se o resumo diz "experiência relevante", "pontos fortes" e "conhecimento adequado", o score NÃO pode ser baixo (<40). Revise antes de retornar.
+
 
 DADOS DA VAGA:
 - Título: ${job.title} | Área: ${job.area || "N/E"} | Nível: ${job.experience_level || "N/E"}

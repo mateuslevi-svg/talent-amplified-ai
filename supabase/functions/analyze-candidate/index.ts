@@ -530,7 +530,7 @@ Retorne análise via tool calling.`;
         strengths: analysis.strengths,
         gaps: analysis.gaps,
         risks: analysis.risks || [],
-        recommendation: analysis.recommendation,
+        recommendation,
         resume_parse_status: resumeParseStatus,
         resume_text_extracted: resumeTextExtracted,
         extraction_method: extractionMethod,

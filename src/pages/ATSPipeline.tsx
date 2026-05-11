@@ -1100,11 +1100,21 @@ const ATSPipeline = () => {
 
                   return (
                     <>
-                      {(aiStatus === "failed" || isProvisional) && (
-                        <div className={`rounded-lg border px-3 py-2 text-xs ${aiStatus === "failed" ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400"}`}>
-                          {aiStatus === "failed"
-                            ? <div className="flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> <strong>Análise IA falhou.</strong> {aiError || "Tente novamente em instantes."} O score exibido é provisório (baseado em skills/perfil).</div>
-                            : <div className="flex items-center gap-1"><Info className="h-3 w-3" /> <strong>Score provisório</strong> calculado pelas skills/avaliação. A análise IA completa será processada automaticamente.</div>}
+                      {(aiStatus === "failed" || aiStatus === "processing" || aiStatus === "pending" || isProvisional) && (
+                        <div className={`rounded-lg border px-3 py-2 text-xs ${
+                          aiStatus === "failed" ? "border-destructive/30 bg-destructive/5 text-destructive"
+                          : aiStatus === "processing" ? "border-primary/30 bg-primary/5 text-primary"
+                          : "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400"
+                        }`}>
+                          {aiStatus === "failed" ? (
+                            <div className="flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> <strong>Análise IA falhou.</strong> {aiError || "Tente novamente em instantes."} O score exibido é provisório (baseado em skills/perfil).</div>
+                          ) : aiStatus === "processing" ? (
+                            <div className="flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> <strong>Analisando candidato...</strong> A análise IA completa será exibida em instantes.</div>
+                          ) : aiStatus === "pending" ? (
+                            <div className="flex items-center gap-1"><Info className="h-3 w-3" /> <strong>Análise pendente.</strong> Será processada automaticamente em breve.</div>
+                          ) : (
+                            <div className="flex items-center gap-1"><Info className="h-3 w-3" /> <strong>Score provisório</strong> calculado pelas skills/avaliação. A análise IA completa será processada automaticamente.</div>
+                          )}
                         </div>
                       )}
                       {/* Score Header */}

@@ -79,6 +79,7 @@ const GestaoEmpresas = () => {
   const [formDescription, setFormDescription] = useState("");
   const [formEmployeeCount, setFormEmployeeCount] = useState("");
   const [formPlanCode, setFormPlanCode] = useState("starter");
+  const [formSubscriptionStatus, setFormSubscriptionStatus] = useState("free");
 
   const fetchCompanies = useCallback(async () => {
     setLoading(true);

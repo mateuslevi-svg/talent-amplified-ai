@@ -1042,6 +1042,8 @@ export type Database = {
           price_monthly: number
           price_yearly: number
           slug: string
+          stripe_price_id: string | null
+          stripe_product_id: string | null
           updated_at: string
         }
         Insert: {
@@ -1053,6 +1055,8 @@ export type Database = {
           price_monthly?: number
           price_yearly?: number
           slug: string
+          stripe_price_id?: string | null
+          stripe_product_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -1064,6 +1068,8 @@ export type Database = {
           price_monthly?: number
           price_yearly?: number
           slug?: string
+          stripe_price_id?: string | null
+          stripe_product_id?: string | null
           updated_at?: string
         }
         Relationships: []

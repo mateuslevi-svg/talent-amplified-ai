@@ -268,7 +268,7 @@ const SupportAIAgent = () => {
       <motion.button
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => { if (isOpen) resetConversation(); setIsOpen(!isOpen); }}
         className={`h-14 w-14 rounded-full flex items-center justify-center shadow-2xl transition-all duration-300 ${
           isOpen ? 'bg-slate-200 dark:bg-slate-800 text-slate-600' : 'bg-primary text-primary-foreground'
         }`}

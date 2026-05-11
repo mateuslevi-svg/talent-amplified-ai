@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      addons: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          price: number
+          slug: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          price?: number
+          slug: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          price?: number
+          slug?: string
+        }
+        Relationships: []
+      }
       application_notes: {
         Row: {
           application_id: string
@@ -105,6 +135,38 @@ export type Database = {
             columns: ["stage_id"]
             isOneToOne: false
             referencedRelation: "pipeline_stages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      billing_events: {
+        Row: {
+          company_id: string | null
+          created_at: string
+          id: string
+          payload: Json | null
+          type: string
+        }
+        Insert: {
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          payload?: Json | null
+          type: string
+        }
+        Update: {
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          payload?: Json | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_events_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
             referencedColumns: ["id"]
           },
         ]
@@ -369,6 +431,48 @@ export type Database = {
           website?: string | null
         }
         Relationships: []
+      }
+      company_addons: {
+        Row: {
+          addon_id: string | null
+          company_id: string | null
+          created_at: string
+          expires_at: string | null
+          id: string
+          is_active: boolean
+        }
+        Insert: {
+          addon_id?: string | null
+          company_id?: string | null
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+        }
+        Update: {
+          addon_id?: string | null
+          company_id?: string | null
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_addons_addon_id_fkey"
+            columns: ["addon_id"]
+            isOneToOne: false
+            referencedRelation: "addons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_addons_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       company_audit_logs: {
         Row: {
@@ -651,6 +755,44 @@ export type Database = {
           },
         ]
       }
+      feature_usage: {
+        Row: {
+          company_id: string | null
+          created_at: string
+          current_usage: number
+          feature_key: string
+          id: string
+          reset_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          company_id?: string | null
+          created_at?: string
+          current_usage?: number
+          feature_key: string
+          id?: string
+          reset_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string | null
+          created_at?: string
+          current_usage?: number
+          feature_key?: string
+          id?: string
+          reset_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feature_usage_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       jobs: {
         Row: {
           area: string | null
@@ -858,6 +1000,74 @@ export type Database = {
           },
         ]
       }
+      plan_features: {
+        Row: {
+          created_at: string
+          feature_key: string
+          id: string
+          limit_value: Json | null
+          plan_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          feature_key: string
+          id?: string
+          limit_value?: Json | null
+          plan_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          feature_key?: string
+          id?: string
+          limit_value?: Json | null
+          plan_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_features_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plans: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          price_monthly: number
+          price_yearly: number
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          price_monthly?: number
+          price_yearly?: number
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          price_monthly?: number
+          price_yearly?: number
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -998,6 +1208,7 @@ export type Database = {
       }
       subscriptions: {
         Row: {
+          billing_cycle: string | null
           cancel_at_period_end: boolean
           canceled_at: string | null
           company_id: string
@@ -1005,15 +1216,19 @@ export type Database = {
           current_period_end: string | null
           current_period_start: string | null
           id: string
+          is_trial: boolean | null
           last_payment_status: string | null
           latest_invoice_id: string | null
+          plan_id: string | null
           status: string
           stripe_customer_id: string
           stripe_price_id: string | null
           stripe_subscription_id: string
+          trial_ends_at: string | null
           updated_at: string
         }
         Insert: {
+          billing_cycle?: string | null
           cancel_at_period_end?: boolean
           canceled_at?: string | null
           company_id: string
@@ -1021,15 +1236,19 @@ export type Database = {
           current_period_end?: string | null
           current_period_start?: string | null
           id?: string
+          is_trial?: boolean | null
           last_payment_status?: string | null
           latest_invoice_id?: string | null
+          plan_id?: string | null
           status?: string
           stripe_customer_id: string
           stripe_price_id?: string | null
           stripe_subscription_id: string
+          trial_ends_at?: string | null
           updated_at?: string
         }
         Update: {
+          billing_cycle?: string | null
           cancel_at_period_end?: boolean
           canceled_at?: string | null
           company_id?: string
@@ -1037,12 +1256,15 @@ export type Database = {
           current_period_end?: string | null
           current_period_start?: string | null
           id?: string
+          is_trial?: boolean | null
           last_payment_status?: string | null
           latest_invoice_id?: string | null
+          plan_id?: string | null
           status?: string
           stripe_customer_id?: string
           stripe_price_id?: string | null
           stripe_subscription_id?: string
+          trial_ends_at?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1051,6 +1273,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "plans"
             referencedColumns: ["id"]
           },
         ]
@@ -1134,6 +1363,14 @@ export type Database = {
       }
       increment_coupon_redemptions: {
         Args: { _coupon_id: string }
+        Returns: undefined
+      }
+      increment_feature_usage: {
+        Args: {
+          company_id: string
+          feature_key: string
+          increment_val?: number
+        }
         Returns: undefined
       }
       manage_team_member: {

@@ -66,6 +66,8 @@ const PLAN_LABELS: Record<string, string> = {
 
 const GestaoEmpresas = () => {
   const { isSuperAdmin } = useAuth();
+  const { startImpersonation } = useImpersonation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [verification, setVerification] = useState<null | {
     companyName: string;

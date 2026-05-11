@@ -24,6 +24,47 @@ serve(async (req) => {
   let body: any = {};
   try { body = await req.json(); } catch (_) {}
   const url = new URL(req.url);
+  const action = (body.action ?? url.searchParams.get("action") ?? "process") as "process" | "stats";
+  const companyFilter = (body.company_id ?? url.searchParams.get("company_id")) as string | undefined;
+
+  // ─── STATS MODE: return counts only, no processing ───
+  if (action === "stats") {
+    const counts: Record<string, number> = { pending: 0, processing: 0, completed: 0, failed: 0, missing: 0 };
+
+    // Missing analysis (never run)
+    let missingQ = supabase.from("applications").select("id", { count: "exact", head: true }).is("ai_analysis", null);
+    if (companyFilter) {
+      // join via job
+      missingQ = supabase
+        .from("applications")
+        .select("id, jobs!inner(company_id)", { count: "exact", head: true })
+        .is("ai_analysis", null)
+        .eq("jobs.company_id", companyFilter);
+    }
+    const { count: missingCount } = await missingQ;
+    counts.missing = missingCount ?? 0;
+
+    for (const status of ["pending", "processing", "completed", "failed"]) {
+      let q = supabase
+        .from("applications")
+        .select("id", { count: "exact", head: true })
+        .eq("ai_analysis->>ai_status", status);
+      if (companyFilter) {
+        q = supabase
+          .from("applications")
+          .select("id, jobs!inner(company_id)", { count: "exact", head: true })
+          .eq("ai_analysis->>ai_status", status)
+          .eq("jobs.company_id", companyFilter);
+      }
+      const { count } = await q;
+      counts[status] = count ?? 0;
+    }
+
+    return new Response(JSON.stringify({ ok: true, counts }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
   const batchSize = Math.min(Number(body.batch_size ?? url.searchParams.get("batch_size") ?? 10), 25);
   const delayMs = Math.max(Number(body.delay_ms ?? url.searchParams.get("delay_ms") ?? 4000), 1000);
   const includeFailed = (body.include_failed ?? url.searchParams.get("include_failed") ?? "true") !== "false";

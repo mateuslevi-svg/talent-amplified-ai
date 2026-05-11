@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 
-const PLAN_LABELS: Record<string, string> = { free: "Gratuito", pro: "Pro", enterprise: "Enterprise" };
+const PLAN_LABELS: Record<string, string> = { starter: "Starter", growth: "Growth", enterprise: "Enterprise" };
 
 const ConfigEmpresa = () => {
   const { user, isEmpresa } = useAuth();

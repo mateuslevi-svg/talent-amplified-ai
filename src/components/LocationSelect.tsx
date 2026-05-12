@@ -68,7 +68,9 @@ export function LocationSelect({ value, onChange, disabled, invalid }: LocationS
   const [city, setCity] = useState(initial.city);
   const [cities, setCities] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     if (!uf) {
@@ -80,16 +82,39 @@ export function LocationSelect({ value, onChange, disabled, invalid }: LocationS
       return;
     }
     setLoading(true);
-    fetch(`https://servicos.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios`)
-      .then((r) => r.json())
-      .then((data: { nome: string }[]) => {
-        const names = data.map((d) => d.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
+    setError(false);
+    const tryFetch = async (url: string) =>
+      fetch(url).then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json() as Promise<{ nome: string }[]>;
+      });
+
+    tryFetch(`https://servicos.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios`)
+      .catch(() =>
+        tryFetch(`https://brasilapi.com.br/api/ibge/municipios/v1/${uf}?providers=dados-abertos-br,gov,wikipedia`),
+      )
+      .then((data) => {
+        const names = data
+          .map((d: any) => d.nome)
+          .filter(Boolean)
+          .sort((a: string, b: string) => a.localeCompare(b, "pt-BR"));
         cityCache[uf] = names;
         setCities(names);
       })
-      .catch(() => setCities([]))
+      .catch(() => {
+        setCities([]);
+        setError(true);
+      })
       .finally(() => setLoading(false));
   }, [uf]);
+
+  const normalize = (s: string) =>
+    s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const filteredCities = useMemo(() => {
+    if (!search.trim()) return cities;
+    const q = normalize(search);
+    return cities.filter((c) => normalize(c).includes(q));
+  }, [cities, search]);
 
   const handleUfChange = (newUf: string) => {
     setUf(newUf);

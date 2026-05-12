@@ -165,12 +165,22 @@ export function LocationSelect({ value, onChange, disabled, invalid }: LocationS
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-          <Command>
-            <CommandInput placeholder="Buscar cidade..." />
+          <Command shouldFilter={false}>
+            <CommandInput
+              placeholder="Buscar cidade..."
+              value={search}
+              onValueChange={setSearch}
+            />
             <CommandList>
-              <CommandEmpty>Nenhuma cidade encontrada.</CommandEmpty>
+              <CommandEmpty>
+                {error
+                  ? "Falha ao carregar cidades. Tente novamente."
+                  : cities.length === 0
+                    ? "Carregando..."
+                    : "Nenhuma cidade encontrada."}
+              </CommandEmpty>
               <CommandGroup>
-                {cities.map((c) => (
+                {filteredCities.map((c) => (
                   <CommandItem key={c} value={c} onSelect={() => handleCityChange(c)}>
                     <Check className={cn("mr-2 h-4 w-4", city === c ? "opacity-100" : "opacity-0")} />
                     {c}

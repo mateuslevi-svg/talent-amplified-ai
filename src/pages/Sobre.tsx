@@ -62,7 +62,22 @@ const Sobre = () => {
     <div className="min-h-screen bg-background">
       <SEO 
         title="Sobre Nós" 
-        description="A Amplify Talentos conecta profissionais qualificados a empresas que valorizam o potencial humano." 
+        description="A Amplify Talentos conecta profissionais qualificados a empresas que valorizam o potencial humano. Conheça nossa missão, valores e o time por trás da plataforma de recrutamento com IA."
+        canonical="https://amplifytalentos.com.br/sobre"
+        schema={{
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Amplify Talentos",
+          "url": "https://amplifytalentos.com.br",
+          "logo": "https://amplifytalentos.com.br/favicon-512.png?v=5",
+          "sameAs": [
+            "https://www.instagram.com/amplifycarreira",
+            "https://www.instagram.com/somos.amplify"
+          ],
+          "description": "Plataforma de Recrutamento e Seleção com Inteligencia Artificial para empresas que buscam os melhores talentos.",
+          "areaServed": "BR",
+          "knowsAbout": ["Recrutamento e Selecao", "ATS", "Inteligencia Artificial", "RH Digital"]
+        }}
       />
       <PortalHeader />
 

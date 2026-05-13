@@ -3,6 +3,7 @@ Allow: /
 Allow: /vaga/
 Allow: /planos
 Allow: /sobre
+Allow: /contato
 
 # Protected areas
 Disallow: /dashboard
@@ -17,5 +18,9 @@ Disallow: /gestao-usuarios
 Disallow: /gestao-cupons
 Disallow: /gestao-empresas
 Disallow: /gestao-analises-ia
+Disallow: /cadastro-empresa
+Disallow: /onboarding-empresa
+Disallow: /convidar-membros
+Disallow: /cadastro
 
 Sitemap: https://amplifytalentos.com.br/sitemap.xml

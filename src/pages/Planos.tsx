@@ -208,8 +208,26 @@ const Planos = () => {
   return (
     <div className="min-h-screen bg-background">
       <SEO 
-        title="Planos" 
-        description="Conheça os planos do Amplify Talentos e transforme seu recrutamento com IA, automações e pipeline ATS inteligente." 
+        title="Planos e Precos" 
+        description="Conheca os planos do Amplify Talentos: Starter, Growth e Enterprise. Transforme seu recrutamento com IA, automacoes e pipeline ATS inteligente. Teste gratuito de 14 dias."
+        canonical="https://amplifytalentos.com.br/planos"
+        schema={{
+          "@context": "https://schema.org",
+          "@type": "Product",
+          "name": "Amplify Talentos - Plataforma de Recrutamento com IA",
+          "description": "Plataforma de recrutamento e selecao com inteligencia artificial, pipeline ATS e automacoes.",
+          "brand": {
+            "@type": "Brand",
+            "name": "Amplify Talentos"
+          },
+          "offers": {
+            "@type": "AggregateOffer",
+            "lowPrice": "0",
+            "highPrice": "0",
+            "priceCurrency": "BRL",
+            "availability": "https://schema.org/InStock"
+          }
+        }}
       />
       <PortalHeader />
 

@@ -51,16 +51,33 @@ const SEO = ({
 
       {/* Structured Data */}
       <script type="application/ld+json">
-        {JSON.stringify(schema || {
+        {JSON.stringify({
           "@context": "https://schema.org",
-          "@type": "Organization",
-          "name": "Amplify Talentos",
-          "url": "https://amplifytalentos.com.br",
-          "logo": "https://amplifytalentos.com.br/favicon.png?v=5",
-          "description": "Plataforma de Recrutamento e Seleção com Inteligência Artificial"
+          "@graph": [
+            {
+              "@type": "WebSite",
+              "name": siteName,
+              "url": "https://amplifytalentos.com.br",
+              "potentialAction": {
+                "@type": "SearchAction",
+                "target": {
+                  "@type": "EntryPoint",
+                  "urlTemplate": "https://amplifytalentos.com.br/?q={search_term_string}"
+                },
+                "query-input": "required name=search_term_string"
+              }
+            },
+            schema || {
+              "@type": "Organization",
+              "name": siteName,
+              "url": "https://amplifytalentos.com.br",
+              "logo": "https://amplifytalentos.com.br/favicon-512.png?v=5",
+              "description": "Plataforma de Recrutamento e Selecao com Inteligencia Artificial"
+            }
+          ]
         })}
       </script>
-      {schema && schema["@type"] !== "Organization" && (
+      {schema && schema["@type"] !== "Organization" && schema["@type"] !== "WebSite" && (
         <script type="application/ld+json">
           {JSON.stringify(schema)}
         </script>

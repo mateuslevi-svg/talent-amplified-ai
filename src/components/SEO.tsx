@@ -13,7 +13,7 @@ const SEO = ({
   title,
   description,
   canonical,
-  ogImage = "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/9594db36-1a70-4ac8-ab35-eeafbe4e3575/id-preview-6330ce1e--f649a212-6805-4c01-8b0b-6060c29f62c0.lovable.app-1741549424128.png",
+  ogImage = "https://amplifytalentos.com.br/og-image.png?v=5",
   ogType = "website",
   schema,
 }: SEOProps) => {
@@ -37,6 +37,9 @@ const SEO = ({
       <meta property="og:title" content={fullTitle} />
       <meta property="og:description" content={fullDescription} />
       <meta property="og:image" content={ogImage} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content="Amplify Talentos - Recrutamento e Seleção com Inteligência Artificial" />
       <meta property="og:url" content={url} />
       <meta property="og:type" content={ogType} />
 
@@ -53,7 +56,7 @@ const SEO = ({
           "@type": "Organization",
           "name": "Amplify Talentos",
           "url": "https://amplifytalentos.com.br",
-          "logo": "https://amplifytalentos.com.br/favicon.png",
+          "logo": "https://amplifytalentos.com.br/favicon.png?v=5",
           "description": "Plataforma de Recrutamento e Seleção com Inteligência Artificial"
         })}
       </script>

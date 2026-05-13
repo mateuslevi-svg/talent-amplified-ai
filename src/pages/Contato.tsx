@@ -76,9 +76,21 @@ const Contato = () => {
   return (
     <div className="min-h-screen bg-background">
       <SEO
-        title="Contato | Amplify Talentos"
-        description="Fale com o time do Amplify Talentos. Envie sua mensagem e responderemos por e-mail em até 1 dia útil."
+        title="Contato"
+        description="Fale com o time do Amplify Talentos. Envie sua mensagem e responderemos por e-mail em ate 1 dia util. Suporte e atendimento para empresas e candidatos."
         canonical="https://amplifytalentos.com.br/contato"
+        schema={{
+          "@context": "https://schema.org",
+          "@type": "ContactPage",
+          "name": "Contato - Amplify Talentos",
+          "url": "https://amplifytalentos.com.br/contato",
+          "mainEntity": {
+            "@type": "Organization",
+            "name": "Amplify Talentos",
+            "url": "https://amplifytalentos.com.br",
+            "logo": "https://amplifytalentos.com.br/favicon-512.png?v=5"
+          }
+        }}
       />
       <PortalHeader />
 

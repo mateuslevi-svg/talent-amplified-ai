@@ -650,7 +650,7 @@ const ATSPipeline = () => {
                         draggable
                         onDragStart={() => handleDragStart(app.id)}
                         onClick={() => setSelectedApp(app)}
-                        className="group cursor-pointer rounded-lg border border-border/50 bg-card p-3 shadow-sm transition-all hover:border-primary/30 hover:shadow-md active:scale-[0.98]"
+                        className="group cursor-pointer rounded-lg border border-border/50 bg-card p-3 shadow-sm transition-all hover:border-primary/30 hover:shadow-md active:scale-[0.98] overflow-hidden"
                       >
                         <div className="flex items-start gap-2.5">
                           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">
@@ -663,13 +663,15 @@ const ATSPipeline = () => {
                           <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40 opacity-0 group-hover:opacity-100" />
                         </div>
 
-                        <div className="mt-2 flex items-center justify-between">
-                          <div className="flex gap-1">
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <div className="flex gap-1 min-w-0 flex-1 overflow-hidden">
                             {app.skills.slice(0, 2).map((s) => (
-                              <span key={s} className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{s}</span>
+                              <span key={s} className="truncate rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground max-w-[80px]" title={s}>
+                                {s}
+                              </span>
                             ))}
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex shrink-0 items-center gap-2">
                             {app.ai_score != null && app.ai_score > 0 ? (() => {
                               const badge = getScoreBadge(app.ai_score);
                               return (
@@ -678,7 +680,7 @@ const ATSPipeline = () => {
                                 </span>
                               );
                             })() : (
-                              <span className="text-[10px] text-muted-foreground/50">Sem score</span>
+                              <span className="text-[10px] text-muted-foreground/50 shrink-0">Sem score</span>
                             )}
                           </div>
                         </div>

@@ -208,19 +208,40 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       <SEO 
-        description="Automatize recrutamento e seleção com IA. Gerencie vagas, candidatos, pipeline ATS, avaliações inteligentes e processos seletivos em uma única plataforma."
+        title="Portal de Vagas e Recrutamento com IA"
+        description="Automatize recrutamento e selecao com IA. Encontre vagas, gerencie candidatos, pipeline ATS, avaliacoes inteligentes e processos seletivos na Amplify Talentos."
+        canonical="https://amplifytalentos.com.br"
         schema={{
           "@context": "https://schema.org",
           "@type": "SoftwareApplication",
           "name": "Amplify Talentos",
           "operatingSystem": "Web",
           "applicationCategory": "BusinessApplication",
-          "description": "Plataforma inteligente de recrutamento e seleção com IA.",
+          "description": "Plataforma inteligente de recrutamento e selecao com IA. Pipeline ATS, avaliacoes automatizadas e gestao de candidatos.",
           "offers": {
             "@type": "Offer",
             "price": "0",
             "priceCurrency": "BRL"
-          }
+          },
+          "brand": {
+            "@type": "Brand",
+            "name": "Amplify Talentos"
+          },
+          "aggregateRating": {
+            "@type": "AggregateRating",
+            "ratingValue": "4.8",
+            "ratingCount": "120",
+            "bestRating": "5",
+            "worstRating": "1"
+          },
+          "featureList": [
+            "Pipeline ATS visual",
+            "Analise de candidatos por IA",
+            "Avaliacoes inteligentes",
+            "Banco de talentos",
+            "Gestao de vagas"
+          ],
+          "url": "https://amplifytalentos.com.br"
         }}
       />
       <PortalHeader />

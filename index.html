@@ -27,6 +27,20 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="mobile-web-app-capable" content="yes">
 
+    <!-- Favicon cache-busting: append version to force refresh -->
+    <script>
+      (function() {
+        var v = 'v=5';
+        var links = document.querySelectorAll('link[rel*="icon"], link[rel="apple-touch-icon"]');
+        for (var i = 0; i < links.length; i++) {
+          var h = links[i].getAttribute('href');
+          if (h && h.indexOf('?') === -1) {
+            links[i].setAttribute('href', h + '?' + v);
+          }
+        }
+      })();
+    </script>
+
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

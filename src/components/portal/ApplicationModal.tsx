@@ -417,6 +417,7 @@ const ApplicationModal = ({
     setQuizResult(null);
     setStep("profile_check");
     setProfileCheck(null);
+    setSubmissionError(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 

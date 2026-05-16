@@ -325,7 +325,21 @@ const ApplicationModal = ({
       onOpenChange(false);
     } catch (err: any) {
       console.error("[ApplicationModal] Error:", err);
-      toast.error(err.message || "Erro ao enviar candidatura.");
+      // Extraindo mensagem de erro mais amigável se possível
+      let errorMessage = "Erro ao enviar candidatura. Por favor, tente novamente.";
+      
+      if (err.message?.includes("duplicate key")) {
+        errorMessage = "Você já se candidatou a esta vaga anteriormente.";
+      } else if (err.message?.includes("storage")) {
+        errorMessage = "Erro ao enviar o arquivo do currículo. Verifique sua conexão.";
+      } else if (err.message) {
+        errorMessage = `Erro: ${err.message}`;
+      }
+      
+      toast.error(errorMessage, {
+        description: "Se o problema persistir, entre em contato com o suporte.",
+        duration: 5000,
+      });
     } finally {
       setSubmitting(false);
     }

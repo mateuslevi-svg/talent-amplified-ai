@@ -236,6 +236,7 @@ const ApplicationModal = ({
     }
 
     setSubmitting(true);
+    setSubmissionError(null);
     try {
       // 1. Check duplicate
       const { data: existing } = await supabase

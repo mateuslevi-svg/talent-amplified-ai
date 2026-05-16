@@ -214,6 +214,16 @@ const App = () => (
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/auditoria-candidaturas"
+              element={
+                <ProtectedRoute allowedRoles={["super_admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Trilha de Auditoria">
+                    <AuditTrail />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
 
             {/* Protected: any authenticated user */}
             <Route

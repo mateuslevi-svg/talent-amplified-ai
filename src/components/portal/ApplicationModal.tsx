@@ -229,7 +229,7 @@ const ApplicationModal = ({
     setStep("cover_letter");
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (retryCount = 0) => {
     if (!quizResult) {
       toast.error("Complete a avaliação antes de enviar.");
       return;
@@ -347,7 +347,7 @@ const ApplicationModal = ({
           job_id: jobId,
           status: "success",
           step: "final_submission",
-          metadata: { application_id: insertedApp?.id }
+          metadata: { application_id: insertedApp?.id, retries: retryCount }
         });
       } catch (logErr) {
         console.error("Failed to log success audit:", logErr);
@@ -371,7 +371,29 @@ const ApplicationModal = ({
     } catch (err: any) {
       console.error("[ApplicationModal] Error:", err);
       
-      // Log failure
+      // Automatic retry logic (up to 2 retries with exponential backoff)
+      if (retryCount < 2 && !err.message?.includes("duplicate key")) {
+        const nextRetry = retryCount + 1;
+        const delay = Math.pow(2, nextRetry) * 1000;
+        
+        console.log(`Retrying submission (${nextRetry}/2) in ${delay}ms...`);
+        
+        // Log retry attempt
+        try {
+          await (supabase.from("application_audit_logs" as any) as any).insert({
+            candidate_id: userId,
+            job_id: jobId,
+            status: "retrying",
+            step: "submission_process",
+            metadata: { retry_count: nextRetry, error: err.message }
+          });
+        } catch (lErr) {}
+
+        setTimeout(() => handleSubmit(nextRetry), delay);
+        return;
+      }
+
+      // Log failure if no more retries or specific error
       try {
         await (supabase.from("application_audit_logs" as any) as any).insert({
           candidate_id: userId,
@@ -381,7 +403,8 @@ const ApplicationModal = ({
           error_message: err.message || "Unknown error",
           metadata: { 
             error_stack: err.stack,
-            step_at_failure: step 
+            step_at_failure: step,
+            total_retries: retryCount
           }
         });
       } catch (logErr) {

@@ -104,6 +104,7 @@ const ApplicationModal = ({
   const [quizResult, setQuizResult] = useState<QuizResult | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
 
   const validSkills = (skills || [])
     .map((s) => s.trim())

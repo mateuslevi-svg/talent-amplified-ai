@@ -44,6 +44,39 @@ export type Database = {
         }
         Relationships: []
       }
+      application_audit_logs: {
+        Row: {
+          candidate_id: string | null
+          created_at: string | null
+          error_message: string | null
+          id: string
+          job_id: string | null
+          metadata: Json | null
+          status: string
+          step: string | null
+        }
+        Insert: {
+          candidate_id?: string | null
+          created_at?: string | null
+          error_message?: string | null
+          id?: string
+          job_id?: string | null
+          metadata?: Json | null
+          status: string
+          step?: string | null
+        }
+        Update: {
+          candidate_id?: string | null
+          created_at?: string | null
+          error_message?: string | null
+          id?: string
+          job_id?: string | null
+          metadata?: Json | null
+          status?: string
+          step?: string | null
+        }
+        Relationships: []
+      }
       application_notes: {
         Row: {
           application_id: string

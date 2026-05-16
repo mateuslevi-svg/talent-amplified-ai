@@ -104,6 +104,7 @@ const ApplicationModal = ({
   const [quizResult, setQuizResult] = useState<QuizResult | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
 
   const validSkills = (skills || [])
     .map((s) => s.trim())
@@ -235,6 +236,7 @@ const ApplicationModal = ({
     }
 
     setSubmitting(true);
+    setSubmissionError(null);
     try {
       // 1. Check duplicate
       const { data: existing } = await supabase
@@ -397,6 +399,7 @@ const ApplicationModal = ({
         errorMessage = `Erro: ${err.message}`;
       }
       
+      setSubmissionError(errorMessage);
       toast.error(errorMessage, {
         description: "Se o problema persistir, entre em contato com o suporte.",
         duration: 5000,
@@ -415,6 +418,7 @@ const ApplicationModal = ({
     setQuizResult(null);
     setStep("profile_check");
     setProfileCheck(null);
+    setSubmissionError(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -607,11 +611,20 @@ const ApplicationModal = ({
                 <p className="mt-1 text-right text-xs text-muted-foreground">{coverLetter.length}/2000</p>
               </div>
 
+              {submissionError && (
+                <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <p>{submissionError}</p>
+                </div>
+              )}
+
               <div className="flex justify-end gap-2 border-t border-border pt-4">
                 <Button variant="outline" onClick={() => handleClose(false)} disabled={submitting}>Cancelar</Button>
-                <Button onClick={handleSubmit} disabled={submitting}>
+                <Button onClick={handleSubmit} disabled={submitting} variant={submissionError ? "destructive" : "default"}>
                   {submitting ? (
                     <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Enviando...</>
+                  ) : submissionError ? (
+                    "Tentar novamente"
                   ) : (
                     "Enviar candidatura"
                   )}

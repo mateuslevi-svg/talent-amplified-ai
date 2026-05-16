@@ -399,6 +399,7 @@ const ApplicationModal = ({
         errorMessage = `Erro: ${err.message}`;
       }
       
+      setSubmissionError(errorMessage);
       toast.error(errorMessage, {
         description: "Se o problema persistir, entre em contato com o suporte.",
         duration: 5000,

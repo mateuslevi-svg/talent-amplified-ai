@@ -643,7 +643,7 @@ const ApplicationModal = ({
 
               <div className="flex justify-end gap-2 border-t border-border pt-4">
                 <Button variant="outline" onClick={() => handleClose(false)} disabled={submitting}>Cancelar</Button>
-                <Button onClick={handleSubmit} disabled={submitting} variant={submissionError ? "destructive" : "default"}>
+                <Button onClick={() => handleSubmit(0)} disabled={submitting} variant={submissionError ? "destructive" : "default"}>
                   {submitting ? (
                     <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Enviando...</>
                   ) : submissionError ? (

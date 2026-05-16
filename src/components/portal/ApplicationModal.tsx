@@ -611,11 +611,20 @@ const ApplicationModal = ({
                 <p className="mt-1 text-right text-xs text-muted-foreground">{coverLetter.length}/2000</p>
               </div>
 
+              {submissionError && (
+                <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <p>{submissionError}</p>
+                </div>
+              )}
+
               <div className="flex justify-end gap-2 border-t border-border pt-4">
                 <Button variant="outline" onClick={() => handleClose(false)} disabled={submitting}>Cancelar</Button>
-                <Button onClick={handleSubmit} disabled={submitting}>
+                <Button onClick={handleSubmit} disabled={submitting} variant={submissionError ? "destructive" : "default"}>
                   {submitting ? (
                     <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Enviando...</>
+                  ) : submissionError ? (
+                    "Tentar novamente"
                   ) : (
                     "Enviar candidatura"
                   )}

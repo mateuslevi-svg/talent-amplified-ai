@@ -188,12 +188,42 @@ const ApplicationModal = ({
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleNextFromResumeSkills = () => {
+  const handleNextFromResumeSkills = async () => {
     if (!validateResumeSkills()) return;
+    
+    // Log step transition
+    try {
+      await supabase.from("application_audit_logs").insert({
+        candidate_id: userId,
+        job_id: jobId,
+        status: "success",
+        step: "resume_skills_completed",
+        metadata: { timestamp: new Date().toISOString() }
+      });
+    } catch (err) {
+      console.error("Failed to log audit:", err);
+    }
+    
     setStep("assessment");
   };
 
-  const handleQuizComplete = (result: QuizResult) => {
+  const handleQuizComplete = async (result: QuizResult) => {
+    // Log assessment completion
+    try {
+      await supabase.from("application_audit_logs").insert({
+        candidate_id: userId,
+        job_id: jobId,
+        status: "success",
+        step: "assessment_completed",
+        metadata: { 
+          quiz_status: result.status,
+          questions_answered: result.questions_answered
+        }
+      });
+    } catch (err) {
+      console.error("Failed to log audit:", err);
+    }
+    
     setQuizResult(result);
     setStep("cover_letter");
   };

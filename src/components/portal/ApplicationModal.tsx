@@ -338,6 +338,19 @@ const ApplicationModal = ({
 
       if (insertError) throw insertError;
 
+      // Log success
+      try {
+        await (supabase.from("application_audit_logs" as any) as any).insert({
+          candidate_id: userId,
+          job_id: jobId,
+          status: "success",
+          step: "final_submission",
+          metadata: { application_id: insertedApp?.id }
+        });
+      } catch (logErr) {
+        console.error("Failed to log success audit:", logErr);
+      }
+
       // 7. Trigger assessment + AI candidate analysis async (don't wait)
       if (insertedApp) {
         supabase.functions.invoke("analyze-assessment", {

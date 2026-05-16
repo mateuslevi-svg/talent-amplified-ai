@@ -368,6 +368,24 @@ const ApplicationModal = ({
       onOpenChange(false);
     } catch (err: any) {
       console.error("[ApplicationModal] Error:", err);
+      
+      // Log failure
+      try {
+        await (supabase.from("application_audit_logs" as any) as any).insert({
+          candidate_id: userId,
+          job_id: jobId,
+          status: "failed",
+          step: "submission_process",
+          error_message: err.message || "Unknown error",
+          metadata: { 
+            error_stack: err.stack,
+            step_at_failure: step 
+          }
+        });
+      } catch (logErr) {
+        console.error("Failed to log failure audit:", logErr);
+      }
+
       // Extraindo mensagem de erro mais amigável se possível
       let errorMessage = "Erro ao enviar candidatura. Por favor, tente novamente.";
       

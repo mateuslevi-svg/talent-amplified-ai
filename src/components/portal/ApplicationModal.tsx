@@ -262,7 +262,7 @@ const ApplicationModal = ({
         .single();
 
       // 7. Insert application
-      const { data: insertedApp, error: insertError } = await supabase.from("applications").insert({
+      const insertData: any = {
         job_id: jobId,
         candidate_id: userId,
         cover_letter: coverLetter.trim() || null,
@@ -279,8 +279,32 @@ const ApplicationModal = ({
         },
         evaluation_data: evaluationData,
         stage_id: initialStage?.id || null,
-        stage: initialStage?.name as any || "candidatura_recebida",
-      } as any).select("id").single();
+      };
+
+      // Only add stage name if it's one of the allowed enum values
+      const validEnumStages = [
+        "candidatura_recebida",
+        "triagem_automatica",
+        "analise_rh",
+        "teste_tecnico",
+        "entrevista",
+        "proposta",
+        "contratado",
+        "reprovado"
+      ];
+
+      const stageName = initialStage?.name?.toLowerCase().replace(/\s+/g, "_");
+      if (stageName && validEnumStages.includes(stageName)) {
+        insertData.stage = stageName;
+      } else {
+        insertData.stage = "candidatura_recebida";
+      }
+
+      const { data: insertedApp, error: insertError } = await supabase
+        .from("applications")
+        .insert(insertData)
+        .select("id")
+        .single();
 
       if (insertError) throw insertError;
 

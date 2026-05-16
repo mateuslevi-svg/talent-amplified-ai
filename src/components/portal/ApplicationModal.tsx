@@ -193,7 +193,7 @@ const ApplicationModal = ({
     
     // Log step transition
     try {
-      await supabase.from("application_audit_logs").insert({
+      await (supabase.from("application_audit_logs" as any) as any).insert({
         candidate_id: userId,
         job_id: jobId,
         status: "success",
@@ -210,7 +210,7 @@ const ApplicationModal = ({
   const handleQuizComplete = async (result: QuizResult) => {
     // Log assessment completion
     try {
-      await supabase.from("application_audit_logs").insert({
+      await (supabase.from("application_audit_logs" as any) as any).insert({
         candidate_id: userId,
         job_id: jobId,
         status: "success",

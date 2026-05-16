@@ -188,12 +188,42 @@ const ApplicationModal = ({
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleNextFromResumeSkills = () => {
+  const handleNextFromResumeSkills = async () => {
     if (!validateResumeSkills()) return;
+    
+    // Log step transition
+    try {
+      await (supabase.from("application_audit_logs" as any) as any).insert({
+        candidate_id: userId,
+        job_id: jobId,
+        status: "success",
+        step: "resume_skills_completed",
+        metadata: { timestamp: new Date().toISOString() }
+      });
+    } catch (err) {
+      console.error("Failed to log audit:", err);
+    }
+    
     setStep("assessment");
   };
 
-  const handleQuizComplete = (result: QuizResult) => {
+  const handleQuizComplete = async (result: QuizResult) => {
+    // Log assessment completion
+    try {
+      await (supabase.from("application_audit_logs" as any) as any).insert({
+        candidate_id: userId,
+        job_id: jobId,
+        status: "success",
+        step: "assessment_completed",
+        metadata: { 
+          quiz_status: result.status,
+          questions_answered: result.questions_answered
+        }
+      });
+    } catch (err) {
+      console.error("Failed to log audit:", err);
+    }
+    
     setQuizResult(result);
     setStep("cover_letter");
   };
@@ -308,6 +338,19 @@ const ApplicationModal = ({
 
       if (insertError) throw insertError;
 
+      // Log success
+      try {
+        await (supabase.from("application_audit_logs" as any) as any).insert({
+          candidate_id: userId,
+          job_id: jobId,
+          status: "success",
+          step: "final_submission",
+          metadata: { application_id: insertedApp?.id }
+        });
+      } catch (logErr) {
+        console.error("Failed to log success audit:", logErr);
+      }
+
       // 7. Trigger assessment + AI candidate analysis async (don't wait)
       if (insertedApp) {
         supabase.functions.invoke("analyze-assessment", {
@@ -325,6 +368,24 @@ const ApplicationModal = ({
       onOpenChange(false);
     } catch (err: any) {
       console.error("[ApplicationModal] Error:", err);
+      
+      // Log failure
+      try {
+        await (supabase.from("application_audit_logs" as any) as any).insert({
+          candidate_id: userId,
+          job_id: jobId,
+          status: "failed",
+          step: "submission_process",
+          error_message: err.message || "Unknown error",
+          metadata: { 
+            error_stack: err.stack,
+            step_at_failure: step 
+          }
+        });
+      } catch (logErr) {
+        console.error("Failed to log failure audit:", logErr);
+      }
+
       // Extraindo mensagem de erro mais amigável se possível
       let errorMessage = "Erro ao enviar candidatura. Por favor, tente novamente.";
       

@@ -501,11 +501,11 @@ const GestaoUsuarios = () => {
 
       {/* Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Shield className="h-5 w-5 text-primary" />
-              Editar Permissões
+              Editar Usuário
             </DialogTitle>
           </DialogHeader>
 
@@ -524,6 +524,54 @@ const GestaoUsuarios = () => {
                 </p>
                 <p className="text-xs text-muted-foreground">{editingUser.email}</p>
               </div>
+
+              {/* Profile Tab */}
+              <TabsContent value="profile" className="mt-4 space-y-3">
+                <div className="space-y-2">
+                  <Label>Nome completo (Usuário)</Label>
+                  <Input
+                    value={editProfile.full_name}
+                    onChange={(e) => setEditProfile((p) => ({ ...p, full_name: e.target.value }))}
+                    placeholder="Nome do usuário"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Cidade</Label>
+                  <Input
+                    value={editProfile.city}
+                    onChange={(e) => setEditProfile((p) => ({ ...p, city: e.target.value }))}
+                    placeholder="Cidade"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Telefone</Label>
+                  <Input
+                    value={editProfile.phone}
+                    onChange={(e) => setEditProfile((p) => ({ ...p, phone: e.target.value }))}
+                    placeholder="(00) 00000-0000"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>WhatsApp</Label>
+                  <Input
+                    value={editProfile.whatsapp}
+                    onChange={(e) => setEditProfile((p) => ({ ...p, whatsapp: e.target.value }))}
+                    placeholder="(00) 00000-0000"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Instagram</Label>
+                  <Input
+                    value={editProfile.instagram}
+                    onChange={(e) => setEditProfile((p) => ({ ...p, instagram: e.target.value }))}
+                    placeholder="@usuario"
+                  />
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  O e-mail não pode ser alterado por aqui.
+                </p>
+              </TabsContent>
+
 
               {/* Roles Tab */}
               <TabsContent value="roles" className="mt-4 space-y-3">

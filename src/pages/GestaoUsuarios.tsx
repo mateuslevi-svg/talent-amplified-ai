@@ -733,6 +733,77 @@ const GestaoUsuarios = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Reset Password Dialog */}
+      <Dialog
+        open={resetPwdDialog.open}
+        onOpenChange={(o) => { if (!o) { setResetPwdDialog({ open: false, user: null }); setNewPwd(""); } }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-primary" />
+              Redefinir senha
+            </DialogTitle>
+          </DialogHeader>
+          {resetPwdDialog.user && (
+            <div className="space-y-4 mt-2">
+              <div className="rounded-md border bg-muted/30 p-3 text-sm">
+                <p className="font-medium">{resetPwdDialog.user.full_name || "Sem nome"}</p>
+                <p className="text-xs text-muted-foreground">{resetPwdDialog.user.email}</p>
+              </div>
+              <div className="space-y-2">
+                <Label>Nova senha</Label>
+                <Input
+                  type="password"
+                  placeholder="Mínimo 6 caracteres"
+                  value={newPwd}
+                  onChange={(e) => setNewPwd(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => { setResetPwdDialog({ open: false, user: null }); setNewPwd(""); }}>
+              Cancelar
+            </Button>
+            <Button onClick={handleResetPassword} disabled={resettingPwd}>
+              {resettingPwd ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
+              Redefinir
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete User Confirmation */}
+      <AlertDialog
+        open={deleteDialog.open}
+        onOpenChange={(o) => { if (!o) setDeleteDialog({ open: false, user: null }); }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir usuário?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação é permanente. Todos os dados de perfil, candidaturas e avaliações de{" "}
+              <span className="font-medium text-foreground">
+                {deleteDialog.user?.full_name || deleteDialog.user?.email}
+              </span>{" "}
+              serão removidos.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleDeleteUser(); }}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+              Excluir definitivamente
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.reanalyze-pending-applications]
 verify_jwt = false
+
+[functions.support-ai-agent]
+verify_jwt = false

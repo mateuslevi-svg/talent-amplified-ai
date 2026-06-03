@@ -1534,6 +1534,19 @@ export type Database = {
         Args: { p_company_id: string; p_feature_key: string }
         Returns: string
       }
+      get_invitation_by_token: {
+        Args: { _token: string }
+        Returns: {
+          company_id: string
+          company_logo_url: string
+          company_name: string
+          email: string
+          expires_at: string
+          id: string
+          role: string
+          status: string
+        }[]
+      }
       get_public_platform_stats: {
         Args: never
         Returns: {

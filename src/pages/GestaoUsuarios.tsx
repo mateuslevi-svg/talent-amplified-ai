@@ -452,10 +452,34 @@ const GestaoUsuarios = () => {
                             </div>
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button size="sm" variant="outline" onClick={() => openEdit(u)}>
-                              <Pencil className="mr-1 h-3 w-3" />
-                              Editar
-                            </Button>
+                            <div className="flex items-center justify-end gap-1">
+                              <Button size="sm" variant="outline" onClick={() => openEdit(u)}>
+                                <Pencil className="mr-1 h-3 w-3" />
+                                Editar
+                              </Button>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button size="sm" variant="ghost" className="h-8 w-8 p-0">
+                                    <MoreVertical className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => { setNewPwd(""); setResetPwdDialog({ open: true, user: u }); }}>
+                                    <KeyRound className="mr-2 h-4 w-4" />
+                                    Redefinir senha
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    className="text-destructive focus:text-destructive"
+                                    disabled={u.id === currentUser?.id}
+                                    onClick={() => setDeleteDialog({ open: true, user: u })}
+                                  >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Excluir usuário
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
                           </TableCell>
                         </TableRow>
                       );
@@ -486,8 +510,9 @@ const GestaoUsuarios = () => {
           </DialogHeader>
 
           {editingUser && (
-            <Tabs defaultValue="roles" className="mt-2">
+            <Tabs defaultValue="profile" className="mt-2">
               <TabsList className="w-full">
+                <TabsTrigger value="profile" className="flex-1">Dados</TabsTrigger>
                 <TabsTrigger value="roles" className="flex-1">Papéis</TabsTrigger>
                 <TabsTrigger value="company" className="flex-1">Empresa</TabsTrigger>
                 <TabsTrigger value="pages" className="flex-1">Telas</TabsTrigger>

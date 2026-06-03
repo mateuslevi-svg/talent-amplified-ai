@@ -12,12 +12,36 @@ serve(async (req) => {
   }
 
   try {
-    const { message, sessionId, userId, companyId } = await req.json()
+    const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
+    const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
 
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
+    // Auth check — derive userId/companyId from token, never trust body
+    const authHeader = req.headers.get('Authorization')
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: 'Não autenticado' }), {
+        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+      global: { headers: { Authorization: authHeader } },
+    })
+    const { data: { user: authedUser } } = await userClient.auth.getUser()
+    if (!authedUser) {
+      return new Response(JSON.stringify({ error: 'Não autenticado' }), {
+        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    const { message, sessionId } = await req.json()
+    const userId = authedUser.id
+
+    const supabase = createClient(SUPABASE_URL, SERVICE_KEY)
+
+    // Resolve companyId from authenticated profile
+    const { data: profile } = await supabase
+      .from('profiles').select('company_id').eq('id', userId).maybeSingle()
+    const companyId = profile?.company_id ?? null
 
     // 1. Fetch contextual data
     const { data: plans } = await supabase

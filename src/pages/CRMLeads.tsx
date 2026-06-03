@@ -10,8 +10,6 @@ import { Loader2, Mail, Phone, Building2, Calendar, MessageSquare } from "lucide
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
-const ALLOWED_EMAIL = "mateuslevi@grupoamplifygrowth.com";
-
 interface ContactMessage {
   id: string;
   name: string;
@@ -36,18 +34,12 @@ interface DemoRequest {
 }
 
 const CRMLeads = () => {
-  const { user, loading: authLoading } = useAuth();
+  const { loading: authLoading } = useAuth();
   const [contacts, setContacts] = useState<ContactMessage[]>([]);
   const [demos, setDemos] = useState<DemoRequest[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const isAllowed = user?.email?.toLowerCase() === ALLOWED_EMAIL.toLowerCase();
-
   useEffect(() => {
-    if (!isAllowed) {
-      setLoading(false);
-      return;
-    }
     (async () => {
       const [c, d] = await Promise.all([
         supabase.from("contact_messages").select("*").order("created_at", { ascending: false }),
@@ -57,7 +49,7 @@ const CRMLeads = () => {
       if (d.data) setDemos(d.data as DemoRequest[]);
       setLoading(false);
     })();
-  }, [isAllowed]);
+  }, []);
 
   if (authLoading) {
     return (

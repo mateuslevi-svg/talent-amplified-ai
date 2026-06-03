@@ -24,6 +24,8 @@ interface UserProfile {
   email: string | null;
   phone: string | null;
   city: string | null;
+  whatsapp: string | null;
+  instagram: string | null;
   company_id: string | null;
   created_at: string;
 }
@@ -102,7 +104,7 @@ const GestaoUsuarios = () => {
     setLoading(true);
     try {
       const [profilesRes, rolesRes, companiesRes] = await Promise.all([
-        supabase.from("profiles").select("id, full_name, email, phone, city, company_id, created_at"),
+        supabase.from("profiles").select("id, full_name, email, phone, city, whatsapp, instagram, company_id, created_at"),
         supabase.from("user_roles").select("id, user_id, role"),
         supabase.from("companies").select("id, name, slug"),
       ]);

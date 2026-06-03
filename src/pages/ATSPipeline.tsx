@@ -514,9 +514,9 @@ const ATSPipeline = () => {
   // Auth guard handled by ProtectedRoute in App.tsx
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background overflow-x-hidden">
       <PortalHeader />
-      <main className="px-4 py-6 lg:px-8">
+      <main className="px-4 py-6 lg:px-8 max-w-full overflow-x-hidden">
         {/* Header */}
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

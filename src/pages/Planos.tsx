@@ -92,7 +92,6 @@ const Planos = () => {
           price_monthly,
           price_yearly,
           description,
-          stripe_price_id,
           plan_features (
             feature_key,
             limit_value

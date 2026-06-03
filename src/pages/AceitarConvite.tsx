@@ -26,26 +26,18 @@ const AceitarConvite = () => {
     }
 
     const fetchInvitation = async () => {
-      const { data, error } = await supabase
-        .from("company_invitations")
-        .select("*, companies(name, logo_url)")
-        .eq("token", token)
-        .eq("status", "pending" as any)
-        .maybeSingle();
+      const { data, error } = await supabase.rpc("get_invitation_by_token", {
+        _token: token,
+      });
 
-      if (error || !data) {
+      const row = Array.isArray(data) ? data[0] : data;
+      if (error || !row) {
         setStatus("invalid");
         return;
       }
 
-      // Check expiry
-      if (new Date(data.expires_at) < new Date()) {
-        setStatus("invalid");
-        return;
-      }
-
-      setInvitation(data);
-      setCompany((data as any).companies);
+      setInvitation(row);
+      setCompany({ name: row.company_name, logo_url: row.company_logo_url });
       setStatus("found");
     };
 

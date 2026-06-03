@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
-import { Users, Shield, Building2, Search, Pencil, Save, X, Plus, Trash2, Loader2 } from "lucide-react";
+import { Users, Shield, Building2, Search, Pencil, Save, X, Plus, Trash2, Loader2, KeyRound, MoreVertical } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, AppRole } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 
@@ -22,6 +24,8 @@ interface UserProfile {
   email: string | null;
   phone: string | null;
   city: string | null;
+  whatsapp: string | null;
+  instagram: string | null;
   company_id: string | null;
   created_at: string;
 }
@@ -62,7 +66,7 @@ const PAGES = [
 ];
 
 const GestaoUsuarios = () => {
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, user: currentUser } = useAuth();
   const [users, setUsers] = useState<(UserProfile & { roles: UserRole[] })[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,8 +75,20 @@ const GestaoUsuarios = () => {
   const [editRoles, setEditRoles] = useState<AppRole[]>([]);
   const [editCompanyId, setEditCompanyId] = useState<string | null>(null);
   const [editAllowedPages, setEditAllowedPages] = useState<string[]>([]);
+  const [editProfile, setEditProfile] = useState<{ full_name: string; phone: string; city: string; whatsapp: string; instagram: string }>({
+    full_name: "", phone: "", city: "", whatsapp: "", instagram: "",
+  });
   const [saving, setSaving] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  // Password reset state
+  const [resetPwdDialog, setResetPwdDialog] = useState<{ open: boolean; user: UserProfile | null }>({ open: false, user: null });
+  const [newPwd, setNewPwd] = useState("");
+  const [resettingPwd, setResettingPwd] = useState(false);
+
+  // Delete user state
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; user: UserProfile | null }>({ open: false, user: null });
+  const [deleting, setDeleting] = useState(false);
 
   // Create user state
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -88,7 +104,7 @@ const GestaoUsuarios = () => {
     setLoading(true);
     try {
       const [profilesRes, rolesRes, companiesRes] = await Promise.all([
-        supabase.from("profiles").select("id, full_name, email, phone, city, company_id, created_at"),
+        supabase.from("profiles").select("id, full_name, email, phone, city, whatsapp, instagram, company_id, created_at"),
         supabase.from("user_roles").select("id, user_id, role"),
         supabase.from("companies").select("id, name, slug"),
       ]);
@@ -122,7 +138,14 @@ const GestaoUsuarios = () => {
     setEditingUser(user);
     setEditRoles(user.roles.map((r) => r.role));
     setEditCompanyId(user.company_id);
-    setEditAllowedPages(PAGES.map((p) => p.key)); // default all pages
+    setEditAllowedPages(PAGES.map((p) => p.key));
+    setEditProfile({
+      full_name: user.full_name || "",
+      phone: user.phone || "",
+      city: user.city || "",
+      whatsapp: user.whatsapp || "",
+      instagram: user.instagram || "",
+    });
     setDialogOpen(true);
   };
 
@@ -149,7 +172,33 @@ const GestaoUsuarios = () => {
         });
       }
 
-      // 2. Update company assignment
+      // 2. Update profile data (name, phone, city, whatsapp, instagram) via secure edge function
+      const profileChanged =
+        editProfile.full_name !== (editingUser.full_name || "") ||
+        editProfile.phone !== (editingUser.phone || "") ||
+        editProfile.city !== (editingUser.city || "") ||
+        editProfile.whatsapp !== (editingUser.whatsapp || "") ||
+        editProfile.instagram !== (editingUser.instagram || "");
+
+      if (profileChanged) {
+        const { data, error } = await supabase.functions.invoke("manage-user", {
+          body: {
+            action: "update_profile",
+            user_id: editingUser.id,
+            profile: {
+              full_name: editProfile.full_name.trim() || null,
+              phone: editProfile.phone.trim() || null,
+              city: editProfile.city.trim() || null,
+              whatsapp: editProfile.whatsapp.trim() || null,
+              instagram: editProfile.instagram.trim() || null,
+            },
+          },
+        });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+      }
+
+      // 3. Update company assignment
       if (editCompanyId !== editingUser.company_id) {
         await supabase
           .from("profiles")
@@ -157,14 +206,58 @@ const GestaoUsuarios = () => {
           .eq("id", editingUser.id);
       }
 
-      toast.success("Permissões atualizadas com sucesso!");
+      toast.success("Usuário atualizado com sucesso!");
       setDialogOpen(false);
       await fetchData();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error saving user:", err);
-      toast.error("Erro ao salvar alterações");
+      toast.error(err.message || "Erro ao salvar alterações");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetPwdDialog.user) return;
+    if (newPwd.length < 6) {
+      toast.error("Senha deve ter ao menos 6 caracteres");
+      return;
+    }
+    setResettingPwd(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("manage-user", {
+        body: { action: "reset_password", user_id: resetPwdDialog.user.id, password: newPwd },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success("Senha redefinida com sucesso!");
+      setResetPwdDialog({ open: false, user: null });
+      setNewPwd("");
+    } catch (err: any) {
+      console.error("Reset password error:", err);
+      toast.error(err.message || "Erro ao redefinir senha");
+    } finally {
+      setResettingPwd(false);
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!deleteDialog.user) return;
+    setDeleting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("manage-user", {
+        body: { action: "delete_user", user_id: deleteDialog.user.id },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success("Usuário excluído com sucesso!");
+      setDeleteDialog({ open: false, user: null });
+      await fetchData();
+    } catch (err: any) {
+      console.error("Delete user error:", err);
+      toast.error(err.message || "Erro ao excluir usuário");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -359,10 +452,34 @@ const GestaoUsuarios = () => {
                             </div>
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button size="sm" variant="outline" onClick={() => openEdit(u)}>
-                              <Pencil className="mr-1 h-3 w-3" />
-                              Editar
-                            </Button>
+                            <div className="flex items-center justify-end gap-1">
+                              <Button size="sm" variant="outline" onClick={() => openEdit(u)}>
+                                <Pencil className="mr-1 h-3 w-3" />
+                                Editar
+                              </Button>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button size="sm" variant="ghost" className="h-8 w-8 p-0">
+                                    <MoreVertical className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => { setNewPwd(""); setResetPwdDialog({ open: true, user: u }); }}>
+                                    <KeyRound className="mr-2 h-4 w-4" />
+                                    Redefinir senha
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    className="text-destructive focus:text-destructive"
+                                    disabled={u.id === currentUser?.id}
+                                    onClick={() => setDeleteDialog({ open: true, user: u })}
+                                  >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Excluir usuário
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
                           </TableCell>
                         </TableRow>
                       );
@@ -384,17 +501,18 @@ const GestaoUsuarios = () => {
 
       {/* Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Shield className="h-5 w-5 text-primary" />
-              Editar Permissões
+              Editar Usuário
             </DialogTitle>
           </DialogHeader>
 
           {editingUser && (
-            <Tabs defaultValue="roles" className="mt-2">
+            <Tabs defaultValue="profile" className="mt-2">
               <TabsList className="w-full">
+                <TabsTrigger value="profile" className="flex-1">Dados</TabsTrigger>
                 <TabsTrigger value="roles" className="flex-1">Papéis</TabsTrigger>
                 <TabsTrigger value="company" className="flex-1">Empresa</TabsTrigger>
                 <TabsTrigger value="pages" className="flex-1">Telas</TabsTrigger>
@@ -406,6 +524,54 @@ const GestaoUsuarios = () => {
                 </p>
                 <p className="text-xs text-muted-foreground">{editingUser.email}</p>
               </div>
+
+              {/* Profile Tab */}
+              <TabsContent value="profile" className="mt-4 space-y-3">
+                <div className="space-y-2">
+                  <Label>Nome completo (Usuário)</Label>
+                  <Input
+                    value={editProfile.full_name}
+                    onChange={(e) => setEditProfile((p) => ({ ...p, full_name: e.target.value }))}
+                    placeholder="Nome do usuário"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Cidade</Label>
+                  <Input
+                    value={editProfile.city}
+                    onChange={(e) => setEditProfile((p) => ({ ...p, city: e.target.value }))}
+                    placeholder="Cidade"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Telefone</Label>
+                  <Input
+                    value={editProfile.phone}
+                    onChange={(e) => setEditProfile((p) => ({ ...p, phone: e.target.value }))}
+                    placeholder="(00) 00000-0000"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>WhatsApp</Label>
+                  <Input
+                    value={editProfile.whatsapp}
+                    onChange={(e) => setEditProfile((p) => ({ ...p, whatsapp: e.target.value }))}
+                    placeholder="(00) 00000-0000"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Instagram</Label>
+                  <Input
+                    value={editProfile.instagram}
+                    onChange={(e) => setEditProfile((p) => ({ ...p, instagram: e.target.value }))}
+                    placeholder="@usuario"
+                  />
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  O e-mail não pode ser alterado por aqui.
+                </p>
+              </TabsContent>
+
 
               {/* Roles Tab */}
               <TabsContent value="roles" className="mt-4 space-y-3">
@@ -567,6 +733,77 @@ const GestaoUsuarios = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Reset Password Dialog */}
+      <Dialog
+        open={resetPwdDialog.open}
+        onOpenChange={(o) => { if (!o) { setResetPwdDialog({ open: false, user: null }); setNewPwd(""); } }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-primary" />
+              Redefinir senha
+            </DialogTitle>
+          </DialogHeader>
+          {resetPwdDialog.user && (
+            <div className="space-y-4 mt-2">
+              <div className="rounded-md border bg-muted/30 p-3 text-sm">
+                <p className="font-medium">{resetPwdDialog.user.full_name || "Sem nome"}</p>
+                <p className="text-xs text-muted-foreground">{resetPwdDialog.user.email}</p>
+              </div>
+              <div className="space-y-2">
+                <Label>Nova senha</Label>
+                <Input
+                  type="password"
+                  placeholder="Mínimo 6 caracteres"
+                  value={newPwd}
+                  onChange={(e) => setNewPwd(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => { setResetPwdDialog({ open: false, user: null }); setNewPwd(""); }}>
+              Cancelar
+            </Button>
+            <Button onClick={handleResetPassword} disabled={resettingPwd}>
+              {resettingPwd ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
+              Redefinir
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete User Confirmation */}
+      <AlertDialog
+        open={deleteDialog.open}
+        onOpenChange={(o) => { if (!o) setDeleteDialog({ open: false, user: null }); }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir usuário?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação é permanente. Todos os dados de perfil, candidaturas e avaliações de{" "}
+              <span className="font-medium text-foreground">
+                {deleteDialog.user?.full_name || deleteDialog.user?.email}
+              </span>{" "}
+              serão removidos.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleDeleteUser(); }}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+              Excluir definitivamente
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

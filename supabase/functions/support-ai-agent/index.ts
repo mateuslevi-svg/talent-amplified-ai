@@ -16,32 +16,34 @@ serve(async (req) => {
     const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
 
-    // Auth check — derive userId/companyId from token, never trust body
+    // Derive userId/companyId from JWT if present (never trust body)
+    let userId: string | null = null
+    let companyId: string | null = null
     const authHeader = req.headers.get('Authorization')
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: 'Não autenticado' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    if (authHeader) {
+      const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+        global: { headers: { Authorization: authHeader } },
       })
-    }
-    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-      global: { headers: { Authorization: authHeader } },
-    })
-    const { data: { user: authedUser } } = await userClient.auth.getUser()
-    if (!authedUser) {
-      return new Response(JSON.stringify({ error: 'Não autenticado' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
+      const { data: { user: authedUser } } = await userClient.auth.getUser()
+      if (authedUser) {
+        userId = authedUser.id
+      }
     }
 
     const { message, sessionId } = await req.json()
-    const userId = authedUser.id
+    if (!message || !sessionId) {
+      return new Response(JSON.stringify({ error: 'message e sessionId são obrigatórios' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
 
     const supabase = createClient(SUPABASE_URL, SERVICE_KEY)
 
-    // Resolve companyId from authenticated profile
-    const { data: profile } = await supabase
-      .from('profiles').select('company_id').eq('id', userId).maybeSingle()
-    const companyId = profile?.company_id ?? null
+    if (userId) {
+      const { data: profile } = await supabase
+        .from('profiles').select('company_id').eq('id', userId).maybeSingle()
+      companyId = profile?.company_id ?? null
+    }
 
     // 1. Fetch contextual data
     const { data: plans } = await supabase

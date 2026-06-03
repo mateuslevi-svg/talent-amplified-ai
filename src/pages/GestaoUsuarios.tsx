@@ -138,7 +138,14 @@ const GestaoUsuarios = () => {
     setEditingUser(user);
     setEditRoles(user.roles.map((r) => r.role));
     setEditCompanyId(user.company_id);
-    setEditAllowedPages(PAGES.map((p) => p.key)); // default all pages
+    setEditAllowedPages(PAGES.map((p) => p.key));
+    setEditProfile({
+      full_name: user.full_name || "",
+      phone: user.phone || "",
+      city: user.city || "",
+      whatsapp: user.whatsapp || "",
+      instagram: user.instagram || "",
+    });
     setDialogOpen(true);
   };
 
@@ -165,7 +172,33 @@ const GestaoUsuarios = () => {
         });
       }
 
-      // 2. Update company assignment
+      // 2. Update profile data (name, phone, city, whatsapp, instagram) via secure edge function
+      const profileChanged =
+        editProfile.full_name !== (editingUser.full_name || "") ||
+        editProfile.phone !== (editingUser.phone || "") ||
+        editProfile.city !== (editingUser.city || "") ||
+        editProfile.whatsapp !== (editingUser.whatsapp || "") ||
+        editProfile.instagram !== (editingUser.instagram || "");
+
+      if (profileChanged) {
+        const { data, error } = await supabase.functions.invoke("manage-user", {
+          body: {
+            action: "update_profile",
+            user_id: editingUser.id,
+            profile: {
+              full_name: editProfile.full_name.trim() || null,
+              phone: editProfile.phone.trim() || null,
+              city: editProfile.city.trim() || null,
+              whatsapp: editProfile.whatsapp.trim() || null,
+              instagram: editProfile.instagram.trim() || null,
+            },
+          },
+        });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+      }
+
+      // 3. Update company assignment
       if (editCompanyId !== editingUser.company_id) {
         await supabase
           .from("profiles")
@@ -173,14 +206,58 @@ const GestaoUsuarios = () => {
           .eq("id", editingUser.id);
       }
 
-      toast.success("Permissões atualizadas com sucesso!");
+      toast.success("Usuário atualizado com sucesso!");
       setDialogOpen(false);
       await fetchData();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error saving user:", err);
-      toast.error("Erro ao salvar alterações");
+      toast.error(err.message || "Erro ao salvar alterações");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetPwdDialog.user) return;
+    if (newPwd.length < 6) {
+      toast.error("Senha deve ter ao menos 6 caracteres");
+      return;
+    }
+    setResettingPwd(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("manage-user", {
+        body: { action: "reset_password", user_id: resetPwdDialog.user.id, password: newPwd },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success("Senha redefinida com sucesso!");
+      setResetPwdDialog({ open: false, user: null });
+      setNewPwd("");
+    } catch (err: any) {
+      console.error("Reset password error:", err);
+      toast.error(err.message || "Erro ao redefinir senha");
+    } finally {
+      setResettingPwd(false);
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!deleteDialog.user) return;
+    setDeleting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("manage-user", {
+        body: { action: "delete_user", user_id: deleteDialog.user.id },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success("Usuário excluído com sucesso!");
+      setDeleteDialog({ open: false, user: null });
+      await fetchData();
+    } catch (err: any) {
+      console.error("Delete user error:", err);
+      toast.error(err.message || "Erro ao excluir usuário");
+    } finally {
+      setDeleting(false);
     }
   };
 

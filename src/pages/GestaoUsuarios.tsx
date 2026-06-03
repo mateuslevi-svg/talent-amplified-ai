@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
-import { Users, Shield, Building2, Search, Pencil, Save, X, Plus, Trash2, Loader2 } from "lucide-react";
+import { Users, Shield, Building2, Search, Pencil, Save, X, Plus, Trash2, Loader2, KeyRound, MoreVertical } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, AppRole } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 
@@ -62,7 +64,7 @@ const PAGES = [
 ];
 
 const GestaoUsuarios = () => {
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, user: currentUser } = useAuth();
   const [users, setUsers] = useState<(UserProfile & { roles: UserRole[] })[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,8 +73,20 @@ const GestaoUsuarios = () => {
   const [editRoles, setEditRoles] = useState<AppRole[]>([]);
   const [editCompanyId, setEditCompanyId] = useState<string | null>(null);
   const [editAllowedPages, setEditAllowedPages] = useState<string[]>([]);
+  const [editProfile, setEditProfile] = useState<{ full_name: string; phone: string; city: string; whatsapp: string; instagram: string }>({
+    full_name: "", phone: "", city: "", whatsapp: "", instagram: "",
+  });
   const [saving, setSaving] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  // Password reset state
+  const [resetPwdDialog, setResetPwdDialog] = useState<{ open: boolean; user: UserProfile | null }>({ open: false, user: null });
+  const [newPwd, setNewPwd] = useState("");
+  const [resettingPwd, setResettingPwd] = useState(false);
+
+  // Delete user state
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; user: UserProfile | null }>({ open: false, user: null });
+  const [deleting, setDeleting] = useState(false);
 
   // Create user state
   const [createDialogOpen, setCreateDialogOpen] = useState(false);

@@ -59,26 +59,6 @@ const CRMLeads = () => {
     );
   }
 
-  if (!isAllowed) {
-    return (
-      <div className="flex min-h-screen flex-col bg-background">
-        <PortalHeader />
-        <main className="flex flex-1 items-center justify-center px-4">
-          <div className="text-center">
-            <h1 className="font-heading text-2xl font-bold text-foreground">Acesso Restrito</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Esta página é exclusiva para o administrador geral.
-            </p>
-            <a href="/" className="mt-4 inline-block text-sm font-medium text-primary hover:underline">
-              ← Voltar ao início
-            </a>
-          </div>
-        </main>
-        <PortalFooter />
-      </div>
-    );
-  }
-
   const fmt = (d: string) => format(new Date(d), "dd/MM/yyyy HH:mm", { locale: ptBR });
 
   return (

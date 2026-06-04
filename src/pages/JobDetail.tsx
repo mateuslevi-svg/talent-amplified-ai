@@ -66,6 +66,14 @@ const JobDetail = () => {
     }
   };
 
+  // Redirect if found via alternative method (slug instead of ID or wrong slug)
+  useEffect(() => {
+    if (job && !isLoading && id !== job.id && id !== job.slug) {
+      console.log(`Redirecting from ${id} to ${job.slug}`);
+      navigate(`/vaga/${job.slug}`, { replace: true });
+    }
+  }, [job, isLoading, id, navigate]);
+
   // Auto-open application modal when redirected back after completing profile
   useEffect(() => {
     if (searchParams.get("autoApply") === "true" && user && job && !isLoading) {

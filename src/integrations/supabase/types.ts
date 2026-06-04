@@ -973,7 +973,7 @@ export type Database = {
           salary_max?: number | null
           salary_min?: number | null
           skills?: string[] | null
-          slug: string
+          slug?: string
           status?: Database["public"]["Enums"]["job_status"]
           title: string
           updated_at?: string

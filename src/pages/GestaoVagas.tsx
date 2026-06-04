@@ -846,7 +846,7 @@ const GestaoVagas = () => {
                       variant="ghost"
                       size="icon"
                       onClick={() => {
-                        const url = `${window.location.origin}/vaga/${job.id}`;
+                        const url = `${window.location.origin}/vaga/${job.slug || job.id}`;
                         navigator.clipboard.writeText(url);
                         toast.success("Link copiado!");
                       }}

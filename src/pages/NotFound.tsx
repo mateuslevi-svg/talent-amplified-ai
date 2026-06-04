@@ -6,6 +6,15 @@ const NotFound = () => {
 
   useEffect(() => {
     console.error("404 Error: User attempted to access non-existent route:", location.pathname);
+    
+    // Fallback: If the path starts with /vagas/ or /vaga/, try to redirect to /vaga/
+    if (location.pathname.startsWith('/vagas/') || location.pathname.startsWith('/vaga/')) {
+      const parts = location.pathname.split('/');
+      const idOrSlug = parts[2];
+      if (idOrSlug) {
+        window.location.href = `/vaga/${idOrSlug}`;
+      }
+    }
   }, [location.pathname]);
 
   return (

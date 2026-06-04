@@ -35,6 +35,7 @@ const Login = () => {
     if (initialized && user) {
       const from = (location.state as any)?.from;
       if (from) {
+        // If we came from a job URL, ensure we preserve it
         navigate(from, { replace: true });
       } else if (isEmpresa) {
         navigate("/dashboard", { replace: true });

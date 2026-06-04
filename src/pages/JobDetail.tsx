@@ -1,4 +1,4 @@
-import { useParams, Link, useSearchParams, useNavigate } from "react-router-dom";
+import { useParams, Link, useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, MapPin, Clock, Briefcase, GraduationCap, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -16,6 +16,7 @@ import SEO from "@/components/SEO";
 const JobDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   
   // Helper to check if string is a valid UUID
@@ -213,7 +214,7 @@ const JobDetail = () => {
                   <Button onClick={() => setApplyOpen(true)}>Candidatar-se</Button>
                 )
               ) : (
-                <Link to="/login" state={{ from: `/vaga/${id}` }} className="inline-flex h-10 shrink-0 items-center rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground">
+                <Link to="/login" state={{ from: location.pathname }} className="inline-flex h-10 shrink-0 items-center rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground">
                   Entrar para candidatar-se
                 </Link>
               )}

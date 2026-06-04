@@ -62,7 +62,7 @@ const JobDetail = () => {
   const handleApplyClose = (open: boolean) => {
     setApplyOpen(open);
     if (!open) {
-      queryClient.invalidateQueries({ queryKey: ["has-applied", id, user?.id] });
+      queryClient.invalidateQueries({ queryKey: ["has-applied", job?.id, user?.id] });
     }
   };
 

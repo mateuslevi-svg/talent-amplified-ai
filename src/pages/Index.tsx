@@ -388,7 +388,7 @@ const Index = () => {
                   transition={{ duration: 0.35, delay: i * 0.04 }}
                 >
                   <Link
-                    to={`/vaga/${job.id}`}
+                    to={`/vaga/${job.slug || job.id}`}
                     className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)] transition-all duration-300 hover:border-primary/30 hover:shadow-[var(--shadow-elevated)] hover:-translate-y-0.5"
                   >
                     <div className="relative h-36 w-full overflow-hidden">

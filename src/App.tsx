@@ -66,6 +66,7 @@ const App = () => (
             {/* Public routes */}
             <Route path="/" element={<ErrorBoundary fallbackTitle="Erro ao carregar portal"><Index /></ErrorBoundary>} />
             <Route path="/vaga/:id" element={<ErrorBoundary fallbackTitle="Erro ao carregar vaga"><JobDetail /></ErrorBoundary>} />
+            <Route path="/vagas/:id" element={<ErrorBoundary fallbackTitle="Erro ao carregar vaga"><JobDetail /></ErrorBoundary>} />
             <Route path="/login" element={<Login />} />
             <Route path="/cadastro" element={<Login />} />
             <Route path="/sobre" element={<ErrorBoundary fallbackTitle="Erro ao carregar página"><Sobre /></ErrorBoundary>} />

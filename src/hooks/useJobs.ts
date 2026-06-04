@@ -38,6 +38,22 @@ export const useJobById = (id: string | undefined) => {
   });
 };
 
+export const useJobBySlug = (slug: string | undefined) => {
+  return useQuery({
+    queryKey: ["job", slug],
+    enabled: !!slug,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("jobs")
+        .select("*, companies(name, logo_url)")
+        .eq("slug", slug!)
+        .maybeSingle();
+      if (error) throw error;
+      return data as JobWithCompany | null;
+    },
+  });
+};
+
 
 export const useCompanyJobs = () => {
   const { data: companyId } = useCompanyId();

@@ -1,8 +1,8 @@
-import { useParams, Link, useSearchParams } from "react-router-dom";
+import { useParams, Link, useSearchParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, MapPin, Clock, Briefcase, GraduationCap, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useJobById } from "@/hooks/useJobs";
+import { useJobById, useJobBySlug } from "@/hooks/useJobs";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,8 +15,28 @@ import SEO from "@/components/SEO";
 
 const JobDetail = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { data: job, isLoading } = useJobById(id);
+  
+  // Helper to check if string is a valid UUID
+  const isUUID = (str: string | undefined) => {
+    if (!str) return false;
+    const regex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    return regex.test(str);
+  };
+
+  // Try fetching by ID first if it looks like a UUID
+  const { data: jobById, isLoading: isLoadingById } = useJobById(isUUID(id) ? id : undefined);
+  
+  // Try fetching by slug if not found by ID or if ID doesn't look like a UUID
+  const shouldSearchBySlug = !isLoadingById && !jobById && !!id;
+  const { data: jobBySlug, isLoading: isLoadingBySlug } = useJobBySlug(shouldSearchBySlug ? id : undefined);
+
+  const job = jobById || jobBySlug;
+  const isLoading = isUUID(id) 
+    ? (isLoadingById || (shouldSearchBySlug && isLoadingBySlug)) 
+    : isLoadingBySlug;
+
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [applyOpen, setApplyOpen] = useState(false);
@@ -29,13 +49,13 @@ const JobDetail = () => {
 
   // Check if user already applied
   const { data: hasApplied } = useQuery({
-    queryKey: ["has-applied", id, user?.id],
-    enabled: !!id && !!user?.id,
+    queryKey: ["has-applied", job?.id, user?.id],
+    enabled: !!job?.id && !!user?.id,
     queryFn: async () => {
       const { data } = await supabase
         .from("applications")
         .select("id")
-        .eq("job_id", id!)
+        .eq("job_id", job!.id)
         .eq("candidate_id", user!.id)
         .maybeSingle();
       return !!data;
@@ -45,9 +65,17 @@ const JobDetail = () => {
   const handleApplyClose = (open: boolean) => {
     setApplyOpen(open);
     if (!open) {
-      queryClient.invalidateQueries({ queryKey: ["has-applied", id, user?.id] });
+      queryClient.invalidateQueries({ queryKey: ["has-applied", job?.id, user?.id] });
     }
   };
+
+  // Redirect if found via alternative method (slug instead of ID or wrong slug)
+  useEffect(() => {
+    if (job && !isLoading && id !== job.id && id !== job.slug) {
+      console.log(`Redirecting from ${id} to ${job.slug}`);
+      navigate(`/vaga/${job.slug}`, { replace: true });
+    }
+  }, [job, isLoading, id, navigate]);
 
   // Auto-open application modal when redirected back after completing profile
   useEffect(() => {

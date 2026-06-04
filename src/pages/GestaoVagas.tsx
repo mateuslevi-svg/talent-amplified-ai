@@ -837,7 +837,7 @@ const GestaoVagas = () => {
                     <Button
                       variant="ghost"
                       size="icon"
-                      onClick={() => window.open(`/vaga/${job.id}`, "_blank")}
+                      onClick={() => window.open(`/vaga/${job.slug || job.id}`, "_blank")}
                       title="Visualizar vaga"
                     >
                       <ExternalLink className="h-4 w-4" />
@@ -846,7 +846,7 @@ const GestaoVagas = () => {
                       variant="ghost"
                       size="icon"
                       onClick={() => {
-                        const url = `${window.location.origin}/vaga/${job.id}`;
+                        const url = `${window.location.origin}/vaga/${job.slug || job.id}`;
                         navigator.clipboard.writeText(url);
                         toast.success("Link copiado!");
                       }}

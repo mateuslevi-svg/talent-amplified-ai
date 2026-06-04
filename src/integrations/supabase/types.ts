@@ -947,6 +947,7 @@ export type Database = {
           salary_max: number | null
           salary_min: number | null
           skills: string[] | null
+          slug: string
           status: Database["public"]["Enums"]["job_status"]
           title: string
           updated_at: string
@@ -972,6 +973,7 @@ export type Database = {
           salary_max?: number | null
           salary_min?: number | null
           skills?: string[] | null
+          slug?: string
           status?: Database["public"]["Enums"]["job_status"]
           title: string
           updated_at?: string
@@ -997,6 +999,7 @@ export type Database = {
           salary_max?: number | null
           salary_min?: number | null
           skills?: string[] | null
+          slug?: string
           status?: Database["public"]["Enums"]["job_status"]
           title?: string
           updated_at?: string
@@ -1595,6 +1598,7 @@ export type Database = {
         Returns: string
       }
       reset_ai_analyses_monthly: { Args: never; Returns: undefined }
+      slugify: { Args: { title: string }; Returns: string }
     }
     Enums: {
       app_role: "admin" | "empresa" | "candidato" | "super_admin"

@@ -46,13 +46,13 @@ const JobDetail = () => {
 
   // Check if user already applied
   const { data: hasApplied } = useQuery({
-    queryKey: ["has-applied", id, user?.id],
-    enabled: !!id && !!user?.id,
+    queryKey: ["has-applied", job?.id, user?.id],
+    enabled: !!job?.id && !!user?.id,
     queryFn: async () => {
       const { data } = await supabase
         .from("applications")
         .select("id")
-        .eq("job_id", id!)
+        .eq("job_id", job!.id)
         .eq("candidate_id", user!.id)
         .maybeSingle();
       return !!data;

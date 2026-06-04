@@ -15,8 +15,25 @@ import SEO from "@/components/SEO";
 
 const JobDetail = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { data: job, isLoading } = useJobById(id);
+  
+  // Helper to check if string is a valid UUID
+  const isUUID = (str: string | undefined) => {
+    if (!str) return false;
+    const regex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    return regex.test(str);
+  };
+
+  // Try fetching by ID first if it looks like a UUID
+  const { data: jobById, isLoading: isLoadingById } = useJobById(isUUID(id) ? id : undefined);
+  
+  // Try fetching by slug if not found by ID or if ID doesn't look like a UUID
+  const { data: jobBySlug, isLoading: isLoadingBySlug } = useJobBySlug(!jobById ? id : undefined);
+
+  const job = jobById || jobBySlug;
+  const isLoading = isUUID(id) ? (isLoadingById || (!jobById && isLoadingBySlug)) : isLoadingBySlug;
+
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [applyOpen, setApplyOpen] = useState(false);

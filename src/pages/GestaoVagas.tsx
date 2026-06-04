@@ -837,7 +837,7 @@ const GestaoVagas = () => {
                     <Button
                       variant="ghost"
                       size="icon"
-                      onClick={() => window.open(`/vaga/${job.id}`, "_blank")}
+                      onClick={() => window.open(`/vaga/${job.slug || job.id}`, "_blank")}
                       title="Visualizar vaga"
                     >
                       <ExternalLink className="h-4 w-4" />

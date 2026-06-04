@@ -185,7 +185,7 @@ const JobDetail = () => {
                   <Button onClick={() => setApplyOpen(true)}>Candidatar-se</Button>
                 )
               ) : (
-                <Link to="/login" state={{ from: `/vagas/${id}` }} className="inline-flex h-10 shrink-0 items-center rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground">
+                <Link to="/login" state={{ from: `/vaga/${id}` }} className="inline-flex h-10 shrink-0 items-center rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground">
                   Entrar para candidatar-se
                 </Link>
               )}

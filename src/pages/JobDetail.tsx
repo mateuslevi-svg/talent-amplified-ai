@@ -29,10 +29,13 @@ const JobDetail = () => {
   const { data: jobById, isLoading: isLoadingById } = useJobById(isUUID(id) ? id : undefined);
   
   // Try fetching by slug if not found by ID or if ID doesn't look like a UUID
-  const { data: jobBySlug, isLoading: isLoadingBySlug } = useJobBySlug(!jobById ? id : undefined);
+  const shouldSearchBySlug = !isLoadingById && !jobById && !!id;
+  const { data: jobBySlug, isLoading: isLoadingBySlug } = useJobBySlug(shouldSearchBySlug ? id : undefined);
 
   const job = jobById || jobBySlug;
-  const isLoading = isUUID(id) ? (isLoadingById || (!jobById && isLoadingBySlug)) : isLoadingBySlug;
+  const isLoading = isUUID(id) 
+    ? (isLoadingById || (shouldSearchBySlug && isLoadingBySlug)) 
+    : isLoadingBySlug;
 
   const { user } = useAuth();
   const queryClient = useQueryClient();

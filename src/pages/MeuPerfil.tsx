@@ -725,7 +725,7 @@ const MeuPerfil = () => {
                   <p className="text-sm text-muted-foreground">Arraste ou clique para enviar</p>
                 )}
                 <label>
-                  <input type="file" accept=".pdf" onChange={handleResumeUpload} className="hidden" />
+                  <input type="file" accept=".pdf,.doc,.docx" onChange={handleResumeUpload} className="hidden" />
                   <span className="cursor-pointer rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
                     {uploading ? "Enviando..." : resumeUrl ? "Trocar arquivo" : "Selecionar PDF"}
                   </span>

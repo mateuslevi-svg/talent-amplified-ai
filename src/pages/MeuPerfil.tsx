@@ -324,8 +324,13 @@ const MeuPerfil = () => {
       toast.error("Arquivo deve ter no máximo 10MB");
       return;
     }
-    if (file.type !== "application/pdf") {
-      toast.error("Apenas arquivos PDF são aceitos");
+    const allowedTypes = [
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error("Formato não permitido. Envie PDF, DOC ou DOCX.");
       return;
     }
 

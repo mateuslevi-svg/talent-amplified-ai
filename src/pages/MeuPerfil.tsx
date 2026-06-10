@@ -324,8 +324,13 @@ const MeuPerfil = () => {
       toast.error("Arquivo deve ter no máximo 10MB");
       return;
     }
-    if (file.type !== "application/pdf") {
-      toast.error("Apenas arquivos PDF são aceitos");
+    const allowedTypes = [
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error("Formato não permitido. Envie PDF, DOC ou DOCX.");
       return;
     }
 
@@ -339,12 +344,11 @@ const MeuPerfil = () => {
       // This ensures consistency with ApplicationModal and signed URL generation in ATS
       const { error: profileError } = await supabase
         .from("profiles")
-        .upsert({
-          id: user.id,
-          email: user.email || null,
+        .update({
           resume_url: filePath,
           updated_at: new Date().toISOString(),
-        });
+        })
+        .eq("id", user.id);
 
       if (profileError) {
         throw profileError;
@@ -356,7 +360,7 @@ const MeuPerfil = () => {
       toast.success("Currículo enviado!");
     } catch (err) {
       console.error("Resume upload error:", err);
-      toast.error("Erro ao enviar currículo");
+      toast.error("Erro ao enviar currículo: " + (err.message || "Tente novamente"));
     } finally {
       setUploading(false);
     }
@@ -708,7 +712,7 @@ const MeuPerfil = () => {
           {step === 4 && (
             <div className="space-y-5">
               <h2 className="font-heading text-lg font-semibold text-foreground">Currículo</h2>
-              <p className="text-sm text-muted-foreground">Envie seu currículo em PDF (máximo 10MB)</p>
+              <p className="text-sm text-muted-foreground">Envie seu currículo em PDF, DOC ou DOCX (máximo 10MB)</p>
 
               <div className="flex flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-border py-12">
                 <Upload className="h-10 w-10 text-muted-foreground" />
@@ -721,7 +725,7 @@ const MeuPerfil = () => {
                   <p className="text-sm text-muted-foreground">Arraste ou clique para enviar</p>
                 )}
                 <label>
-                  <input type="file" accept=".pdf" onChange={handleResumeUpload} className="hidden" />
+                  <input type="file" accept=".pdf,.doc,.docx" onChange={handleResumeUpload} className="hidden" />
                   <span className="cursor-pointer rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
                     {uploading ? "Enviando..." : resumeUrl ? "Trocar arquivo" : "Selecionar PDF"}
                   </span>

@@ -712,7 +712,7 @@ const MeuPerfil = () => {
           {step === 4 && (
             <div className="space-y-5">
               <h2 className="font-heading text-lg font-semibold text-foreground">Currículo</h2>
-              <p className="text-sm text-muted-foreground">Envie seu currículo em PDF (máximo 10MB)</p>
+              <p className="text-sm text-muted-foreground">Envie seu currículo em PDF, DOC ou DOCX (máximo 10MB)</p>
 
               <div className="flex flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-border py-12">
                 <Upload className="h-10 w-10 text-muted-foreground" />

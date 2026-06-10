@@ -355,7 +355,7 @@ const MeuPerfil = () => {
       toast.success("Currículo enviado!");
     } catch (err) {
       console.error("Resume upload error:", err);
-      toast.error("Erro ao enviar currículo");
+      toast.error("Erro ao enviar currículo: " + (err.message || "Tente novamente"));
     } finally {
       setUploading(false);
     }

@@ -371,18 +371,28 @@ serve(async (req) => {
 
         if (!fileError && fileData) {
           const fileBytes = new Uint8Array(await fileData.arrayBuffer());
-          const basicText = tryBasicTextExtraction(fileBytes, filePath);
+          const isDocx = filePath.toLowerCase().endsWith(".docx") ||
+            (fileBytes[0] === 0x50 && fileBytes[1] === 0x4b);
+
+          let basicText = "";
+          if (isDocx) {
+            basicText = await extractDocxText(fileBytes);
+            if (basicText) console.log("DOCX extracted, length:", basicText.length);
+          } else {
+            basicText = tryBasicTextExtraction(fileBytes, filePath);
+          }
           const basicVal = validateExtractedText(basicText);
 
           if (basicVal.isValid && basicVal.wordCount >= 15) {
             resumeText = basicText.substring(0, 6000);
             resumeParseStatus = "parsed";
             resumeTextExtracted = true;
-            extractionMethod = "basic_text";
+            extractionMethod = isDocx ? "docx_unzip" : "basic_text";
           } else {
-            // Level 2: Gemini multimodal fallback
+            // Level 2: Gemini multimodal fallback (PDF only — Gemini doesn't accept docx)
             console.log("Basic extraction insufficient, trying Gemini fallback...");
-            const geminiText = await extractWithGemini(fileBytes, filePath);
+            const canUseGemini = !isDocx; // Gemini image_url doesn't support docx
+            const geminiText = canUseGemini ? await extractWithGemini(fileBytes, filePath) : "";
             const geminiVal = validateExtractedText(geminiText);
             if (geminiVal.isValid && geminiVal.wordCount >= 30) {
               resumeText = geminiText.substring(0, 8000);

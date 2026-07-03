@@ -28,6 +28,40 @@ function tryBasicTextExtraction(bytes: Uint8Array, fileName: string): string {
   return ratio > 0.7 ? text.substring(0, 10000).trim() : "";
 }
 
+// DOCX extraction: unzip and pull text from document.xml + headers/footers
+async function extractDocxText(bytes: Uint8Array): Promise<string> {
+  try {
+    const zip = await JSZip.loadAsync(bytes);
+    const targets = Object.keys(zip.files).filter((name) =>
+      name === "word/document.xml" ||
+      /^word\/(header|footer)\d*\.xml$/.test(name)
+    );
+    if (targets.length === 0) return "";
+    const parts: string[] = [];
+    for (const name of targets) {
+      const xml = await zip.files[name].async("string");
+      // Convert paragraph/line breaks to spaces, then strip tags
+      const withBreaks = xml
+        .replace(/<w:tab[^>]*\/>/g, " ")
+        .replace(/<w:br[^>]*\/>/g, "\n")
+        .replace(/<\/w:p>/g, "\n");
+      const stripped = withBreaks.replace(/<[^>]+>/g, "");
+      const decoded = stripped
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n, 10)));
+      parts.push(decoded);
+    }
+    return parts.join("\n").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  } catch (e) {
+    console.error("DOCX extraction failed:", e);
+    return "";
+  }
+}
+
 function validateExtractedText(text: string): { isValid: boolean; wordCount: number } {
   const words = text.replace(/\s+/g, " ").trim().split(" ").filter(w => w.length > 1);
   const kws = ["experiência","formação","educação","habilidade","objetivo","profissional","cargo","empresa","graduação","curso","certificação","contato","competência","trabalho","resumo","perfil","idioma","experience","education","skills","professional"];

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import JSZip from "https://esm.sh/jszip@3.10.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -25,6 +26,40 @@ function tryBasicTextExtraction(bytes: Uint8Array, fileName: string): string {
   }
   const ratio = (text.match(/[a-zA-ZÀ-ÿ0-9\s,.;:!?@\-]/g) || []).length / Math.max(text.length, 1);
   return ratio > 0.7 ? text.substring(0, 10000).trim() : "";
+}
+
+// DOCX extraction: unzip and pull text from document.xml + headers/footers
+async function extractDocxText(bytes: Uint8Array): Promise<string> {
+  try {
+    const zip = await JSZip.loadAsync(bytes);
+    const targets = Object.keys(zip.files).filter((name) =>
+      name === "word/document.xml" ||
+      /^word\/(header|footer)\d*\.xml$/.test(name)
+    );
+    if (targets.length === 0) return "";
+    const parts: string[] = [];
+    for (const name of targets) {
+      const xml = await zip.files[name].async("string");
+      // Convert paragraph/line breaks to spaces, then strip tags
+      const withBreaks = xml
+        .replace(/<w:tab[^>]*\/>/g, " ")
+        .replace(/<w:br[^>]*\/>/g, "\n")
+        .replace(/<\/w:p>/g, "\n");
+      const stripped = withBreaks.replace(/<[^>]+>/g, "");
+      const decoded = stripped
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n, 10)));
+      parts.push(decoded);
+    }
+    return parts.join("\n").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  } catch (e) {
+    console.error("DOCX extraction failed:", e);
+    return "";
+  }
 }
 
 function validateExtractedText(text: string): { isValid: boolean; wordCount: number } {
@@ -336,18 +371,28 @@ serve(async (req) => {
 
         if (!fileError && fileData) {
           const fileBytes = new Uint8Array(await fileData.arrayBuffer());
-          const basicText = tryBasicTextExtraction(fileBytes, filePath);
+          const isDocx = filePath.toLowerCase().endsWith(".docx") ||
+            (fileBytes[0] === 0x50 && fileBytes[1] === 0x4b);
+
+          let basicText = "";
+          if (isDocx) {
+            basicText = await extractDocxText(fileBytes);
+            if (basicText) console.log("DOCX extracted, length:", basicText.length);
+          } else {
+            basicText = tryBasicTextExtraction(fileBytes, filePath);
+          }
           const basicVal = validateExtractedText(basicText);
 
           if (basicVal.isValid && basicVal.wordCount >= 15) {
             resumeText = basicText.substring(0, 6000);
             resumeParseStatus = "parsed";
             resumeTextExtracted = true;
-            extractionMethod = "basic_text";
+            extractionMethod = isDocx ? "docx_unzip" : "basic_text";
           } else {
-            // Level 2: Gemini multimodal fallback
+            // Level 2: Gemini multimodal fallback (PDF only — Gemini doesn't accept docx)
             console.log("Basic extraction insufficient, trying Gemini fallback...");
-            const geminiText = await extractWithGemini(fileBytes, filePath);
+            const canUseGemini = !isDocx; // Gemini image_url doesn't support docx
+            const geminiText = canUseGemini ? await extractWithGemini(fileBytes, filePath) : "";
             const geminiVal = validateExtractedText(geminiText);
             if (geminiVal.isValid && geminiVal.wordCount >= 30) {
               resumeText = geminiText.substring(0, 8000);

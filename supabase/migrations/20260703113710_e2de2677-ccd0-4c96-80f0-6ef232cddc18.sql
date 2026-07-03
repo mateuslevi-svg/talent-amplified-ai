@@ -1,0 +1,1 @@
+UPDATE public.applications SET ai_analysis = NULL, ai_score = NULL WHERE id = '889020ad-6e5e-4160-99ee-dfa461c136a6';

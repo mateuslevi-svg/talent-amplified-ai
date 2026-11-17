@@ -38,15 +38,18 @@ const LIKERT_OPTIONS = [
 const likertLabel = (value: number | undefined) =>
   LIKERT_OPTIONS.find((o) => o.value === value)?.label || "Não respondida";
 
+type BehavioralSource =
+  | { type: "application"; jobId: string; userId: string }
+  | { type: "team"; evaluationId: string };
+
 interface BehavioralAssessmentProps {
-  jobId: string;
-  userId: string;
+  source: BehavioralSource;
   onComplete: (attemptId: string) => void;
 }
 
 type Phase = "loading" | "error" | "intro" | "reuse_confirm" | "questions" | "review";
 
-const BehavioralAssessment = ({ jobId, userId, onComplete }: BehavioralAssessmentProps) => {
+const BehavioralAssessment = ({ source, onComplete }: BehavioralAssessmentProps) => {
   const [phase, setPhase] = useState<Phase>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [attempt, setAttempt] = useState<StartAttemptResult | null>(null);
@@ -60,7 +63,9 @@ const BehavioralAssessment = ({ jobId, userId, onComplete }: BehavioralAssessmen
     setPhase("loading");
     setErrorMessage(null);
     try {
-      const { data, error } = await (supabase.rpc as any)("start_behavioral_attempt", { p_job_id: jobId });
+      const { data, error } = source.type === "team"
+        ? await (supabase.rpc as any)("start_team_behavioral_attempt", { p_evaluation_id: source.evaluationId })
+        : await (supabase.rpc as any)("start_behavioral_attempt", { p_job_id: source.jobId });
       if (error) throw error;
       const result = data as StartAttemptResult;
       setAttempt(result);
@@ -71,16 +76,18 @@ const BehavioralAssessment = ({ jobId, userId, onComplete }: BehavioralAssessmen
         setPhase("intro");
       }
     } catch (err: any) {
-      console.error("[BehavioralAssessment] start_behavioral_attempt failed:", err);
+      console.error("[BehavioralAssessment] start attempt failed:", err);
       const msg = err?.message || "";
       let friendly = "Não foi possível carregar a avaliação comportamental. Tente novamente.";
       if (msg.includes("no_published_version")) {
-        friendly = "A avaliação comportamental ainda não está disponível para esta vaga. Você pode continuar sua candidatura normalmente.";
+        friendly = source.type === "team"
+          ? "A avaliação comportamental ainda não está disponível (nenhuma versão publicada do instrumento). Esta etapa pode ser pulada por enquanto."
+          : "A avaliação comportamental ainda não está disponível para esta vaga. Você pode continuar sua candidatura normalmente.";
       }
       setErrorMessage(friendly);
       setPhase("error");
     }
-  }, [jobId]);
+  }, [source]);
 
   useEffect(() => {
     loadAttempt();
@@ -115,20 +122,22 @@ const BehavioralAssessment = ({ jobId, userId, onComplete }: BehavioralAssessmen
     if (!attempt) return;
     setConfirmingReuse(true);
     try {
-      try {
-        await (supabase.from("application_audit_logs" as any) as any).insert({
-          candidate_id: userId,
-          job_id: jobId,
-          status: "success",
-          step: "behavioral_assessment_reused",
-          metadata: {
-            attempt_id: attempt.attempt_id,
-            version_number: attempt.version_number,
-            original_completed_at: attempt.completed_at,
-          },
-        });
-      } catch (logErr) {
-        console.error("Failed to log reuse audit:", logErr);
+      if (source.type === "application") {
+        try {
+          await (supabase.from("application_audit_logs" as any) as any).insert({
+            candidate_id: source.userId,
+            job_id: source.jobId,
+            status: "success",
+            step: "behavioral_assessment_reused",
+            metadata: {
+              attempt_id: attempt.attempt_id,
+              version_number: attempt.version_number,
+              original_completed_at: attempt.completed_at,
+            },
+          });
+        } catch (logErr) {
+          console.error("Failed to log reuse audit:", logErr);
+        }
       }
       onComplete(attempt.attempt_id);
     } finally {

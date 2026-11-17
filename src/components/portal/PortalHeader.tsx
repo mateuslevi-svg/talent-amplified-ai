@@ -50,6 +50,7 @@ const PortalHeader = () => {
               <Link to="/dashboard" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Dashboard</Link>
               <Link to="/gestao-vagas" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Gestão de Vagas</Link>
               <Link to="/ats" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Pipeline ATS</Link>
+              <Link to="/equipe" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Análise de Equipe</Link>
               <Link to="/config-empresa" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Empresa</Link>
               <Link to="/convidar-membros" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Equipe</Link>
               <Link to="/minha-assinatura" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Assinatura</Link>
@@ -119,6 +120,7 @@ const PortalHeader = () => {
                 <Link to="/dashboard" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Dashboard</Link>
                 <Link to="/gestao-vagas" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Gestão de Vagas</Link>
                 <Link to="/ats" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Pipeline ATS</Link>
+                <Link to="/equipe" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Análise de Equipe</Link>
                 <Link to="/config-empresa" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Empresa</Link>
                 <Link to="/convidar-membros" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Equipe</Link>
                 <Link to="/minha-assinatura" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Assinatura</Link>

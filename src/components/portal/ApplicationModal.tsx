@@ -626,7 +626,7 @@ const ApplicationModal = ({
 
           {/* STEP: Behavioral profile assessment */}
           {step === "behavioral" && (
-            <BehavioralAssessment jobId={jobId} userId={userId} onComplete={handleBehavioralComplete} />
+            <BehavioralAssessment source={{ type: "application", jobId, userId }} onComplete={handleBehavioralComplete} />
           )}
 
           {/* STEP: Cover letter + submit */}

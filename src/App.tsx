@@ -36,6 +36,9 @@ const Contato = lazy(() => import("./pages/Contato.tsx"));
 const CRMLeads = lazy(() => import("./pages/CRMLeads.tsx"));
 const AuditTrail = lazy(() => import("./pages/AuditTrail.tsx"));
 const GestaoAvaliacaoComportamental = lazy(() => import("./pages/GestaoAvaliacaoComportamental.tsx"));
+const AnaliseEquipe = lazy(() => import("./pages/AnaliseEquipe.tsx"));
+const RelatorioEquipe = lazy(() => import("./pages/RelatorioEquipe.tsx"));
+const AvaliacaoEquipeConvite = lazy(() => import("./pages/AvaliacaoEquipeConvite.tsx"));
 import SupportAIAgent from "./components/SupportAIAgent";
 
 const RouteFallback = () => (
@@ -74,6 +77,7 @@ const App = () => (
             <Route path="/aceitar-convite" element={<ErrorBoundary fallbackTitle="Erro ao carregar convite"><AceitarConvite /></ErrorBoundary>} />
             <Route path="/planos" element={<ErrorBoundary fallbackTitle="Erro ao carregar planos"><Planos /></ErrorBoundary>} />
             <Route path="/contato" element={<ErrorBoundary fallbackTitle="Erro ao carregar Contato"><Contato /></ErrorBoundary>} />
+            <Route path="/avaliacao-equipe" element={<ErrorBoundary fallbackTitle="Erro ao carregar avaliação"><AvaliacaoEquipeConvite /></ErrorBoundary>} />
             <Route
               path="/cadastro-empresa"
               element={
@@ -142,6 +146,26 @@ const App = () => (
                 <ProtectedRoute allowedRoles={["empresa", "admin"]}>
                   <ErrorBoundary fallbackTitle="Erro ao carregar Pipeline ATS">
                     <ATSPipeline />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/equipe"
+              element={
+                <ProtectedRoute allowedRoles={["empresa", "admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Análise de Equipe">
+                    <AnaliseEquipe />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/equipe/relatorio/:evaluationId"
+              element={
+                <ProtectedRoute allowedRoles={["empresa", "admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar relatório">
+                    <RelatorioEquipe />
                   </ErrorBoundary>
                 </ProtectedRoute>
               }

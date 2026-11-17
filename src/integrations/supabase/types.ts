@@ -113,6 +113,7 @@ export type Database = {
         Row: {
           ai_analysis: Json | null
           ai_score: number | null
+          behavioral_attempt_id: string | null
           candidate_id: string
           cover_letter: string | null
           created_at: string
@@ -128,6 +129,7 @@ export type Database = {
         Insert: {
           ai_analysis?: Json | null
           ai_score?: number | null
+          behavioral_attempt_id?: string | null
           candidate_id: string
           cover_letter?: string | null
           created_at?: string
@@ -143,6 +145,7 @@ export type Database = {
         Update: {
           ai_analysis?: Json | null
           ai_score?: number | null
+          behavioral_attempt_id?: string | null
           candidate_id?: string
           cover_letter?: string | null
           created_at?: string
@@ -156,6 +159,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "applications_behavioral_attempt_id_fkey"
+            columns: ["behavioral_attempt_id"]
+            isOneToOne: false
+            referencedRelation: "behavioral_assessment_attempts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "applications_job_id_fkey"
             columns: ["job_id"]
@@ -171,6 +181,249 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      behavioral_assessment_attempts: {
+        Row: {
+          candidate_id: string
+          completed_at: string | null
+          id: string
+          last_updated_at: string
+          started_at: string
+          status: string
+          version_id: string
+        }
+        Insert: {
+          candidate_id: string
+          completed_at?: string | null
+          id?: string
+          last_updated_at?: string
+          started_at?: string
+          status?: string
+          version_id: string
+        }
+        Update: {
+          candidate_id?: string
+          completed_at?: string | null
+          id?: string
+          last_updated_at?: string
+          started_at?: string
+          status?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "behavioral_assessment_attempts_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "behavioral_instrument_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      behavioral_assessment_responses: {
+        Row: {
+          answered_at: string
+          attempt_id: string
+          id: string
+          item_id: string
+          value: number
+        }
+        Insert: {
+          answered_at?: string
+          attempt_id: string
+          id?: string
+          item_id: string
+          value: number
+        }
+        Update: {
+          answered_at?: string
+          attempt_id?: string
+          id?: string
+          item_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "behavioral_assessment_responses_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: false
+            referencedRelation: "behavioral_assessment_attempts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "behavioral_assessment_responses_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "behavioral_instrument_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      behavioral_assessment_results: {
+        Row: {
+          attempt_id: string
+          calculated_at: string
+          calculation_rule: string
+          id: string
+          index_c: number
+          index_d: number
+          index_i: number
+          index_s: number
+          version_id: string
+        }
+        Insert: {
+          attempt_id: string
+          calculated_at?: string
+          calculation_rule: string
+          id?: string
+          index_c: number
+          index_d: number
+          index_i: number
+          index_s: number
+          version_id: string
+        }
+        Update: {
+          attempt_id?: string
+          calculated_at?: string
+          calculation_rule?: string
+          id?: string
+          index_c?: number
+          index_d?: number
+          index_i?: number
+          index_s?: number
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "behavioral_assessment_results_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: true
+            referencedRelation: "behavioral_assessment_attempts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "behavioral_assessment_results_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "behavioral_instrument_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      behavioral_instrument_interpretations: {
+        Row: {
+          description: string
+          dimension: string
+          id: string
+          suggested_questions: string[]
+          updated_at: string
+          version_id: string
+        }
+        Insert: {
+          description: string
+          dimension: string
+          id?: string
+          suggested_questions?: string[]
+          updated_at?: string
+          version_id: string
+        }
+        Update: {
+          description?: string
+          dimension?: string
+          id?: string
+          suggested_questions?: string[]
+          updated_at?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "behavioral_instrument_interpretations_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "behavioral_instrument_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      behavioral_instrument_items: {
+        Row: {
+          created_at: string
+          dimension: string
+          id: string
+          is_active: boolean
+          item_code: string
+          order_index: number
+          statement: string
+          version_id: string
+        }
+        Insert: {
+          created_at?: string
+          dimension: string
+          id?: string
+          is_active?: boolean
+          item_code: string
+          order_index: number
+          statement: string
+          version_id: string
+        }
+        Update: {
+          created_at?: string
+          dimension?: string
+          id?: string
+          is_active?: boolean
+          item_code?: string
+          order_index?: number
+          statement?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "behavioral_instrument_items_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "behavioral_instrument_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      behavioral_instrument_versions: {
+        Row: {
+          archived_at: string | null
+          calculation_rule: string
+          created_at: string
+          created_by: string | null
+          id: string
+          methodology_notes: string
+          published_at: string | null
+          published_by: string | null
+          status: string
+          version_number: number
+        }
+        Insert: {
+          archived_at?: string | null
+          calculation_rule: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          methodology_notes: string
+          published_at?: string | null
+          published_by?: string | null
+          status?: string
+          version_number: number
+        }
+        Update: {
+          archived_at?: string | null
+          calculation_rule?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          methodology_notes?: string
+          published_at?: string | null
+          published_by?: string | null
+          status?: string
+          version_number?: number
+        }
+        Relationships: []
       }
       billing_events: {
         Row: {
@@ -943,6 +1196,7 @@ export type Database = {
           location: string | null
           published_at: string | null
           requirements: string[] | null
+          requires_behavioral_assessment: boolean
           responsibilities: string[] | null
           salary_max: number | null
           salary_min: number | null
@@ -969,6 +1223,7 @@ export type Database = {
           location?: string | null
           published_at?: string | null
           requirements?: string[] | null
+          requires_behavioral_assessment?: boolean
           responsibilities?: string[] | null
           salary_max?: number | null
           salary_min?: number | null
@@ -995,6 +1250,7 @@ export type Database = {
           location?: string | null
           published_at?: string | null
           requirements?: string[] | null
+          requires_behavioral_assessment?: boolean
           responsibilities?: string[] | null
           salary_max?: number | null
           salary_min?: number | null
@@ -1504,6 +1760,258 @@ export type Database = {
           },
         ]
       }
+      team_job_profile_versions: {
+        Row: {
+          activities_description: string | null
+          ai_profile: Json
+          approved_at: string | null
+          approved_by: string | null
+          assumptions: string[]
+          company_id: string
+          context_notes: string | null
+          created_at: string
+          created_by: string | null
+          generated_by: string
+          id: string
+          reviewed_profile: Json
+          role_title_input: string
+          sector: string | null
+          status: string
+          time_in_role: string | null
+        }
+        Insert: {
+          activities_description?: string | null
+          ai_profile: Json
+          approved_at?: string | null
+          approved_by?: string | null
+          assumptions?: string[]
+          company_id: string
+          context_notes?: string | null
+          created_at?: string
+          created_by?: string | null
+          generated_by: string
+          id?: string
+          reviewed_profile: Json
+          role_title_input: string
+          sector?: string | null
+          status?: string
+          time_in_role?: string | null
+        }
+        Update: {
+          activities_description?: string | null
+          ai_profile?: Json
+          approved_at?: string | null
+          approved_by?: string | null
+          assumptions?: string[]
+          company_id?: string
+          context_notes?: string | null
+          created_at?: string
+          created_by?: string | null
+          generated_by?: string
+          id?: string
+          reviewed_profile?: Json
+          role_title_input?: string
+          sector?: string | null
+          status?: string
+          time_in_role?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_job_profile_versions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_test_participations: {
+        Row: {
+          activities_description: string | null
+          analysis_error: string | null
+          analysis_locked_at: string | null
+          behavioral_attempt_id: string | null
+          collaborator_user_id: string
+          company_id: string
+          completed_at: string | null
+          created_at: string
+          email: string | null
+          experience_confirmation: Json | null
+          full_name: string
+          id: string
+          interests: Json | null
+          job_profile_version_id: string
+          phone: string | null
+          profile_confirmation: Json | null
+          report: Json | null
+          report_generated_at: string | null
+          report_input_snapshot: Json | null
+          resume_url: string | null
+          role_title_input: string
+          sector: string | null
+          self_assessment: Json | null
+          started_at: string
+          status: string
+          technical_quiz: Json | null
+          test_id: string
+          time_in_role: string | null
+          updated_at: string
+        }
+        Insert: {
+          activities_description?: string | null
+          analysis_error?: string | null
+          analysis_locked_at?: string | null
+          behavioral_attempt_id?: string | null
+          collaborator_user_id: string
+          company_id: string
+          completed_at?: string | null
+          created_at?: string
+          email?: string | null
+          experience_confirmation?: Json | null
+          full_name: string
+          id?: string
+          interests?: Json | null
+          job_profile_version_id: string
+          phone?: string | null
+          profile_confirmation?: Json | null
+          report?: Json | null
+          report_generated_at?: string | null
+          report_input_snapshot?: Json | null
+          resume_url?: string | null
+          role_title_input: string
+          sector?: string | null
+          self_assessment?: Json | null
+          started_at?: string
+          status?: string
+          technical_quiz?: Json | null
+          test_id: string
+          time_in_role?: string | null
+          updated_at?: string
+        }
+        Update: {
+          activities_description?: string | null
+          analysis_error?: string | null
+          analysis_locked_at?: string | null
+          behavioral_attempt_id?: string | null
+          collaborator_user_id?: string
+          company_id?: string
+          completed_at?: string | null
+          created_at?: string
+          email?: string | null
+          experience_confirmation?: Json | null
+          full_name?: string
+          id?: string
+          interests?: Json | null
+          job_profile_version_id?: string
+          phone?: string | null
+          profile_confirmation?: Json | null
+          report?: Json | null
+          report_generated_at?: string | null
+          report_input_snapshot?: Json | null
+          resume_url?: string | null
+          role_title_input?: string
+          sector?: string | null
+          self_assessment?: Json | null
+          started_at?: string
+          status?: string
+          technical_quiz?: Json | null
+          test_id?: string
+          time_in_role?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_test_participations_behavioral_attempt_id_fkey"
+            columns: ["behavioral_attempt_id"]
+            isOneToOne: false
+            referencedRelation: "behavioral_assessment_attempts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_test_participations_job_profile_version_id_fkey"
+            columns: ["job_profile_version_id"]
+            isOneToOne: false
+            referencedRelation: "team_job_profile_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_test_participations_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "team_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_tests: {
+        Row: {
+          closed_at: string | null
+          closed_by: string | null
+          company_id: string
+          created_at: string
+          created_by: string | null
+          deadline: string | null
+          description: string | null
+          fixed_role_title: string | null
+          id: string
+          job_profile_version_id: string | null
+          role_mode: string
+          sector: string | null
+          share_token: string
+          status: string
+          title: string
+        }
+        Insert: {
+          closed_at?: string | null
+          closed_by?: string | null
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          deadline?: string | null
+          description?: string | null
+          fixed_role_title?: string | null
+          id?: string
+          job_profile_version_id?: string | null
+          role_mode: string
+          sector?: string | null
+          share_token?: string
+          status?: string
+          title: string
+        }
+        Update: {
+          closed_at?: string | null
+          closed_by?: string | null
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          deadline?: string | null
+          description?: string | null
+          fixed_role_title?: string | null
+          id?: string
+          job_profile_version_id?: string | null
+          role_mode?: string
+          sector?: string | null
+          share_token?: string
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_tests_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_tests_job_profile_version_id_fkey"
+            columns: ["job_profile_version_id"]
+            isOneToOne: false
+            referencedRelation: "team_job_profile_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -1529,9 +2037,17 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { _token: string }; Returns: Json }
       can_company_access: { Args: { _company_id: string }; Returns: boolean }
+      complete_behavioral_attempt: {
+        Args: { p_attempt_id: string }
+        Returns: Json
+      }
       create_default_pipeline_stages: {
         Args: { p_company_id: string }
         Returns: undefined
+      }
+      fn_build_team_participation_state: {
+        Args: { p_participation_id: string }
+        Returns: Json
       }
       get_company_feature_limit: {
         Args: { p_company_id: string; p_feature_key: string }
@@ -1558,6 +2074,11 @@ export type Database = {
           job_count: number
         }[]
       }
+      get_team_test_participation_state: {
+        Args: { p_share_token: string }
+        Returns: Json
+      }
+      get_team_test_preview: { Args: { p_share_token: string }; Returns: Json }
       get_user_company_id: { Args: { _user_id: string }; Returns: string }
       has_role: {
         Args: {
@@ -1598,7 +2119,35 @@ export type Database = {
         Returns: string
       }
       reset_ai_analyses_monthly: { Args: never; Returns: undefined }
+      save_behavioral_responses: {
+        Args: { p_attempt_id: string; p_responses: Json }
+        Returns: Json
+      }
+      save_team_participation_step: {
+        Args: { p_data: Json; p_participation_id: string; p_step: string }
+        Returns: Json
+      }
       slugify: { Args: { title: string }; Returns: string }
+      start_behavioral_attempt: { Args: { p_job_id: string }; Returns: Json }
+      start_team_behavioral_attempt: {
+        Args: { p_participation_id: string }
+        Returns: Json
+      }
+      start_team_test_participation: {
+        Args: {
+          p_activities_description: string
+          p_ai_profile?: Json
+          p_email: string
+          p_full_name: string
+          p_phone: string
+          p_profile_confirmation: Json
+          p_role_title: string
+          p_sector: string
+          p_share_token: string
+          p_time_in_role: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "admin" | "empresa" | "candidato" | "super_admin"

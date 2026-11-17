@@ -4,13 +4,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyId } from "@/hooks/useCompanyId";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import PortalHeader from "@/components/portal/PortalHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { Constants } from "@/integrations/supabase/types";
 import {
@@ -24,6 +25,7 @@ import {
   Sparkles,
   Building2,
   Eye,
+  AlertTriangle,
 } from "lucide-react";
 
 const steps = [
@@ -51,6 +53,17 @@ const OnboardingEmpresa = () => {
   const [experienceLevel, setExperienceLevel] = useState("");
   const [skillsText, setSkillsText] = useState("");
   const [jobType, setJobType] = useState("aberta");
+  const [requiresBehavioralAssessment, setRequiresBehavioralAssessment] = useState(false);
+
+  const { data: hasPublishedBehavioralVersion = false } = useQuery({
+    queryKey: ["behavioral-version-published"],
+    queryFn: async () => {
+      const { count } = await (supabase.from("behavioral_instrument_versions" as any) as any)
+        .select("id", { count: "exact", head: true })
+        .eq("status", "published");
+      return (count || 0) > 0;
+    },
+  });
 
   const handleCreateJob = async () => {
     if (!title.trim()) {
@@ -75,6 +88,7 @@ const OnboardingEmpresa = () => {
           experience_level: (experienceLevel || null) as any,
           skills: skillsText ? skillsText.split(",").map((s) => s.trim()).filter(Boolean) : null,
           job_type: jobType,
+          requires_behavioral_assessment: requiresBehavioralAssessment && hasPublishedBehavioralVersion,
           company_id: companyId,
           created_by: user!.id,
           status: "rascunho",
@@ -334,6 +348,29 @@ const OnboardingEmpresa = () => {
                       value={skillsText}
                       onChange={(e) => setSkillsText(e.target.value)}
                     />
+                  </div>
+
+                  <div className="space-y-2 rounded-lg border border-border p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <Label htmlFor="ob-requires-behavioral">Solicitar avaliação comportamental</Label>
+                        <p className="text-xs text-muted-foreground">
+                          Candidatos responderão um questionário próprio (inspirado em DISC, em desenvolvimento) após o questionário da vaga.
+                        </p>
+                      </div>
+                      <Switch
+                        id="ob-requires-behavioral"
+                        checked={requiresBehavioralAssessment}
+                        onCheckedChange={setRequiresBehavioralAssessment}
+                        disabled={!hasPublishedBehavioralVersion}
+                      />
+                    </div>
+                    {!hasPublishedBehavioralVersion && (
+                      <p className="flex items-center gap-1 text-xs text-amber-600">
+                        <AlertTriangle className="h-3 w-3" />
+                        Nenhuma versão do instrumento foi publicada ainda.
+                      </p>
+                    )}
                   </div>
                 </div>
 

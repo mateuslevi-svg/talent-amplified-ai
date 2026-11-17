@@ -10,6 +10,7 @@ import { calculateSkillScore } from "@/lib/skillScore";
 import { checkProfileCompleteness, type ProfileCheckResult } from "@/lib/profileCompleteness";
 import ProfileIncompleteAlert from "./ProfileIncompleteAlert";
 import AssessmentQuiz, { type QuizQuestion, type QuizResult } from "./AssessmentQuiz";
+import BehavioralAssessment from "./BehavioralAssessment";
 import { Progress } from "@/components/ui/progress";
 
 const TECHNICAL_LEVELS = [
@@ -69,12 +70,13 @@ interface ApplicationModalProps {
   userId: string;
 }
 
-type Step = "profile_check" | "resume_skills" | "assessment" | "cover_letter";
+type Step = "profile_check" | "resume_skills" | "assessment" | "behavioral" | "cover_letter";
 
-const STEPS: { id: Step; label: string }[] = [
+const ALL_STEPS: { id: Step; label: string }[] = [
   { id: "profile_check", label: "Perfil" },
   { id: "resume_skills", label: "Currículo & Skills" },
   { id: "assessment", label: "Avaliação" },
+  { id: "behavioral", label: "Perfil Comportamental" },
   { id: "cover_letter", label: "Finalizar" },
 ];
 
@@ -90,6 +92,8 @@ const ApplicationModal = ({
   const [step, setStep] = useState<Step>("profile_check");
   const [profileCheck, setProfileCheck] = useState<ProfileCheckResult | null>(null);
   const [checkingProfile, setCheckingProfile] = useState(false);
+  const [requiresBehavioralAssessment, setRequiresBehavioralAssessment] = useState(false);
+  const [behavioralAttemptId, setBehavioralAttemptId] = useState<string | null>(null);
 
   // Resume & skills
   const [coverLetter, setCoverLetter] = useState("");
@@ -124,6 +128,22 @@ const ApplicationModal = ({
       });
     }
   }, [open, userId]);
+
+  // Check whether this job requests the behavioral assessment step
+  useEffect(() => {
+    if (open && jobId) {
+      supabase
+        .from("jobs")
+        .select("requires_behavioral_assessment")
+        .eq("id", jobId)
+        .single()
+        .then(({ data }) => {
+          setRequiresBehavioralAssessment(!!(data as any)?.requires_behavioral_assessment);
+        });
+    }
+  }, [open, jobId]);
+
+  const STEPS = ALL_STEPS.filter((s) => s.id !== "behavioral" || requiresBehavioralAssessment);
 
   // Load quiz questions when entering assessment step
   useEffect(() => {
@@ -226,12 +246,21 @@ const ApplicationModal = ({
     }
     
     setQuizResult(result);
+    setStep(requiresBehavioralAssessment ? "behavioral" : "cover_letter");
+  };
+
+  const handleBehavioralComplete = (attemptId: string) => {
+    setBehavioralAttemptId(attemptId);
     setStep("cover_letter");
   };
 
   const handleSubmit = async (retryCount = 0) => {
     if (!quizResult) {
       toast.error("Complete a avaliação antes de enviar.");
+      return;
+    }
+    if (requiresBehavioralAssessment && !behavioralAttemptId) {
+      toast.error("Complete a avaliação de perfil comportamental antes de enviar.");
       return;
     }
 
@@ -311,6 +340,7 @@ const ApplicationModal = ({
         },
         evaluation_data: evaluationData,
         stage_id: initialStage?.id || null,
+        behavioral_attempt_id: requiresBehavioralAssessment ? behavioralAttemptId : null,
       };
 
       // Only add stage name if it's one of the allowed enum values
@@ -439,6 +469,7 @@ const ApplicationModal = ({
     setErrors({});
     setQuizQuestions([]);
     setQuizResult(null);
+    setBehavioralAttemptId(null);
     setStep("profile_check");
     setProfileCheck(null);
     setSubmissionError(null);
@@ -593,6 +624,11 @@ const ApplicationModal = ({
             />
           )}
 
+          {/* STEP: Behavioral profile assessment */}
+          {step === "behavioral" && (
+            <BehavioralAssessment jobId={jobId} userId={userId} onComplete={handleBehavioralComplete} />
+          )}
+
           {/* STEP: Cover letter + submit */}
           {step === "cover_letter" && (
             <div className="space-y-6">
@@ -617,6 +653,13 @@ const ApplicationModal = ({
                       <p className="font-bold text-foreground">{quizResult.status === "completed" ? <Check className="h-4 w-4 text-[hsl(142,71%,45%)]" /> : <Clock className="h-4 w-4 text-amber-500" />}</p>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {requiresBehavioralAssessment && behavioralAttemptId && (
+                <div className="flex items-center gap-2 rounded-xl border border-border bg-secondary/30 p-3 text-sm font-semibold text-foreground">
+                  <CheckCircle2 className="h-4 w-4 text-primary" />
+                  Avaliação de perfil comportamental concluída
                 </div>
               )}
 

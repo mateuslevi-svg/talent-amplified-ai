@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import PortalHeader from "@/components/portal/PortalHeader";
 import { UpgradeModal } from "@/components/dashboard/UpgradeModal";
@@ -263,7 +264,18 @@ const GestaoVagas = () => {
   const [requirementsText, setRequirementsText] = useState("");
   const [responsibilitiesText, setResponsibilitiesText] = useState("");
   const [jobType, setJobType] = useState("aberta");
+  const [requiresBehavioralAssessment, setRequiresBehavioralAssessment] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  const { data: hasPublishedBehavioralVersion = false } = useQuery({
+    queryKey: ["behavioral-version-published"],
+    queryFn: async () => {
+      const { count } = await (supabase.from("behavioral_instrument_versions" as any) as any)
+        .select("id", { count: "exact", head: true })
+        .eq("status", "published");
+      return (count || 0) > 0;
+    },
+  });
 
   const validateForm = () => {
     const errors: Record<string, string> = {};
@@ -311,6 +323,7 @@ const GestaoVagas = () => {
     setSalaryMin(""); setSalaryMax(""); setSkillsText("");
     setRequirementsText(""); setResponsibilitiesText("");
     setJobType("aberta");
+    setRequiresBehavioralAssessment(false);
     setFormErrors({});
     setDialogOpen(true);
   };
@@ -331,6 +344,7 @@ const GestaoVagas = () => {
     setRequirementsText(job.requirements?.join("\n") || "");
     setResponsibilitiesText(job.responsibilities?.join("\n") || "");
     setJobType((job as any).job_type || "aberta");
+    setRequiresBehavioralAssessment(!!(job as any).requires_behavioral_assessment);
     setFormErrors({});
     setDialogOpen(true);
   };
@@ -356,6 +370,7 @@ const GestaoVagas = () => {
     setRequirementsText(job.requirements?.join("\n") || "");
     setResponsibilitiesText(job.responsibilities?.join("\n") || "");
     setJobType((job as any).job_type || "aberta");
+    setRequiresBehavioralAssessment(!!(job as any).requires_behavioral_assessment && hasPublishedBehavioralVersion);
     setFormErrors({});
     setDialogOpen(true);
     toast.info("Vaga duplicada como rascunho. Revise e salve.");
@@ -390,6 +405,7 @@ const GestaoVagas = () => {
         requirements: requirementsText ? requirementsText.split("\n").map(s => s.trim()).filter(Boolean) : null,
         responsibilities: responsibilitiesText ? responsibilitiesText.split("\n").map(s => s.trim()).filter(Boolean) : null,
         job_type: jobType,
+        requires_behavioral_assessment: requiresBehavioralAssessment && hasPublishedBehavioralVersion,
       };
 
       if (editingJob) {
@@ -1057,6 +1073,28 @@ const GestaoVagas = () => {
               <input type="checkbox" checked={isRemote} onChange={(e) => setIsRemote(e.target.checked)} className="rounded" />
               Vaga remota
             </label>
+            <div className="space-y-2 rounded-lg border border-border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <Label htmlFor="requires-behavioral">Solicitar avaliação comportamental</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Candidatos responderão um questionário próprio (inspirado em DISC, em desenvolvimento) após o questionário da vaga. O RH verá o resultado na ficha da candidatura.
+                  </p>
+                </div>
+                <Switch
+                  id="requires-behavioral"
+                  checked={requiresBehavioralAssessment}
+                  onCheckedChange={setRequiresBehavioralAssessment}
+                  disabled={!hasPublishedBehavioralVersion}
+                />
+              </div>
+              {!hasPublishedBehavioralVersion && (
+                <p className="flex items-center gap-1 text-xs text-amber-600">
+                  <AlertTriangle className="h-3 w-3" />
+                  Nenhuma versão do instrumento foi publicada ainda. Fale com a administração da plataforma.
+                </p>
+              )}
+            </div>
             <div className="space-y-2">
               <Label>Habilidades (separadas por vírgula)</Label>
               <Input value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="React, Node.js, TypeScript" />

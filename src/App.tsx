@@ -35,6 +35,7 @@ const GestaoAnalisesIA = lazy(() => import("./pages/GestaoAnalisesIA.tsx"));
 const Contato = lazy(() => import("./pages/Contato.tsx"));
 const CRMLeads = lazy(() => import("./pages/CRMLeads.tsx"));
 const AuditTrail = lazy(() => import("./pages/AuditTrail.tsx"));
+const GestaoAvaliacaoComportamental = lazy(() => import("./pages/GestaoAvaliacaoComportamental.tsx"));
 import SupportAIAgent from "./components/SupportAIAgent";
 
 const RouteFallback = () => (
@@ -221,6 +222,16 @@ const App = () => (
                 <ProtectedRoute allowedRoles={["super_admin"]}>
                   <ErrorBoundary fallbackTitle="Erro ao carregar Trilha de Auditoria">
                     <AuditTrail />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/gestao-avaliacao-comportamental"
+              element={
+                <ProtectedRoute allowedRoles={["super_admin"]}>
+                  <ErrorBoundary fallbackTitle="Erro ao carregar Avaliação Comportamental">
+                    <GestaoAvaliacaoComportamental />
                   </ErrorBoundary>
                 </ProtectedRoute>
               }

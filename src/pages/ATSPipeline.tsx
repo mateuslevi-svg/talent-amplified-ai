@@ -115,6 +115,20 @@ interface AppWithDetails {
   notes: { id: string; content: string; created_at: string }[];
   assessment: AssessmentScores | null;
   evaluation_data: any;
+  requiresBehavioralAssessment: boolean;
+  behavioralAttemptId: string | null;
+}
+
+interface BehavioralResultDetails {
+  status: "in_progress" | "completed";
+  version_number: number;
+  completed_at: string | null;
+  index_d: number;
+  index_i: number;
+  index_s: number;
+  index_c: number;
+  calculation_rule: string;
+  interpretations: Record<string, { description: string; suggested_questions: string[] }>;
 }
 
 const RECOMMENDATION_MAP: Record<string, { label: string; color: string; icon: typeof CheckCircle2 }> = {
@@ -156,15 +170,14 @@ const ATSPipeline = () => {
     enabled: isEmpresa && !!companyId,
     queryFn: async () => {
 
-      const { data: jobs } = await supabase
-        .from("jobs")
-        .select("id, title, skills")
+      const { data: jobs } = await (supabase.from("jobs") as any)
+        .select("id, title, skills, requires_behavioral_assessment")
         .eq("company_id", companyId);
 
       if (!jobs?.length) return [];
 
-      const jobIds = jobs.map((j) => j.id);
-      const jobMap = new Map(jobs.map((j) => [j.id, j]));
+      const jobIds = (jobs as any[]).map((j) => j.id);
+      const jobMap = new Map<string, any>((jobs as any[]).map((j) => [j.id, j]));
 
       const { data: apps, error } = await supabase
         .from("applications")
@@ -238,6 +251,8 @@ const ATSPipeline = () => {
           })),
           assessment: assessmentMap.get(app.candidate_id) || null,
           evaluation_data: (app as any).evaluation_data || null,
+          requiresBehavioralAssessment: !!(job as any)?.requires_behavioral_assessment,
+          behavioralAttemptId: (app as any).behavioral_attempt_id || null,
         };
       });
     },
@@ -259,18 +274,64 @@ const ATSPipeline = () => {
         supabase.from("candidate_certifications").select("*").eq("user_id", candidateId),
         supabase.from("candidate_languages").select("*").eq("user_id", candidateId),
         // Fetch fresh application data to get updated evaluation_data and ai_analysis
-        supabase.from("applications").select("evaluation_data, ai_score, ai_analysis").eq("id", selectedApp!.id).single(),
+        supabase.from("applications").select("evaluation_data, ai_score, ai_analysis, behavioral_attempt_id").eq("id", selectedApp!.id).single(),
       ]);
 
       // Update selectedApp with fresh data if available
       if (freshAppRes.data) {
-        const fresh = freshAppRes.data;
+        const fresh = freshAppRes.data as any;
         setSelectedApp(prev => prev ? {
           ...prev,
           evaluation_data: fresh.evaluation_data,
           ai_score: fresh.ai_score as number | null,
           ai_analysis: fresh.ai_analysis as unknown as any,
+          behavioralAttemptId: fresh.behavioral_attempt_id || null,
         } : null);
+      }
+
+      // Fetch behavioral assessment result (RLS scopes this to RH of the owning company)
+      let behavioral: BehavioralResultDetails | null = null;
+      const attemptId = (freshAppRes.data as any)?.behavioral_attempt_id;
+      if (attemptId) {
+        const [attemptRes, resultRes] = await Promise.all([
+          (supabase.from("behavioral_assessment_attempts" as any) as any)
+            .select("status, completed_at, version_id")
+            .eq("id", attemptId)
+            .maybeSingle(),
+          (supabase.from("behavioral_assessment_results" as any) as any)
+            .select("index_d, index_i, index_s, index_c, calculation_rule")
+            .eq("attempt_id", attemptId)
+            .maybeSingle(),
+        ]);
+
+        if (attemptRes.data && resultRes.data) {
+          const [versionRes, interpRes] = await Promise.all([
+            (supabase.from("behavioral_instrument_versions" as any) as any)
+              .select("version_number")
+              .eq("id", attemptRes.data.version_id)
+              .maybeSingle(),
+            (supabase.from("behavioral_instrument_interpretations" as any) as any)
+              .select("dimension, description, suggested_questions")
+              .eq("version_id", attemptRes.data.version_id),
+          ]);
+
+          const interpretations: Record<string, { description: string; suggested_questions: string[] }> = {};
+          (interpRes.data || []).forEach((i: any) => {
+            interpretations[i.dimension] = { description: i.description, suggested_questions: i.suggested_questions || [] };
+          });
+
+          behavioral = {
+            status: attemptRes.data.status,
+            version_number: versionRes.data?.version_number ?? 0,
+            completed_at: attemptRes.data.completed_at,
+            index_d: Number(resultRes.data.index_d),
+            index_i: Number(resultRes.data.index_i),
+            index_s: Number(resultRes.data.index_s),
+            index_c: Number(resultRes.data.index_c),
+            calculation_rule: resultRes.data.calculation_rule,
+            interpretations,
+          };
+        }
       }
 
       return {
@@ -280,6 +341,7 @@ const ATSPipeline = () => {
         skills: (skillsRes.data || []) as CandidateSkill[],
         certifications: (certsRes.data || []) as Certification[],
         languages: (langsRes.data || []) as CandidateLanguage[],
+        behavioral,
       };
     },
   });
@@ -904,6 +966,10 @@ const ATSPipeline = () => {
                     <TabsTrigger value="avaliacao" className="flex-1">
                       <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
                       Avaliação
+                    </TabsTrigger>
+                    <TabsTrigger value="comportamental" className="flex-1">
+                      <BarChart3 className="mr-1.5 h-3.5 w-3.5" />
+                      Perfil Comportamental
                     </TabsTrigger>
                     <TabsTrigger value="info" className="flex-1">Info</TabsTrigger>
                     <TabsTrigger value="notas" className="flex-1">
@@ -1579,6 +1645,115 @@ const ATSPipeline = () => {
                           Análise IA pendente. A avaliação será processada em breve.
                         </div>
                       )}
+                    </>
+                  );
+                })()}
+              </TabsContent>
+
+              {/* Behavioral Profile Tab */}
+              <TabsContent value="comportamental" className="space-y-4 pt-2">
+                {(() => {
+                  if (!selectedApp.requiresBehavioralAssessment) {
+                    return (
+                      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
+                        <BarChart3 className="mb-3 h-10 w-10 text-muted-foreground/40" />
+                        <h3 className="font-heading text-base font-bold text-foreground">Indisponível</h3>
+                        <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+                          A avaliação de perfil comportamental não está habilitada para esta vaga.
+                        </p>
+                      </div>
+                    );
+                  }
+
+                  if (!selectedApp.behavioralAttemptId) {
+                    return (
+                      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
+                        <Loader2 className="mb-3 h-10 w-10 text-muted-foreground/40" />
+                        <h3 className="font-heading text-base font-bold text-foreground">Pendente</h3>
+                        <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+                          O candidato ainda não concluiu a avaliação de perfil comportamental para esta candidatura.
+                        </p>
+                      </div>
+                    );
+                  }
+
+                  const behavioral = candidateDetails?.behavioral;
+                  if (!behavioral) {
+                    return (
+                      <div className="flex flex-col items-center justify-center py-12">
+                        <Loader2 className="mb-3 h-8 w-8 animate-spin text-primary" />
+                        <p className="text-sm text-muted-foreground">Carregando resultado...</p>
+                      </div>
+                    );
+                  }
+
+                  const DIMENSIONS: { key: "D" | "I" | "S" | "C"; label: string; value: number; color: string }[] = [
+                    { key: "D", label: "Dominância", value: behavioral.index_d, color: "bg-[hsl(0,72%,55%)]" },
+                    { key: "I", label: "Influência", value: behavioral.index_i, color: "bg-[hsl(38,92%,50%)]" },
+                    { key: "S", label: "Estabilidade", value: behavioral.index_s, color: "bg-[hsl(142,71%,45%)]" },
+                    { key: "C", label: "Conformidade", value: behavioral.index_c, color: "bg-primary" },
+                  ];
+
+                  return (
+                    <>
+                      <div className="flex items-center justify-between rounded-xl border border-border bg-secondary/30 p-3">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-[hsl(142,71%,45%)]" />
+                          <span className="text-sm font-semibold text-[hsl(142,71%,45%)]">Avaliação concluída</span>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {behavioral.completed_at ? new Date(behavioral.completed_at).toLocaleDateString("pt-BR") : ""} · metodologia v{behavioral.version_number}
+                        </span>
+                      </div>
+
+                      <div className="rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">
+                        Instrumento próprio da Amplify Talentos, inspirado em dimensões comportamentais, ainda em desenvolvimento — não é um teste psicológico validado. Os índices (0 a 100) representam apenas as respostas do candidato ao questionário e são hipóteses de apoio à entrevista, não um veredito. As quatro dimensões são independentes; não é calculado um "perfil predominante" único.
+                      </div>
+
+                      <div className="space-y-3">
+                        {DIMENSIONS.map((dim) => (
+                          <div key={dim.key} className="rounded-lg border border-border p-3">
+                            <div className="mb-1.5 flex items-center justify-between">
+                              <span className="text-sm font-semibold text-foreground">{dim.key} · {dim.label}</span>
+                              <span className="font-heading text-sm font-bold text-foreground">{dim.value}<span className="text-xs font-normal text-muted-foreground">/100</span></span>
+                            </div>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+                              <div className={`h-full ${dim.color}`} style={{ width: `${Math.min(100, Math.max(0, dim.value))}%` }} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <details className="rounded-xl border border-border bg-card">
+                        <summary className="cursor-pointer p-3 text-sm font-semibold text-foreground hover:bg-secondary/30">
+                          O que explorar na entrevista
+                        </summary>
+                        <div className="space-y-4 border-t border-border p-3">
+                          {DIMENSIONS.map((dim) => {
+                            const interp = behavioral.interpretations[dim.key];
+                            if (!interp) return null;
+                            return (
+                              <div key={dim.key}>
+                                <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{dim.key} · {dim.label}</p>
+                                <p className="text-sm text-foreground">{interp.description}</p>
+                                {interp.suggested_questions?.length > 0 && (
+                                  <ul className="mt-2 space-y-1">
+                                    {interp.suggested_questions.map((q, i) => (
+                                      <li key={i} className="flex items-start gap-2 rounded-md bg-secondary/40 px-3 py-2 text-xs text-foreground">
+                                        <ChevronRight className="mt-0.5 h-3 w-3 shrink-0 text-primary" />{q}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </details>
+
+                      <p className="text-[10px] text-muted-foreground">
+                        Fórmula: {behavioral.calculation_rule}
+                      </p>
                     </>
                   );
                 })()}

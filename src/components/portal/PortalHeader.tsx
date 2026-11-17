@@ -60,6 +60,7 @@ const PortalHeader = () => {
                   <Link to="/gestao-cupons" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Cupons</Link>
                   <Link to="/gestao-empresas" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Empresas</Link>
                   <Link to="/gestao-analises-ia" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Análises IA</Link>
+                  <Link to="/gestao-avaliacao-comportamental" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Avaliação Comportamental</Link>
                   {isMasterAdmin && (
                     <Link to="/crm-leads" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">CRM</Link>
                   )}
@@ -128,6 +129,7 @@ const PortalHeader = () => {
                     <Link to="/gestao-cupons" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Cupons</Link>
                     <Link to="/gestao-empresas" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Empresas</Link>
                     <Link to="/gestao-analises-ia" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Análises IA</Link>
+                    <Link to="/gestao-avaliacao-comportamental" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>Avaliação Comportamental</Link>
                     {isMasterAdmin && (
                       <Link to="/crm-leads" className="text-sm font-medium text-foreground" onClick={() => setMobileOpen(false)}>CRM</Link>
                     )}

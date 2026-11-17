@@ -64,6 +64,7 @@ const AnaliseEquipe = () => {
   const [reprocessingId, setReprocessingId] = useState<string | null>(null);
   const [testToClose, setTestToClose] = useState<TeamTest | null>(null);
   const [historyFilters, setHistoryFilters] = useState({ person: "", testId: "all", period: "all", status: "all" });
+  const [backfillProgress, setBackfillProgress] = useState<{ running: boolean; processed: number; failed: number; remaining: number | null }>({ running: false, processed: 0, failed: 0, remaining: null });
 
   const {
     data: tests, isLoading: loadingTests, isError: testsError, error: testsErrorDetail, refetch: refetchTests,
@@ -193,6 +194,32 @@ const AnaliseEquipe = () => {
     }
   };
 
+  const handleBackfillScores = async () => {
+    setBackfillProgress({ running: true, processed: 0, failed: 0, remaining: null });
+    let totalProcessed = 0;
+    let totalFailed = 0;
+    try {
+      // Processa em lotes até não restar mais nenhuma avaliação pendente —
+      // cada chamada reivindica (FOR UPDATE SKIP LOCKED) só o que ainda não
+      // foi calculado, então repetir ou interromper nunca duplica trabalho.
+      while (true) {
+        const { data, error } = await supabase.functions.invoke("backfill-team-scores", { body: { batch: true, limit: 20 } });
+        if (error) throw error;
+        totalProcessed += data.processed || 0;
+        totalFailed += data.failed || 0;
+        setBackfillProgress({ running: true, processed: totalProcessed, failed: totalFailed, remaining: data.remaining ?? 0 });
+        if (!data.processed || (data.remaining ?? 0) <= 0) break;
+      }
+      toast.success(`Cálculo retroativo concluído: ${totalProcessed} calculadas${totalFailed > 0 ? `, ${totalFailed} com falha` : ""}.`);
+      refetchParticipations();
+    } catch (err) {
+      console.error("backfill scores failed:", err);
+      toast.error("Não foi possível concluir o cálculo retroativo.");
+    } finally {
+      setBackfillProgress((p) => ({ ...p, running: false }));
+    }
+  };
+
   const selectedTest = tests?.find((t) => t.id === selectedTestId);
   const selectedTestParticipants = selectedTestId ? (participationsByTest.get(selectedTestId) || []) : [];
 
@@ -211,10 +238,22 @@ const AnaliseEquipe = () => {
             <h1 className="font-heading text-2xl font-bold text-foreground">Análise de Equipe</h1>
             <p className="text-sm text-muted-foreground">Gere testes, compartilhe links e acompanhe participantes e histórico.</p>
           </div>
-          <Button size="lg" onClick={() => setAddOpen(true)} disabled={companyUnavailable}>
-            <Sparkles className="mr-2 h-4 w-4" />Gerar teste
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={handleBackfillScores} disabled={backfillProgress.running || companyUnavailable}>
+              {backfillProgress.running ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
+              Calcular scores pendentes
+            </Button>
+            <Button size="lg" onClick={() => setAddOpen(true)} disabled={companyUnavailable}>
+              <Sparkles className="mr-2 h-4 w-4" />Gerar teste
+            </Button>
+          </div>
         </div>
+        {backfillProgress.running && (
+          <p className="mb-3 text-xs text-muted-foreground">
+            Processando em lote... {backfillProgress.processed} calculadas{backfillProgress.failed > 0 ? `, ${backfillProgress.failed} com falha` : ""}
+            {backfillProgress.remaining !== null ? ` · ${backfillProgress.remaining} restantes` : ""}
+          </p>
+        )}
 
         {companyUnavailable ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-16 text-center">

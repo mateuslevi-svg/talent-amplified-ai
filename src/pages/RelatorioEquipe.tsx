@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Loader2, ArrowLeft, AlertTriangle, RefreshCw, History, Info } from "lucide-react";
 import ManagerAssessmentForm from "@/components/team/ManagerAssessmentForm";
 import QuestionnaireViewer from "@/components/team/QuestionnaireViewer";
+import RoleComparisonTab from "@/components/team/RoleComparisonTab";
 
 const RECOMMENDATION_LABEL: Record<string, string> = {
   permanencia: "Permanência no cargo atual",
@@ -35,6 +36,7 @@ const RelatorioEquipe = () => {
   const { participationId } = useParams();
   const queryClient = useQueryClient();
   const [reanalyzing, setReanalyzing] = useState(false);
+  const [calculatingScores, setCalculatingScores] = useState(false);
 
   const { data: evaluation, isLoading, isError } = useQuery({
     queryKey: ["team-participation-report", participationId],
@@ -81,6 +83,22 @@ const RelatorioEquipe = () => {
       toast.error("Não foi possível reanalisar agora.");
     } finally {
       setReanalyzing(false);
+    }
+  };
+
+  const handleCalculateScores = async () => {
+    if (!participationId) return;
+    setCalculatingScores(true);
+    try {
+      const { error } = await supabase.functions.invoke("backfill-team-scores", { body: { participation_id: participationId } });
+      if (error) throw error;
+      toast.success("Scores calculados a partir das respostas já salvas.");
+      queryClient.invalidateQueries({ queryKey: ["team-participation-report", participationId] });
+    } catch (err) {
+      console.error("calculate scores failed:", err);
+      toast.error("Não foi possível calcular os scores agora.");
+    } finally {
+      setCalculatingScores(false);
     }
   };
 
@@ -155,6 +173,7 @@ const RelatorioEquipe = () => {
             <TabsTrigger value="scores">Scores</TabsTrigger>
             <TabsTrigger value="questionarios">Questionários e respostas</TabsTrigger>
             <TabsTrigger value="gestor">Avaliação do gestor</TabsTrigger>
+            <TabsTrigger value="comparacao">Comparação de cargos</TabsTrigger>
           </TabsList>
 
           <TabsContent value="resumo">
@@ -270,7 +289,13 @@ const RelatorioEquipe = () => {
 
           <TabsContent value="scores">
             {!scoring ? (
-              <p className="text-sm text-muted-foreground">Esta avaliação foi gerada antes do modelo de scores auditáveis — reanalise para calcular.</p>
+              <div className="rounded-xl border border-dashed border-border p-5 text-center">
+                <p className="mb-3 text-sm text-muted-foreground">Esta avaliação foi concluída antes do modelo de scores auditáveis. O cálculo é determinístico e usa só as respostas já salvas — não depende de gerar o texto do relatório de novo.</p>
+                <Button size="sm" onClick={handleCalculateScores} disabled={calculatingScores}>
+                  {calculatingScores ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  Calcular scores
+                </Button>
+              </div>
             ) : (
               <>
                 <Section title="D · Score consolidado de aderência">
@@ -329,6 +354,12 @@ const RelatorioEquipe = () => {
                 initialData={evaluation.manager_assessment}
                 onSaved={() => queryClient.invalidateQueries({ queryKey: ["team-participation-report", participationId] })}
               />
+            </Section>
+          </TabsContent>
+
+          <TabsContent value="comparacao">
+            <Section title="Comparação de cargos">
+              <RoleComparisonTab participationId={participationId!} />
             </Section>
           </TabsContent>
         </Tabs>

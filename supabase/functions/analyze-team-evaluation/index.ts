@@ -1,20 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { buildScoring } from "../_shared/team-scoring.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
-
-// Versão 1 dos pesos do score consolidado — proposta inicial para revisão do
-// gestor, não uma verdade absoluta. Documentado também dentro do relatório.
-const SCORING_WEIGHTS_V1 = {
-  version: 1,
-  technical_knowledge: 0.3,  // A — questões técnicas objetivas (gabarito)
-  practical_application: 0.3, // B — questões situacionais (critério explícito de pesos por alternativa)
-  role_performance: 0.4,     // C — avaliação do gestor (indicadores operacionais)
-  note: "Pesos iniciais (versão 1), propostos pelo produto e sujeitos a revisão do gestor da empresa. Quando o componente C (desempenho no cargo) não estiver disponível, A e B são renormalizados e o consolidado é marcado como preliminar.",
 };
 
 async function callAI(systemPrompt: string, userPrompt: string, tools: any[], toolChoice: any, timeoutMs = 120000): Promise<any | null> {
@@ -49,71 +40,6 @@ async function callAI(systemPrompt: string, userPrompt: string, tools: any[], to
     console.error("AI call failed:", e);
     return null;
   }
-}
-
-function gradeQuiz(quiz: any) {
-  const questions = quiz?.questions || [];
-  const answers = quiz?.answers || {};
-  let practicalCorrect = 0, practicalTotal = 0, behavioralScore = 0, behavioralTotal = 0;
-  const details = questions.map((q: any) => {
-    const userAnswer = answers[q.id];
-    const detail: any = { id: q.id, text: q.text, type: q.type, competency: q.competency, answered: !!userAnswer, user_answer: userAnswer ?? null };
-    if (q.type === "practical") {
-      practicalTotal++;
-      detail.correct_answer = q.correct_answer;
-      detail.is_correct = userAnswer === q.correct_answer;
-      if (detail.is_correct) practicalCorrect++;
-    } else {
-      behavioralTotal++;
-      const score = userAnswer ? (q.answer_weights?.[userAnswer] ?? 0) : 0;
-      detail.score = score;
-      behavioralScore += score;
-    }
-    return detail;
-  });
-  return {
-    details,
-    practical_correct: practicalCorrect,
-    practical_total: practicalTotal,
-    situational_total: behavioralTotal,
-    practical_percent: practicalTotal > 0 ? Math.round((practicalCorrect / practicalTotal) * 100) : null,
-    situational_percent: behavioralTotal > 0 ? Math.round(behavioralScore / behavioralTotal) : null,
-  };
-}
-
-// Score C: desempenho no cargo. Por ora, deriva diretamente da nota geral que
-// o próprio gestor atribui (0-100) dentro da avaliação estruturada — os
-// indicadores operacionais (leads, reuniões, conversões etc.) ficam
-// registrados como evidência de apoio àquela nota, não como uma fórmula
-// automática (metas/pesos desses indicadores variam por empresa e cargo e
-// devem ser definidos por ela — ver seção de limitações no relatório).
-function computeRoleScoreFromManager(managerAssessment: any): { score: number | null; basis: string } {
-  const rating = managerAssessment?.overall_rating;
-  if (typeof rating === "number" && rating >= 0 && rating <= 100) {
-    return { score: rating, basis: "Nota geral atribuída pelo gestor na avaliação estruturada, com base nos indicadores e exemplos registrados." };
-  }
-  return { score: null, basis: "Não avaliado — nenhuma avaliação estruturada do gestor com nota geral foi registrada." };
-}
-
-function computeConsolidatedScore(technical: number | null, practical: number | null, roleScore: number | null) {
-  const components: { key: string; value: number; weight: number }[] = [];
-  if (technical !== null) components.push({ key: "technical_knowledge", value: technical, weight: SCORING_WEIGHTS_V1.technical_knowledge });
-  if (practical !== null) components.push({ key: "practical_application", value: practical, weight: SCORING_WEIGHTS_V1.practical_application });
-  if (roleScore !== null) components.push({ key: "role_performance", value: roleScore, weight: SCORING_WEIGHTS_V1.role_performance });
-
-  if (components.length === 0) {
-    return { score: null, preliminary: true, components_used: [], coverage: 0 };
-  }
-  const totalWeight = components.reduce((s, c) => s + c.weight, 0);
-  const normalized = components.map((c) => ({ ...c, normalized_weight: c.weight / totalWeight }));
-  const raw = normalized.reduce((s, c) => s + c.value * c.normalized_weight, 0);
-  const coverage = components.length / 3;
-  return {
-    score: raw, // precisão interna preservada; arredondar só na apresentação
-    preliminary: roleScore === null,
-    components_used: normalized.map((c) => ({ key: c.key, value: c.value, weight: c.normalized_weight })),
-    coverage,
-  };
 }
 
 serve(async (req) => {
@@ -208,40 +134,12 @@ serve(async (req) => {
     const education = eduRes.data || [];
     const skills = skillsRes.data || [];
     const behavioralResult = behavioralResultRes.data as any;
-    const quizGrading = gradeQuiz(claimed.technical_quiz);
     const selfAssessment = claimed.self_assessment || {};
     const interests = claimed.interests || {};
     const experienceConfirmation = claimed.experience_confirmation || {};
     const managerAssessment = claimed.manager_assessment || null;
 
-    const roleScore = computeRoleScoreFromManager(managerAssessment);
-    const consolidated = computeConsolidatedScore(quizGrading.practical_percent, quizGrading.situational_percent, roleScore.score);
-
-    const scoring = {
-      weights: SCORING_WEIGHTS_V1,
-      technical_knowledge: {
-        score: quizGrading.practical_percent,
-        basis: quizGrading.practical_total > 0
-          ? `Acertou ${quizGrading.practical_correct} de ${quizGrading.practical_total} questões técnicas com gabarito objetivo.`
-          : "Não avaliado — nenhuma questão técnica com gabarito foi respondida.",
-      },
-      practical_application: {
-        score: quizGrading.situational_percent,
-        basis: quizGrading.situational_total > 0
-          ? `Média ponderada de ${quizGrading.situational_total} questões situacionais (alternativas com peso 0-100 definido previamente).`
-          : "Não avaliado — nenhuma questão situacional foi respondida.",
-      },
-      role_performance: roleScore,
-      consolidated: {
-        score: consolidated.score,
-        preliminary: consolidated.preliminary,
-        coverage: consolidated.coverage,
-        components_used: consolidated.components_used,
-        note: consolidated.preliminary
-          ? "Preliminar: calculado só com os componentes disponíveis (conhecimento técnico e/ou aplicação prática). Falta a avaliação do gestor (desempenho no cargo) para o score consolidado deixar de ser preliminar."
-          : "Calculado com os três componentes disponíveis.",
-      },
-    };
+    const { quizGrading, scoring } = buildScoring(claimed.technical_quiz, managerAssessment);
 
     const snapshot = {
       job_profile_version_id: claimed.job_profile_version_id,

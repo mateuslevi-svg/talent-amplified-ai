@@ -5,9 +5,16 @@
 --
 -- Estados possíveis de `behavioral_status`:
 --   'pending'            -> ainda não chegou/concluiu a etapa (em andamento)
---   'completed'          -> respondida e com resultado calculado
---   'skipped_unavailable'-> pulada porque não havia instrumento publicado
---                           no momento em que o colaborador chegou nela
+--   'completed'          -> tentativa vinculada está concluída
+--   'skipped_unavailable'-> calculado ao vivo, na finalização: a tentativa não
+--                           estava concluída E não havia instrumento publicado
+--                           naquele momento (fato verificado, não suposição)
+--   'unknown_historical' -> inferido só no backfill abaixo, para avaliações
+--                           finalizadas ANTES de esta coluna existir. Não dá
+--                           para saber com certeza, a partir do dado histórico
+--                           disponível, se a etapa foi pulada por
+--                           indisponibilidade real ou por outro motivo — então
+--                           não assumimos 'skipped_unavailable' para elas.
 -- (Não existe estado para "opcional não respondida" porque a etapa
 --  comportamental nunca é opcional quando há instrumento publicado — ela só
 --  é pulada quando de fato indisponível, e isso fica registrado aqui.)
@@ -15,17 +22,20 @@
 
 ALTER TABLE public.team_test_participations
   ADD COLUMN IF NOT EXISTS behavioral_status text NOT NULL DEFAULT 'pending'
-    CHECK (behavioral_status IN ('pending', 'completed', 'skipped_unavailable'));
+    CHECK (behavioral_status IN ('pending', 'completed', 'skipped_unavailable', 'unknown_historical'));
 
--- Backfill: avaliações já finalizadas (completed_at preenchido) tiveram a
--- etapa resolvida de um jeito ou de outro no momento do finalize.
+-- Backfill: avaliações já finalizadas (completed_at preenchido) antes desta
+-- coluna existir. Só registramos 'completed' quando há prova positiva (a
+-- tentativa vinculada está, de fato, concluída); no caso contrário,
+-- marcamos 'unknown_historical' em vez de presumir indisponibilidade —
+-- preservando a incerteza em vez de fabricar um motivo.
 UPDATE public.team_test_participations
 SET behavioral_status = CASE
   WHEN behavioral_attempt_id IS NOT NULL AND EXISTS (
     SELECT 1 FROM public.behavioral_assessment_attempts a
     WHERE a.id = team_test_participations.behavioral_attempt_id AND a.status = 'completed'
   ) THEN 'completed'
-  WHEN completed_at IS NOT NULL THEN 'skipped_unavailable'
+  WHEN completed_at IS NOT NULL THEN 'unknown_historical'
   ELSE 'pending'
 END
 WHERE completed_at IS NOT NULL;
@@ -99,8 +109,11 @@ BEGIN
     RAISE EXCEPTION 'not_authenticated';
   END IF;
 
+  -- Usa FOUND em vez de "v_part IS NULL": para um record genérico, essa
+  -- comparação já se mostrou não confiável neste projeto para detectar
+  -- "nenhuma linha encontrada" (ver start_team_test_participation).
   SELECT * INTO v_part FROM public.team_test_participations WHERE id = p_participation_id;
-  IF v_part IS NULL OR v_part.collaborator_user_id IS DISTINCT FROM v_uid THEN
+  IF NOT FOUND OR v_part.collaborator_user_id IS DISTINCT FROM v_uid THEN
     RAISE EXCEPTION 'participation_not_found';
   END IF;
   IF v_part.status NOT IN ('in_progress', 'responses_completed') THEN
@@ -146,15 +159,29 @@ BEGIN
       RETURN public.fn_build_team_participation_state(p_participation_id); -- idempotente
     END IF;
 
-    SELECT EXISTS (SELECT 1 FROM public.behavioral_instrument_versions WHERE status = 'published') INTO v_has_published_instrument;
-    v_behavioral_done := TRUE;
-    v_behavioral_status := 'skipped_unavailable';
-    IF v_has_published_instrument THEN
-      SELECT (att.status = 'completed') INTO v_behavioral_done
-        FROM public.behavioral_assessment_attempts att
-        WHERE att.id = v_part.behavioral_attempt_id;
-      v_behavioral_done := COALESCE(v_behavioral_done, FALSE);
-      v_behavioral_status := CASE WHEN v_behavioral_done THEN 'completed' ELSE 'pending' END;
+    -- Verifica primeiro se a tentativa vinculada já foi concluída — essa é
+    -- a única fonte de verdade para "completed". Só quando NÃO está
+    -- concluída é que olhamos se há instrumento publicado agora, para
+    -- decidir entre "faltou responder" (bloqueia o finalize) e "não havia
+    -- instrumento disponível" (não bloqueia, mas fica registrado como tal).
+    -- Antes, a ordem era invertida: se não houvesse instrumento publicado
+    -- NO MOMENTO DO FINALIZE, a etapa era marcada como pulada mesmo que a
+    -- tentativa já estivesse concluída sob uma versão publicada
+    -- posteriormente despublicada — perdendo um resultado real.
+    SELECT (att.status = 'completed') INTO v_behavioral_done
+      FROM public.behavioral_assessment_attempts att
+      WHERE att.id = v_part.behavioral_attempt_id;
+    v_behavioral_done := COALESCE(v_behavioral_done, FALSE);
+
+    IF v_behavioral_done THEN
+      v_behavioral_status := 'completed';
+    ELSE
+      SELECT EXISTS (SELECT 1 FROM public.behavioral_instrument_versions WHERE status = 'published') INTO v_has_published_instrument;
+      IF v_has_published_instrument THEN
+        v_behavioral_status := NULL; -- há instrumento, mas não foi respondido: bloqueia abaixo
+      ELSE
+        v_behavioral_status := 'skipped_unavailable';
+      END IF;
     END IF;
 
     IF v_part.profile_confirmation IS NULL OR (v_part.profile_confirmation->>'confirmed')::boolean IS NOT TRUE THEN
@@ -170,7 +197,7 @@ BEGIN
        OR (SELECT count(*) FROM jsonb_object_keys(v_part.technical_quiz->'answers')) < (SELECT jsonb_array_length(v_part.technical_quiz->'questions')) THEN
       RAISE EXCEPTION 'incomplete_technical_quiz';
     END IF;
-    IF NOT v_behavioral_done THEN
+    IF v_behavioral_status IS NULL THEN
       RAISE EXCEPTION 'incomplete_behavioral_assessment';
     END IF;
     IF v_part.interests IS NULL THEN
@@ -217,11 +244,21 @@ BEGIN
   END IF;
 
   SELECT * INTO v_part FROM public.team_test_participations WHERE id = p_participation_id;
-  IF v_part IS NULL OR v_part.collaborator_user_id IS DISTINCT FROM v_uid THEN
+  IF NOT FOUND OR v_part.collaborator_user_id IS DISTINCT FROM v_uid THEN
     RAISE EXCEPTION 'participation_not_found';
   END IF;
   IF v_part.behavioral_status <> 'skipped_unavailable' THEN
     RAISE EXCEPTION 'no_catchup_pending';
+  END IF;
+
+  -- Uma reanálise pode estar em voo (status='analyzing') neste exato
+  -- instante, com uma cópia da linha já lida antes deste UPDATE. Em vez de
+  -- deixar correr a corrida (o relatório gerado por essa análise em voo
+  -- poderia registrar um behavioral_status desatualizado), recusamos
+  -- explicitamente e pedimos para tentar de novo — sem perder a tentativa
+  -- comportamental já concluída, que continua salva de qualquer forma.
+  IF v_part.status = 'analyzing' THEN
+    RAISE EXCEPTION 'analysis_in_progress';
   END IF;
 
   SELECT (att.status = 'completed') INTO v_attempt_done

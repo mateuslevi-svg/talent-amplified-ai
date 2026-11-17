@@ -11,7 +11,7 @@ interface QuestionnaireViewerProps {
   behavioralResponses: Record<string, number> | null;
   behavioralVersionNumber: number | null;
   calculationRule: string | null;
-  behavioralStatus?: "pending" | "completed" | "skipped_unavailable";
+  behavioralStatus?: "pending" | "completed" | "skipped_unavailable" | "unknown_historical";
   quizByCompetency?: any[] | null;
   quizCompetencyAnalysis?: any[] | null;
   quizPatterns?: string[] | null;
@@ -132,6 +132,8 @@ const QuestionnaireViewer = ({ technicalQuiz, selfAssessment, behavioralItems, b
           <p className="text-sm text-muted-foreground">
             {behavioralStatus === "skipped_unavailable"
               ? "Etapa pulada: não havia instrumento publicado quando o colaborador chegou nela. Pode ser completada depois pelo mesmo link, assim que um instrumento for publicado."
+              : behavioralStatus === "unknown_historical"
+              ? "Não disponível. Esta avaliação é anterior ao registro explícito do motivo — não é possível afirmar com certeza se foi indisponibilidade do instrumento ou outro motivo."
               : "Não disponível — instrumento não respondido no momento desta avaliação."}
           </p>
         ) : (

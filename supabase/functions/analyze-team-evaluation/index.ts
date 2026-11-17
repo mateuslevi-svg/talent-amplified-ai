@@ -140,6 +140,8 @@ serve(async (req) => {
     const managerAssessment = claimed.manager_assessment || null;
     const behavioralStatusNote = claimed.behavioral_status === "skipped_unavailable"
       ? "Etapa pulada: não havia instrumento publicado quando o colaborador chegou nela (não é recusa nem omissão). Pode ser completada depois pelo mesmo link, caso o instrumento seja publicado — trate como 'não avaliado', não como lacuna do colaborador."
+      : claimed.behavioral_status === "unknown_historical"
+      ? "Não disponível. Avaliação anterior ao registro explícito do motivo — não há como afirmar se foi indisponibilidade do instrumento ou outra causa; trate como 'não avaliado', sem inferir motivo."
       : "Não disponível — trate como 'não avaliado'.";
 
     const { quizGrading, scoring } = buildScoring(claimed.technical_quiz, managerAssessment);
@@ -228,7 +230,7 @@ REGRAS CRÍTICAS (violá-las é um erro grave):
 8. Liste o que ainda precisa ser verificado no campo "pending_verification".
 9. Gere no máximo 3 cargos alternativos, e APENAS quando houver fundamento nos dados — interesse declarado pelo colaborador em outra área deve ser tratado como interesse profissional, não como evidência de aptidão.
 10. Em "quiz_competency_analysis", cubra exatamente as competências listadas em "QUEBRA POR COMPETÊNCIA" acima (nem mais, nem menos). Para cada uma, diga o que a(s) questão(ões) buscava(m) avaliar, a resposta/pontuação já apurada, a justificativa da correção, o conhecimento demonstrado, lacunas/erros, aplicação possível na rotina e a limitação da evidência (ex.: amostra pequena). Em "quiz_patterns", aponte padrões entre respostas (ex.: acerto em conceitos mas dificuldade em questões situacionais; inconsistência entre competências correlatas; divergência entre autoavaliação e questionário) — liste só padrões reais, não invente se não houver.
-11. Em "interests_analysis", separe claramente: resumo do que foi relatado (sem usá-lo como prova de competência), relação com o cargo atual (satisfação/desalinhamento), oportunidades de desenvolvimento sugeridas pelos interesses, e uma nota de cautela explícita de que desejo por uma função não implica domínio dela.
+11. Em "interests_analysis", separe claramente: resumo do que foi relatado (sem usá-lo como prova de competência), relação com o cargo atual (satisfação/desalinhamento), oportunidades de desenvolvimento sugeridas pelos interesses, e uma nota de cautela explícita de que desejo por uma função não implica domínio dela. Se um campo de interesses não aparece nos dados fornecidos (ex.: avaliação anterior à expansão do formulário) ou veio marcado como "ainda não sei"/"unsure", NÃO invente uma resposta para ele nem presuma desinteresse — diga explicitamente que não foi informado.
 12. Em "integrated_analysis", cruze as fontes disponíveis (experiência x questionário, autoavaliação x questionário, interesse x competência transferível, questionário x avaliação do gestor, comportamental x atividades descritas). Para cada convergência ou divergência, aponte as evidências usadas (fonte + origem). Para divergências, explique a causa provável e proponha uma forma de esclarecer, considerando período/contexto/origem de cada evidência. Liste hipóteses que ainda precisam ser verificadas.
 
 Retorne via tool calling.`;
@@ -369,6 +371,14 @@ Retorne via tool calling.`;
     };
 
     // Preserva a versão anterior no histórico antes de sobrescrever (reanálise).
+    // Identifica especificamente o caso de reanálise motivada pela
+    // complementação comportamental (etapa que antes foi pulada por
+    // indisponibilidade e só agora foi concluída), para que o histórico
+    // deixe claro por que o relatório anterior ficou desatualizado.
+    const isBehavioralCatchupReanalysis = force
+      && claimed.report?.behavioral_status
+      && claimed.report.behavioral_status !== "completed"
+      && claimed.behavioral_status === "completed";
     const existingHistory = Array.isArray(claimed.report_history) ? claimed.report_history : [];
     const newHistory = claimed.report && claimed.report_version > 0
       ? [...existingHistory, {
@@ -376,7 +386,7 @@ Retorne via tool calling.`;
           report: claimed.report,
           report_input_snapshot: claimed.report_input_snapshot,
           generated_at: claimed.report_generated_at,
-          trigger_reason: force ? "reanalysis" : "initial",
+          trigger_reason: isBehavioralCatchupReanalysis ? "behavioral_catchup" : (force ? "reanalysis" : "initial"),
         }]
       : existingHistory;
 

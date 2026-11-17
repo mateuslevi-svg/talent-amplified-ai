@@ -239,7 +239,10 @@ const AnaliseEquipe = () => {
             <p className="text-sm text-muted-foreground">Gere testes, compartilhe links e acompanhe participantes e histórico.</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={handleBackfillScores} disabled={backfillProgress.running || companyUnavailable}>
+            <Button
+              size="sm" variant="outline" onClick={handleBackfillScores} disabled={backfillProgress.running || companyUnavailable}
+              title="Calcula só os scores numéricos (A/B/C/D) de avaliações antigas, a partir das respostas já salvas. Não gera as seções narrativas novas (análise por competência, análise integrada, interpretação de interesses) — para isso, use 'Reanalisar com os dados atuais' em cada relatório."
+            >
               {backfillProgress.running ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
               Calcular scores pendentes
             </Button>

@@ -24,7 +24,7 @@ interface ParticipationState {
   interests: any;
   resume_url: string | null;
   behavioral: { attempt_id: string; status: string; completed_at: string | null } | null;
-  behavioral_status: "pending" | "completed" | "skipped_unavailable";
+  behavioral_status: "pending" | "completed" | "skipped_unavailable" | "unknown_historical";
   behavioral_instrument_available: boolean;
   started_at: string | null;
   completed_at: string | null;
@@ -110,6 +110,8 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
   const [openToTraining, setOpenToTraining] = useState<string>(state.interests?.open_to_training || "");
   const [behavioralCatchup, setBehavioralCatchup] = useState(false);
   const [behavioralCatchupDone, setBehavioralCatchupDone] = useState(false);
+  const [behavioralCatchupError, setBehavioralCatchupError] = useState<string | null>(null);
+  const [behavioralCatchupSubmitting, setBehavioralCatchupSubmitting] = useState(false);
 
   const reviewedProfile = state.job_profile.reviewed_profile || {};
   const allSkills = useMemo(
@@ -259,13 +261,27 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
   };
 
   const handleBehavioralCatchupComplete = async () => {
+    setBehavioralCatchupSubmitting(true);
+    setBehavioralCatchupError(null);
     try {
-      await (supabase.rpc as any)("record_team_behavioral_catchup", { p_participation_id: state.participation_id });
+      const { data, error } = await (supabase.rpc as any)("record_team_behavioral_catchup", { p_participation_id: state.participation_id });
+      if (error) throw error;
+      setState(data as ParticipationState);
       setBehavioralCatchupDone(true);
       toast.success("Etapa comportamental registrada. O RH poderá reanalisar com esse novo dado.");
-    } catch (err) {
+    } catch (err: any) {
       console.error("record_team_behavioral_catchup failed:", err);
-      toast.error("Não foi possível registrar a etapa agora. Tente novamente.");
+      const msg = err?.message || "";
+      const friendly: Record<string, string> = {
+        analysis_in_progress: "Há uma análise em andamento agora. Tente novamente em instantes — sua resposta comportamental já está salva.",
+        behavioral_not_completed_yet: "A etapa comportamental ainda não foi concluída. Complete-a antes de confirmar.",
+        no_catchup_pending: "Esta etapa já não está mais pendente — atualize a página.",
+      };
+      const key = Object.keys(friendly).find((k) => msg.includes(k));
+      setBehavioralCatchupError(key ? friendly[key] : "Não foi possível registrar a etapa agora. Tente novamente.");
+      toast.error("Não foi possível registrar a etapa agora.");
+    } finally {
+      setBehavioralCatchupSubmitting(false);
     }
   };
 
@@ -317,9 +333,20 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
         )}
         {canCatchUpBehavioral && (
           behavioralCatchup ? (
-            <div className="mx-auto max-w-md text-left">
-              <BehavioralAssessment source={{ type: "team", participationId: state.participation_id }} onComplete={handleBehavioralCatchupComplete} />
-            </div>
+            behavioralCatchupError ? (
+              <div className="mx-auto max-w-sm space-y-2 rounded-lg border border-dashed border-destructive/40 bg-destructive/5 p-3 text-left">
+                <p className="flex items-center gap-2 text-xs text-destructive"><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {behavioralCatchupError}</p>
+                <p className="text-xs text-muted-foreground">Sua resposta comportamental já foi salva — não é preciso refazer o questionário comportamental, só confirmar de novo.</p>
+                <Button size="sm" variant="outline" onClick={handleBehavioralCatchupComplete} disabled={behavioralCatchupSubmitting}>
+                  {behavioralCatchupSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                  Tentar novamente
+                </Button>
+              </div>
+            ) : (
+              <div className="mx-auto max-w-md text-left">
+                <BehavioralAssessment source={{ type: "team", participationId: state.participation_id }} onComplete={handleBehavioralCatchupComplete} />
+              </div>
+            )
           ) : (
             <div className="mx-auto max-w-sm space-y-2 rounded-lg border border-dashed border-border p-3">
               <p className="text-xs text-muted-foreground">

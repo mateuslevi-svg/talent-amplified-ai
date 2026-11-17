@@ -152,6 +152,16 @@ const RelatorioEquipe = () => {
           </div>
         </div>
 
+        {evaluation.status !== "report_ready" && report && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-800">
+            <span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0" /> Novos dados disponíveis — reanálise necessária. O relatório abaixo é o <strong>anterior</strong> à complementação mais recente.</span>
+            <Button size="sm" variant="outline" onClick={handleReanalyze} disabled={reanalyzing}>
+              {reanalyzing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
+              Reanalisar agora
+            </Button>
+          </div>
+        )}
+
         <div className="mb-6 rounded-xl border border-border bg-card p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -250,6 +260,8 @@ const RelatorioEquipe = () => {
                 <p className="text-sm text-muted-foreground">
                   {evaluation.behavioral_status === "skipped_unavailable"
                     ? "Não avaliado — etapa pulada porque não havia instrumento publicado. Pode ser completada depois pelo mesmo link."
+                    : evaluation.behavioral_status === "unknown_historical"
+                    ? "Não avaliado — avaliação anterior ao registro explícito do motivo; não é possível afirmar com certeza se foi indisponibilidade do instrumento."
                     : "Não avaliado."}
                 </p>
               )}
@@ -382,7 +394,7 @@ const RelatorioEquipe = () => {
             </p>
             {!scoring ? (
               <div className="rounded-xl border border-dashed border-border p-5 text-center">
-                <p className="mb-3 text-sm text-muted-foreground">Esta avaliação foi concluída antes do modelo de scores auditáveis. O cálculo é determinístico e usa só as respostas já salvas — não depende de gerar o texto do relatório de novo.</p>
+                <p className="mb-3 text-sm text-muted-foreground">Esta avaliação foi concluída antes do modelo de scores auditáveis. O cálculo é determinístico e usa só as respostas já salvas — não depende de gerar o texto do relatório de novo. Ele não gera as seções narrativas novas (análise por competência, análise integrada, interpretação de interesses); para isso, use "Reanalisar com os dados atuais" acima.</p>
                 <Button size="sm" onClick={handleCalculateScores} disabled={calculatingScores}>
                   {calculatingScores ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   Calcular scores

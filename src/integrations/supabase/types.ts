@@ -1825,12 +1825,98 @@ export type Database = {
           },
         ]
       }
+      team_role_comparisons: {
+        Row: {
+          analysis_error: string | null
+          analysis_locked_at: string | null
+          company_id: string
+          compared_role_title: string
+          comparison_history: Json
+          comparison_result: Json | null
+          comparison_version: number
+          context_notes: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          job_profile_version_id: string | null
+          participation_id: string
+          segment: string | null
+          seniority: string | null
+          status: string
+          supplement_test_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          analysis_error?: string | null
+          analysis_locked_at?: string | null
+          company_id: string
+          compared_role_title: string
+          comparison_history?: Json
+          comparison_result?: Json | null
+          comparison_version?: number
+          context_notes?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          job_profile_version_id?: string | null
+          participation_id: string
+          segment?: string | null
+          seniority?: string | null
+          status?: string
+          supplement_test_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          analysis_error?: string | null
+          analysis_locked_at?: string | null
+          company_id?: string
+          compared_role_title?: string
+          comparison_history?: Json
+          comparison_result?: Json | null
+          comparison_version?: number
+          context_notes?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          job_profile_version_id?: string | null
+          participation_id?: string
+          segment?: string | null
+          seniority?: string | null
+          status?: string
+          supplement_test_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_role_comparisons_job_profile_version_id_fkey"
+            columns: ["job_profile_version_id"]
+            isOneToOne: false
+            referencedRelation: "team_job_profile_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_role_comparisons_participation_id_fkey"
+            columns: ["participation_id"]
+            isOneToOne: false
+            referencedRelation: "team_test_participations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_role_comparisons_supplement_test_id_fkey"
+            columns: ["supplement_test_id"]
+            isOneToOne: false
+            referencedRelation: "team_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_test_participations: {
         Row: {
           activities_description: string | null
           analysis_error: string | null
           analysis_locked_at: string | null
           behavioral_attempt_id: string | null
+          behavioral_status: string
           collaborator_user_id: string
           company_id: string
           completed_at: string | null
@@ -1841,11 +1927,14 @@ export type Database = {
           id: string
           interests: Json | null
           job_profile_version_id: string
+          manager_assessment: Json | null
           phone: string | null
           profile_confirmation: Json | null
           report: Json | null
           report_generated_at: string | null
+          report_history: Json
           report_input_snapshot: Json | null
+          report_version: number
           resume_url: string | null
           role_title_input: string
           sector: string | null
@@ -1862,6 +1951,7 @@ export type Database = {
           analysis_error?: string | null
           analysis_locked_at?: string | null
           behavioral_attempt_id?: string | null
+          behavioral_status?: string
           collaborator_user_id: string
           company_id: string
           completed_at?: string | null
@@ -1872,11 +1962,14 @@ export type Database = {
           id?: string
           interests?: Json | null
           job_profile_version_id: string
+          manager_assessment?: Json | null
           phone?: string | null
           profile_confirmation?: Json | null
           report?: Json | null
           report_generated_at?: string | null
+          report_history?: Json
           report_input_snapshot?: Json | null
+          report_version?: number
           resume_url?: string | null
           role_title_input: string
           sector?: string | null
@@ -1893,6 +1986,7 @@ export type Database = {
           analysis_error?: string | null
           analysis_locked_at?: string | null
           behavioral_attempt_id?: string | null
+          behavioral_status?: string
           collaborator_user_id?: string
           company_id?: string
           completed_at?: string | null
@@ -1903,11 +1997,14 @@ export type Database = {
           id?: string
           interests?: Json | null
           job_profile_version_id?: string
+          manager_assessment?: Json | null
           phone?: string | null
           profile_confirmation?: Json | null
           report?: Json | null
           report_generated_at?: string | null
+          report_history?: Json
           report_input_snapshot?: Json | null
+          report_version?: number
           resume_url?: string | null
           role_title_input?: string
           sector?: string | null
@@ -2037,10 +2134,55 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { _token: string }; Returns: Json }
       can_company_access: { Args: { _company_id: string }; Returns: boolean }
+      claim_team_scores_backfill_batch: {
+        Args: { p_limit?: number }
+        Returns: {
+          activities_description: string | null
+          analysis_error: string | null
+          analysis_locked_at: string | null
+          behavioral_attempt_id: string | null
+          behavioral_status: string
+          collaborator_user_id: string
+          company_id: string
+          completed_at: string | null
+          created_at: string
+          email: string | null
+          experience_confirmation: Json | null
+          full_name: string
+          id: string
+          interests: Json | null
+          job_profile_version_id: string
+          manager_assessment: Json | null
+          phone: string | null
+          profile_confirmation: Json | null
+          report: Json | null
+          report_generated_at: string | null
+          report_history: Json
+          report_input_snapshot: Json | null
+          report_version: number
+          resume_url: string | null
+          role_title_input: string
+          sector: string | null
+          self_assessment: Json | null
+          started_at: string
+          status: string
+          technical_quiz: Json | null
+          test_id: string
+          time_in_role: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "team_test_participations"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       complete_behavioral_attempt: {
         Args: { p_attempt_id: string }
         Returns: Json
       }
+      count_team_scores_backfill_pending: { Args: never; Returns: number }
       create_default_pipeline_stages: {
         Args: { p_company_id: string }
         Returns: undefined
@@ -2105,6 +2247,10 @@ export type Database = {
           _new_role?: Database["public"]["Enums"]["app_role"]
           _target_user_id: string
         }
+        Returns: Json
+      }
+      record_team_behavioral_catchup: {
+        Args: { p_participation_id: string }
         Returns: Json
       }
       register_company: {

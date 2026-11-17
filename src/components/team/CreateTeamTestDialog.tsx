@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -34,14 +34,27 @@ interface CreateTeamTestDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: () => void;
+  companyId: string | null;
 }
 
 type Phase = "form" | "generating" | "review" | "creating" | "done";
 type RoleMode = "fixed" | "self_reported";
 
-const CreateTeamTestDialog = ({ open, onOpenChange, onCreated }: CreateTeamTestDialogProps) => {
+function describeError(err: any): string {
+  // Postgrest/Supabase errors carry message/code/details/hint — log everything
+  // for diagnosis, never credentials (the anon client never has any to leak).
+  console.error("[CreateTeamTestDialog] operation failed:", {
+    message: err?.message, code: err?.code, details: err?.details, hint: err?.hint,
+  });
+  if (err?.code === "23502") return "Faltou um dado obrigatório ao salvar (coluna não pode ser vazia). Veja o console para detalhes.";
+  if (err?.code === "42501" || err?.code === "PGRST301") return "Sem permissão para criar este teste nesta empresa.";
+  return err?.message || "Erro inesperado. Tente novamente.";
+}
+
+const CreateTeamTestDialog = ({ open, onOpenChange, onCreated, companyId }: CreateTeamTestDialogProps) => {
   const { user } = useAuth();
   const [phase, setPhase] = useState<Phase>("form");
+  const testIdRef = useRef<string>(crypto.randomUUID());
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -60,6 +73,7 @@ const CreateTeamTestDialog = ({ open, onOpenChange, onCreated }: CreateTeamTestD
     setTitle(""); setDescription(""); setSector(""); setDeadline("");
     setRoleMode("self_reported"); setRoleTitle("");
     setProfile(null); setResponsibilitiesText(""); setToolsText(""); setShareLink(null);
+    testIdRef.current = crypto.randomUUID();
   };
 
   const handleClose = (next: boolean) => {
@@ -69,11 +83,21 @@ const CreateTeamTestDialog = ({ open, onOpenChange, onCreated }: CreateTeamTestD
 
   const createTestRow = async (jobProfileVersionId: string | null) => {
     if (!user) return;
+    if (!companyId) {
+      toast.error("Nenhuma empresa selecionada. Não é possível criar o teste.");
+      setPhase(roleMode === "fixed" ? "review" : "form");
+      return;
+    }
     setPhase("creating");
     try {
+      // Upsert on the client-generated id: if a first attempt actually saved
+      // but the response was lost (timeout/connection drop), retrying with
+      // the SAME id updates that same row instead of creating a duplicate.
       const { data: test, error } = await supabase
         .from("team_tests" as any)
-        .insert({
+        .upsert({
+          id: testIdRef.current,
+          company_id: companyId,
           title: title.trim(),
           description: description.trim() || null,
           sector: sector.trim() || null,
@@ -82,7 +106,7 @@ const CreateTeamTestDialog = ({ open, onOpenChange, onCreated }: CreateTeamTestD
           fixed_role_title: roleMode === "fixed" ? roleTitle.trim() : null,
           job_profile_version_id: jobProfileVersionId,
           created_by: user.id,
-        })
+        }, { onConflict: "id" })
         .select()
         .single() as any;
       if (error) throw error;
@@ -92,8 +116,7 @@ const CreateTeamTestDialog = ({ open, onOpenChange, onCreated }: CreateTeamTestD
       setPhase("done");
       onCreated();
     } catch (err) {
-      console.error("create test failed:", err);
-      toast.error("Não foi possível criar o teste agora.");
+      toast.error(describeError(err));
       setPhase(roleMode === "fixed" ? "review" : "form");
     }
   };
@@ -116,8 +139,7 @@ const CreateTeamTestDialog = ({ open, onOpenChange, onCreated }: CreateTeamTestD
       setPhase("review");
       if (p.fallback) toast.warning("IA indisponível — revise manualmente os campos abaixo.");
     } catch (err) {
-      console.error("generate-team-job-profile failed:", err);
-      toast.error("Não foi possível gerar o perfil agora. Tente novamente.");
+      toast.error(describeError(err) || "Não foi possível gerar o perfil agora. Tente novamente.");
       setPhase("form");
     }
   };
@@ -151,6 +173,11 @@ const CreateTeamTestDialog = ({ open, onOpenChange, onCreated }: CreateTeamTestD
 
   const handleApproveProfile = async () => {
     if (!profile || !user) return;
+    if (!companyId) {
+      toast.error("Nenhuma empresa selecionada. Não é possível criar o teste.");
+      setPhase("review");
+      return;
+    }
     setPhase("creating");
     try {
       const reviewedProfile = {
@@ -163,6 +190,7 @@ const CreateTeamTestDialog = ({ open, onOpenChange, onCreated }: CreateTeamTestD
       const { data: version, error: versionError } = await supabase
         .from("team_job_profile_versions" as any)
         .insert({
+          company_id: companyId,
           role_title_input: roleTitle.trim(),
           sector: sector.trim() || null,
           generated_by: "gestor",
@@ -179,8 +207,7 @@ const CreateTeamTestDialog = ({ open, onOpenChange, onCreated }: CreateTeamTestD
       if (versionError) throw versionError;
       await createTestRow(version.id);
     } catch (err) {
-      console.error("approve profile failed:", err);
-      toast.error("Não foi possível salvar o perfil agora.");
+      toast.error(describeError(err));
       setPhase("review");
     }
   };
@@ -199,6 +226,11 @@ const CreateTeamTestDialog = ({ open, onOpenChange, onCreated }: CreateTeamTestD
 
         {phase === "form" && (
           <div className="space-y-4">
+            {!companyId && (
+              <div className="rounded-lg bg-destructive/10 p-3 text-xs text-destructive">
+                Nenhuma empresa selecionada para esta conta — não é possível criar um teste agora. Se você é superadmin, acesse esta página a partir do contexto de uma empresa específica.
+              </div>
+            )}
             <div><Label>Título *</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Avaliação da equipe — Novembro/2026" /></div>
             <div><Label>Descrição / orientação para os participantes</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} /></div>
             <div className="grid grid-cols-2 gap-3">
@@ -222,7 +254,7 @@ const CreateTeamTestDialog = ({ open, onOpenChange, onCreated }: CreateTeamTestD
               <div><Label>Cargo *</Label><Input value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} placeholder="Ex: Analista de operações" /></div>
             )}
             <div className="flex justify-end pt-2">
-              <Button onClick={handleSubmitForm}>
+              <Button onClick={handleSubmitForm} disabled={!companyId}>
                 {roleMode === "fixed" ? <><Sparkles className="mr-2 h-4 w-4" />Gerar perfil com IA</> : "Criar teste"}
               </Button>
             </div>
@@ -277,7 +309,7 @@ const CreateTeamTestDialog = ({ open, onOpenChange, onCreated }: CreateTeamTestD
 
             <div className="flex justify-between pt-2">
               <Button variant="outline" onClick={() => setPhase("form")}>Voltar</Button>
-              <Button onClick={handleApproveProfile}>Aprovar perfil e criar teste</Button>
+              <Button onClick={handleApproveProfile} disabled={!companyId}>Aprovar perfil e criar teste</Button>
             </div>
           </div>
         )}

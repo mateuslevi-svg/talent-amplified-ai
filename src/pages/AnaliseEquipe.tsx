@@ -373,7 +373,12 @@ const AnaliseEquipe = () => {
         )}
       </div>
 
-      <CreateTeamTestDialog open={addOpen} onOpenChange={setAddOpen} onCreated={() => { queryClient.invalidateQueries({ queryKey: ["team-tests", companyId] }); }} />
+      <CreateTeamTestDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        companyId={companyId ?? null}
+        onCreated={() => { queryClient.invalidateQueries({ queryKey: ["team-tests", companyId] }); }}
+      />
 
       <AlertDialog open={!!testToClose} onOpenChange={(open) => !open && setTestToClose(null)}>
         <AlertDialogContent>

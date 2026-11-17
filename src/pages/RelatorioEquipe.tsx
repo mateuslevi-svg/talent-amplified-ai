@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,8 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { toast } from "sonner";
-import { Loader2, ArrowLeft, AlertTriangle, RefreshCw, History, Info } from "lucide-react";
+import {
+  Loader2, ArrowLeft, AlertTriangle, RefreshCw, History, Info, FileText, GitCompareArrows, Briefcase,
+  Target, Code2, Users, Brain, ClipboardList, Star, Shuffle, CheckCircle2, ListChecks, Flag, HelpCircle,
+  MessageSquare, Calculator, ListOrdered,
+} from "lucide-react";
 import ManagerAssessmentForm from "@/components/team/ManagerAssessmentForm";
 import QuestionnaireViewer from "@/components/team/QuestionnaireViewer";
 import RoleComparisonTab from "@/components/team/RoleComparisonTab";
@@ -26,18 +31,24 @@ const EVIDENCE_LABEL: Record<string, string> = {
   nao_avaliado: "Não avaliado",
 };
 
-const SCORE_COMPONENT_LABEL: Record<string, string> = {
-  technical_knowledge: "A · Conhecimento técnico",
-  practical_application: "B · Aplicação prática/situacional",
-  role_performance: "C · Desempenho no cargo",
+const BEHAVIORAL_STATUS_LABEL: Record<string, string> = {
+  completed: "Concluído",
+  pending: "Pendente",
+  skipped_unavailable: "Pulado (instrumento indisponível)",
+  unknown_historical: "Motivo não registrado (avaliação antiga)",
 };
+
+const TABS = ["visaogeral", "scores", "questionarios", "interesses", "gestor", "comparacao"] as const;
+type TabKey = (typeof TABS)[number];
 
 const RelatorioEquipe = () => {
   const { participationId } = useParams();
   const queryClient = useQueryClient();
   const [reanalyzing, setReanalyzing] = useState(false);
   const [calculatingScores, setCalculatingScores] = useState(false);
-  const [activeTab, setActiveTab] = useState("resumo");
+  const [activeTab, setActiveTab] = useState<TabKey>("visaogeral");
+  const [openItems, setOpenItems] = useState<string[]>([]);
+  const scrollTargets = useRef<Record<string, HTMLElement | null>>({});
 
   const { data: evaluation, isLoading, isError } = useQuery({
     queryKey: ["team-participation-report", participationId],
@@ -91,15 +102,30 @@ const RelatorioEquipe = () => {
     if (!participationId) return;
     setCalculatingScores(true);
     try {
-      const { error } = await supabase.functions.invoke("backfill-team-scores", { body: { participation_id: participationId } });
+      const { data, error } = await supabase.functions.invoke("backfill-team-scores", { body: { participation_id: participationId } });
       if (error) throw error;
+      if (data?.success === false || data?.error) throw new Error(data?.error || "falha no cálculo");
       toast.success("Scores calculados a partir das respostas já salvas.");
       queryClient.invalidateQueries({ queryKey: ["team-participation-report", participationId] });
     } catch (err) {
       console.error("calculate scores failed:", err);
-      toast.error("Não foi possível calcular os scores agora.");
+      toast.error("Não foi possível calcular os scores agora. Nada foi marcado como concluído.");
     } finally {
       setCalculatingScores(false);
+    }
+  };
+
+  // "Ver evidências": muda de aba e, se o item existir no accordion da
+  // Visão Geral, abre-o e rola/foca até ele — nunca deixa o link "morto".
+  const goToEvidence = (tab: TabKey, accordionValue?: string) => {
+    setActiveTab(tab);
+    if (accordionValue) {
+      setOpenItems((prev) => (prev.includes(accordionValue) ? prev : [...prev, accordionValue]));
+      setTimeout(() => {
+        const el = scrollTargets.current[accordionValue];
+        el?.scrollIntoView({ behavior: "smooth", block: "start" });
+        el?.focus({ preventScroll: true });
+      }, 80);
     }
   };
 
@@ -131,270 +157,299 @@ const RelatorioEquipe = () => {
   const quiz = report.quiz_scores;
   const behavioral = report.behavioral_indices;
   const scoring = report.scoring;
+  const scoringOutdated = scoring && scoring.weights?.version !== 2;
   const history = Array.isArray(evaluation.report_history) ? evaluation.report_history : [];
+  const isInsufficientEvidence = report.recommendation === "evidencia_insuficiente";
+
+  const interestsCount = (evaluation.interests?.responses || []).filter((r: any) => !r.unsure && r.answer).length;
+  const quizAnsweredCount = Object.keys(evaluation.technical_quiz?.answers || {}).length;
+  const quizTotalCount = (evaluation.technical_quiz?.questions || []).length;
 
   return (
     <div className="min-h-screen bg-background">
       <PortalHeader />
-      <div className="container max-w-3xl py-8">
+      <div className="mx-auto w-full max-w-[1440px] overflow-x-hidden px-4 py-6 sm:px-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <Link to="/equipe" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-4 w-4" />Voltar
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {history.length > 0 && (
               <span className="flex items-center gap-1 text-xs text-muted-foreground"><History className="h-3.5 w-3.5" />v{report.report_version || 1} · {history.length} versão(ões) anterior(es)</span>
             )}
             <Button size="sm" variant="outline" onClick={handleReanalyze} disabled={reanalyzing}>
               {reanalyzing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
-              Reanalisar com os dados atuais
+              Reanalisar
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => goToEvidence("visaogeral", "historico")} title="Ver histórico de versões do relatório">
+              <History className="mr-1.5 h-3.5 w-3.5" />Ver histórico
             </Button>
           </div>
         </div>
 
-        {evaluation.status !== "report_ready" && report && (
+        {(evaluation.status !== "report_ready" || scoringOutdated) && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-800">
-            <span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0" /> Novos dados disponíveis — reanálise necessária. O relatório abaixo é o <strong>anterior</strong> à complementação mais recente.</span>
-            <Button size="sm" variant="outline" onClick={handleReanalyze} disabled={reanalyzing}>
-              {reanalyzing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
-              Reanalisar agora
+            <span className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              {evaluation.status !== "report_ready"
+                ? <>Novos dados disponíveis — reanálise necessária. O relatório abaixo é o <strong>anterior</strong> à complementação mais recente.</>
+                : <>Os scores abaixo foram calculados com uma versão anterior da fórmula. Recalcule para atualizar.</>}
+            </span>
+            <Button size="sm" variant="outline" onClick={evaluation.status !== "report_ready" ? handleReanalyze : handleCalculateScores} disabled={reanalyzing || calculatingScores}>
+              {(reanalyzing || calculatingScores) ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
+              {evaluation.status !== "report_ready" ? "Reanalisar agora" : "Recalcular scores"}
             </Button>
           </div>
         )}
 
-        <div className="mb-6 rounded-xl border border-border bg-card p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="font-heading text-xl font-bold text-foreground">{member?.full_name}</h1>
-              <p className="text-sm text-muted-foreground">{version?.role_title_input}{member?.sector ? ` · ${member.sector}` : ""}</p>
+        {/* Cabeçalho compacto */}
+        <div className="mb-4 rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h1 className="truncate font-heading text-lg font-bold text-foreground">{member?.full_name}</h1>
+              <p className="truncate text-xs text-muted-foreground">
+                {version?.role_title_input}{member?.sector ? ` · ${member.sector}` : ""} · {new Date(report.generated_at || evaluation.report_generated_at).toLocaleDateString("pt-BR")}
+              </p>
             </div>
-            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-700">{RECOMMENDATION_LABEL[report.recommendation] || report.recommendation}</Badge>
+            <Badge variant="outline" className={isInsufficientEvidence ? "bg-secondary text-muted-foreground" : "bg-emerald-500/10 text-emerald-700"}>
+              {RECOMMENDATION_LABEL[report.recommendation] || report.recommendation}
+            </Badge>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Gerado em {new Date(report.generated_at || evaluation.report_generated_at).toLocaleDateString("pt-BR")} · versão do perfil criada em {version?.created_at ? new Date(version.created_at).toLocaleDateString("pt-BR") : "N/D"}
-          </p>
           {report.alternative_roles?.[0] && (
-            <p className="mt-2 text-sm text-foreground">Cargo sugerido pela IA: <strong>{report.alternative_roles[0].name}</strong></p>
+            <p className="mt-2 text-sm text-foreground">
+              {isInsufficientEvidence ? "Cargo a explorar (hipótese, não recomendação definitiva): " : "Cargo sugerido pela IA: "}
+              <strong>{report.alternative_roles[0].name}</strong>
+            </p>
           )}
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="mb-4">
-            <TabsTrigger value="resumo">Resumo</TabsTrigger>
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabKey)}>
+          <TabsList className="mb-4 flex-wrap">
+            <TabsTrigger value="visaogeral">Visão geral</TabsTrigger>
             <TabsTrigger value="scores">Scores</TabsTrigger>
-            <TabsTrigger value="questionarios">Questionários e respostas</TabsTrigger>
+            <TabsTrigger value="questionarios">Questionários</TabsTrigger>
+            <TabsTrigger value="interesses">Interesses</TabsTrigger>
             <TabsTrigger value="gestor">Avaliação do gestor</TabsTrigger>
             <TabsTrigger value="comparacao">Comparação de cargos</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="resumo">
-            <Section title="Resumo executivo"><p className="text-sm text-muted-foreground">{report.summary_exec}</p></Section>
-
-            {report.integrated_analysis && (
-              <Section title="Análise integrada">
-                <div className="space-y-3">
-                  <div>
-                    <p className="mb-1 text-xs font-semibold text-foreground">Convergências entre fontes</p>
-                    {report.integrated_analysis.convergences?.length ? (
-                      <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">{report.integrated_analysis.convergences.map((s: string, i: number) => <li key={i}>{s}</li>)}</ul>
-                    ) : <p className="text-sm text-muted-foreground">Nenhuma destacada.</p>}
-                  </div>
-                  <div>
-                    <p className="mb-1 text-xs font-semibold text-foreground">Divergências entre fontes</p>
-                    {report.integrated_analysis.divergences?.length ? (
-                      <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">{report.integrated_analysis.divergences.map((s: string, i: number) => <li key={i}>{s}</li>)}</ul>
-                    ) : <p className="text-sm text-muted-foreground">Nenhuma identificada.</p>}
-                  </div>
-                  <div>
-                    <p className="mb-1 text-xs font-semibold text-foreground">Hipóteses a verificar</p>
-                    {report.integrated_analysis.hypotheses_to_verify?.length ? (
-                      <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">{report.integrated_analysis.hypotheses_to_verify.map((s: string, i: number) => <li key={i}>{s}</li>)}</ul>
-                    ) : <p className="text-sm text-muted-foreground">Nenhuma.</p>}
-                  </div>
-                </div>
-              </Section>
-            )}
-
-            <Section title="Cargo e experiência">
-              <div className="space-y-2 text-sm text-muted-foreground">
-                <p><strong className="text-foreground">Cargo informado:</strong> {evaluation.role_title_input || "N/I"}{evaluation.time_in_role ? ` · ${evaluation.time_in_role}` : ""}</p>
-                {evaluation.activities_description && (
-                  <p><strong className="text-foreground">Atividades descritas pelo colaborador:</strong> {evaluation.activities_description}</p>
-                )}
-                {evaluation.experience_confirmation?.notes && (
-                  <p><strong className="text-foreground">Observações sobre experiência:</strong> {evaluation.experience_confirmation.notes}</p>
-                )}
-                {(evaluation.report_input_snapshot?.candidate_experience_snapshot?.length || evaluation.report_input_snapshot?.candidate_education_snapshot?.length) ? (
-                  <ul className="list-disc space-y-0.5 pl-5">
-                    {(evaluation.report_input_snapshot?.candidate_experience_snapshot || []).map((e: any, i: number) => (
-                      <li key={`e${i}`}>{e.title} @ {e.company_name}{e.is_current ? " (atual)" : ""}</li>
-                    ))}
-                    {(evaluation.report_input_snapshot?.candidate_education_snapshot || []).map((e: any, i: number) => (
-                      <li key={`ed${i}`}>{e.degree} — {e.institution}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-xs italic">Nenhuma experiência ou formação cadastrada no perfil no momento da análise.</p>
-                )}
-              </div>
-            </Section>
-
-            <Section title="Aderência ao cargo atual"><p className="text-sm text-muted-foreground">{report.adherence_current_role}</p></Section>
-            <div className="mb-2 flex justify-end">
-              <Button size="sm" variant="ghost" className="text-xs" onClick={() => setActiveTab("questionarios")}>Ver evidências »</Button>
+          <TabsContent value="visaogeral">
+            {/* Indicadores sempre visíveis */}
+            <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <MetricCard
+                icon={Code2} label="Conhecimento técnico"
+                value={scoring?.technical_knowledge.score}
+                sub={quiz?.details ? `${quiz.details.filter((d: any) => d.type === "practical" && d.is_correct).length}/${quiz.details.filter((d: any) => d.type === "practical").length} acertos` : undefined}
+              />
+              <MetricCard
+                icon={ListOrdered} label="Julgamento situacional"
+                value={scoring?.practical_application.score}
+                sub={quiz?.details ? `${quiz.details.filter((d: any) => d.type !== "practical").length} questões` : undefined}
+              />
+              <MetricCard
+                icon={Target} label="Desempenho observado"
+                value={scoring?.role_performance?.score ?? null}
+                sub={evaluation.manager_assessment ? "Avaliação do gestor" : undefined}
+              />
+              <MetricCard
+                icon={CheckCircle2} label="Cobertura do score"
+                value={scoring ? Math.round(scoring.consolidated.weighted_coverage * 100) : null}
+                suffix={scoring ? "%" : undefined}
+                sub={scoring ? `${scoring.consolidated.components_available} de ${scoring.consolidated.components_total} componentes` : "Calcule os scores na aba Scores"}
+              />
             </div>
-            <Section title="Hard skills"><SkillList items={report.hard_skills_assessment} /></Section>
-            <Section title="Soft skills"><SkillList items={report.soft_skills_assessment} /></Section>
 
-            <Section title="Perfil comportamental">
-              {behavioral ? (
-                <div className="space-y-2">
-                  {(["index_d", "index_i", "index_s", "index_c"] as const).map((k, i) => (
-                    <div key={k}>
-                      <div className="mb-1 flex justify-between text-xs"><span className="font-medium text-foreground">{["Dominância (D)", "Influência (I)", "Estabilidade (S)", "Conformidade (C)"][i]}</span><span>{behavioral[k]}/100</span></div>
-                      <Progress value={behavioral[k]} />
-                    </div>
-                  ))}
+            <Accordion type="multiple" value={openItems} onValueChange={setOpenItems} className="space-y-2">
+              <AccordionSection value="resumo" icon={FileText} title="Resumo executivo" scrollTargets={scrollTargets}>
+                <p className="text-sm text-muted-foreground">{report.summary_exec}</p>
+              </AccordionSection>
+
+              <AccordionSection
+                value="integrada" icon={GitCompareArrows} title="Análise integrada" scrollTargets={scrollTargets}
+                status={report.integrated_analysis ? `${report.integrated_analysis.convergences?.length || 0} convergência(s) · ${report.integrated_analysis.divergences?.length || 0} divergência(s)` : undefined}
+              >
+                {report.integrated_analysis ? (
+                  <div className="space-y-3">
+                    <ListBlock title="Convergências entre fontes" items={report.integrated_analysis.convergences} empty="Nenhuma destacada." />
+                    <ListBlock title="Divergências entre fontes" items={report.integrated_analysis.divergences} empty="Nenhuma identificada." />
+                    <ListBlock title="Hipóteses a verificar" items={report.integrated_analysis.hypotheses_to_verify} empty="Nenhuma." />
+                  </div>
+                ) : <p className="text-sm text-muted-foreground">Não disponível — avaliação anterior a esta seção. Reanalise para gerar.</p>}
+              </AccordionSection>
+
+              <AccordionSection value="cargo" icon={Briefcase} title="Cargo e experiência" scrollTargets={scrollTargets}>
+                <div className="space-y-2 text-sm text-muted-foreground">
+                  <p><strong className="text-foreground">Cargo informado:</strong> {evaluation.role_title_input || "N/I"}{evaluation.time_in_role ? ` · ${evaluation.time_in_role}` : ""}</p>
+                  {evaluation.activities_description && <p><strong className="text-foreground">Atividades descritas pelo colaborador:</strong> {evaluation.activities_description}</p>}
+                  {evaluation.experience_confirmation?.notes && <p><strong className="text-foreground">Observações sobre experiência:</strong> {evaluation.experience_confirmation.notes}</p>}
+                  {(evaluation.report_input_snapshot?.candidate_experience_snapshot?.length || evaluation.report_input_snapshot?.candidate_education_snapshot?.length) ? (
+                    <ul className="list-disc space-y-0.5 pl-5">
+                      {(evaluation.report_input_snapshot?.candidate_experience_snapshot || []).map((e: any, i: number) => <li key={`e${i}`}>{e.title} @ {e.company_name}{e.is_current ? " (atual)" : ""}</li>)}
+                      {(evaluation.report_input_snapshot?.candidate_education_snapshot || []).map((e: any, i: number) => <li key={`ed${i}`}>{e.degree} — {e.institution}</li>)}
+                    </ul>
+                  ) : <p className="text-xs italic">Nenhuma experiência ou formação cadastrada no perfil no momento da análise.</p>}
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {evaluation.behavioral_status === "skipped_unavailable"
-                    ? "Não avaliado — etapa pulada porque não havia instrumento publicado. Pode ser completada depois pelo mesmo link."
-                    : evaluation.behavioral_status === "unknown_historical"
-                    ? "Não avaliado — avaliação anterior ao registro explícito do motivo; não é possível afirmar com certeza se foi indisponibilidade do instrumento."
-                    : "Não avaliado."}
-                </p>
-              )}
-              <p className="mt-3 text-sm text-muted-foreground">{report.behavioral_notes}</p>
-            </Section>
+              </AccordionSection>
 
-            {quiz && (
-              <Section title="Questionário técnico e situacional (resumo)">
-                <p className="text-sm text-muted-foreground">Percentual técnico: {quiz.practical_percent ?? "N/D"}% · Percentual situacional: {quiz.situational_percent ?? "N/D"}%</p>
-                <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground"><Info className="mt-0.5 h-3 w-3 shrink-0" />Mede conhecimento teórico sobre a resposta esperada, não execução real — ver aba "Scores" para a distinção entre A, B e C.</p>
-              </Section>
-            )}
+              <AccordionSection value="aderencia" icon={Target} title="Aderência ao cargo atual" scrollTargets={scrollTargets}>
+                <p className="text-sm text-muted-foreground">{report.adherence_current_role}</p>
+                <Button size="sm" variant="ghost" className="mt-2 text-xs" onClick={() => goToEvidence("questionarios")}>Ver evidências »</Button>
+              </AccordionSection>
 
-            <Section title="Interesses profissionais">
-              <div className="space-y-3">
-                {(evaluation.interests?.responses || []).length > 0 && (
+              <AccordionSection value="hard" icon={Code2} title="Hard skills" scrollTargets={scrollTargets} status={`${(report.hard_skills_assessment || []).length} competência(s)`}>
+                <SkillTable items={report.hard_skills_assessment} />
+              </AccordionSection>
+
+              <AccordionSection value="soft" icon={Users} title="Soft skills" scrollTargets={scrollTargets} status={`${(report.soft_skills_assessment || []).length} competência(s)`}>
+                <SkillTable items={report.soft_skills_assessment} />
+              </AccordionSection>
+
+              <AccordionSection
+                value="comportamental" icon={Brain} title="Perfil comportamental" scrollTargets={scrollTargets}
+                status={BEHAVIORAL_STATUS_LABEL[evaluation.behavioral_status] || undefined}
+              >
+                {behavioral ? (
                   <div className="space-y-2">
-                    <p className="text-xs font-semibold text-foreground">Respostas originais do colaborador</p>
-                    {evaluation.interests.responses.map((r: any, i: number) => (
-                      <div key={i} className="rounded-lg border border-border p-2.5 text-sm">
-                        <p className="text-xs text-muted-foreground">{r.question}</p>
-                        <p className="text-foreground">{r.unsure ? <span className="italic text-muted-foreground">Ainda não sei</span> : (r.answer || <span className="italic text-muted-foreground">Sem resposta</span>)}</p>
+                    {(["index_d", "index_i", "index_s", "index_c"] as const).map((k, i) => (
+                      <div key={k}>
+                        <div className="mb-1 flex justify-between text-xs"><span className="font-medium text-foreground">{["Dominância (D)", "Influência (I)", "Estabilidade (S)", "Conformidade (C)"][i]}</span><span>{behavioral[k]}/100 (índice, não percentual de aptidão)</span></div>
+                        <Progress value={behavioral[k]} />
                       </div>
                     ))}
-                    {(evaluation.interests.work_style_preference || evaluation.interests.open_to_training) && (
-                      <div className="rounded-lg border border-border p-2.5 text-sm">
-                        {evaluation.interests.work_style_preference && <p><strong className="text-foreground">Preferência de atuação:</strong> {evaluation.interests.work_style_preference.replace(/_/g, " ")}</p>}
-                        {evaluation.interests.open_to_training && <p><strong className="text-foreground">Disposição para capacitação/transição:</strong> {evaluation.interests.open_to_training.replace(/_/g, " ")}</p>}
-                      </div>
-                    )}
-                  </div>
-                )}
-                {report.interests_analysis ? (
-                  <div className="space-y-2 rounded-lg bg-secondary/30 p-3 text-sm text-muted-foreground">
-                    <p><strong className="text-foreground">Interpretação contextualizada:</strong> {report.interests_analysis.summary}</p>
-                    <p><strong className="text-foreground">Relação com o cargo atual:</strong> {report.interests_analysis.relation_to_current_role}</p>
-                    <p><strong className="text-foreground">Oportunidades de desenvolvimento:</strong> {report.interests_analysis.development_opportunities}</p>
-                    <p className="flex items-start gap-1.5 text-xs italic"><Info className="mt-0.5 h-3 w-3 shrink-0" />{report.interests_analysis.caution_note}</p>
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground">{report.interests_notes}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {evaluation.behavioral_status === "skipped_unavailable"
+                      ? "Não avaliado — etapa pulada porque não havia instrumento publicado. Pode ser completada depois pelo mesmo link."
+                      : evaluation.behavioral_status === "unknown_historical"
+                      ? "Não avaliado — avaliação anterior ao registro explícito do motivo; não é possível afirmar com certeza se foi indisponibilidade do instrumento."
+                      : "Não avaliado."}
+                  </p>
                 )}
-              </div>
-            </Section>
+                <p className="mt-3 text-sm text-muted-foreground">{report.behavioral_notes}</p>
+                <p className="mt-2 flex items-start gap-1.5 text-xs italic text-muted-foreground"><Info className="mt-0.5 h-3 w-3 shrink-0" />Índices de preferência comportamental (instrumento próprio), não uma medida de desempenho ou aptidão.</p>
+              </AccordionSection>
 
-            <Section title="Comparação com cargos sugeridos">
-              {(report.alternative_roles || []).length === 0 ? (
-                <p className="text-sm text-muted-foreground">Nenhum cargo alternativo sugerido com fundamento suficiente.</p>
-              ) : (
-                <div className="space-y-3">
-                  {report.alternative_roles.map((r: any, i: number) => (
-                    <div key={i} className="rounded-lg border border-border p-3">
-                      <div className="flex items-center justify-between">
-                        <p className="font-semibold text-foreground">{r.name}</p>
-                        <Badge variant="outline" className="text-[10px]">Sugestão da IA</Badge>
+              <AccordionSection
+                value="questionario" icon={ClipboardList} title="Análise do questionário" scrollTargets={scrollTargets}
+                status={quizTotalCount > 0 ? `${quizAnsweredCount} de ${quizTotalCount} questões respondidas` : undefined}
+              >
+                {quiz?.by_competency?.length ? (
+                  <div className="space-y-2">
+                    <CompetencyTable rows={quiz.by_competency} />
+                    <Button size="sm" variant="ghost" className="text-xs" onClick={() => goToEvidence("questionarios")}>Ver perguntas e respostas completas »</Button>
+                  </div>
+                ) : <p className="text-sm text-muted-foreground">Sem dados de questionário disponíveis.</p>}
+              </AccordionSection>
+
+              <AccordionSection value="interesses-resumo" icon={Star} title="Interesses profissionais" scrollTargets={scrollTargets} status={interestsCount > 0 ? `${interestsCount} resposta(s) registrada(s)` : "Sem respostas registradas"}>
+                <p className="text-sm text-muted-foreground">{report.interests_analysis?.summary || report.interests_notes || "Sem interpretação disponível."}</p>
+                <Button size="sm" variant="ghost" className="mt-2 text-xs" onClick={() => goToEvidence("interesses")}>Ver respostas originais »</Button>
+              </AccordionSection>
+
+              <AccordionSection value="alternativos" icon={Shuffle} title="Comparação com cargos sugeridos" scrollTargets={scrollTargets} status={`${(report.alternative_roles || []).length} hipótese(s)`}>
+                {(report.alternative_roles || []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nenhum cargo alternativo sugerido com fundamento suficiente.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {report.alternative_roles.map((r: any, i: number) => (
+                      <div key={i} className="rounded-lg border border-border p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-semibold text-foreground">{r.name}</p>
+                          <Badge variant="outline" className="text-[10px]">{isInsufficientEvidence ? "Hipótese para avaliação complementar" : "Necessita validação"}</Badge>
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground">{r.reasons}</p>
+                        <p className="mt-2 text-xs"><strong className="text-foreground">Competências transferíveis (com evidência):</strong> {(r.transferable_skills || []).join(", ") || "—"}</p>
+                        <p className="mt-1 text-xs"><strong className="text-foreground">Requisitos ainda não avaliados:</strong> {(r.gaps || []).join(", ") || "—"}</p>
+                        <p className="mt-1 text-xs"><strong className="text-foreground">Próximos passos:</strong> {(r.next_steps || []).join("; ") || "—"}</p>
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground">{r.reasons}</p>
-                      <p className="mt-2 text-xs"><strong className="text-foreground">Competências exigidas:</strong> {(r.required_competencies || []).join(", ") || "—"}</p>
-                      <p className="mt-1 text-xs"><strong className="text-foreground">Evidências favoráveis:</strong> {(r.evidence || []).join("; ") || "—"}</p>
-                      <p className="mt-1 text-xs"><strong className="text-foreground">Competências transferíveis:</strong> {(r.transferable_skills || []).join(", ") || "—"}</p>
-                      <p className="mt-1 text-xs"><strong className="text-foreground">Lacunas:</strong> {(r.gaps || []).join(", ") || "—"}</p>
-                      <p className="mt-1 text-xs"><strong className="text-foreground">Próximos passos:</strong> {(r.next_steps || []).join("; ") || "—"}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Section>
+                    ))}
+                  </div>
+                )}
+              </AccordionSection>
 
-            <Section title="Justificativas e evidências">
-              <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                {(report.strengths || []).map((s: string, i: number) => <li key={`s${i}`}>{s}</li>)}
-              </ul>
-            </Section>
+              <AccordionSection value="justificativas" icon={CheckCircle2} title="Justificativas e evidências" scrollTargets={scrollTargets} status={`${(report.strengths || []).length} ponto(s)`}>
+                <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">{(report.strengths || []).map((s: string, i: number) => <li key={i}>{s}</li>)}</ul>
+              </AccordionSection>
 
-            <Section title="Contradições entre fontes">
-              {(report.contradictions || []).length === 0 ? (
-                <p className="text-sm text-muted-foreground">Nenhuma contradição identificada entre as fontes disponíveis.</p>
-              ) : (
-                <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                  {report.contradictions.map((s: string, i: number) => <li key={i}>{s}</li>)}
-                </ul>
-              )}
-            </Section>
+              <AccordionSection value="contradicoes" icon={AlertTriangle} title="Contradições entre fontes" scrollTargets={scrollTargets} status={(report.contradictions || []).length > 0 ? `${report.contradictions.length} ponto(s) para verificar` : undefined}>
+                <ListBlock items={report.contradictions} empty="Nenhuma contradição identificada entre as fontes disponíveis." />
+              </AccordionSection>
 
-            <Section title="Plano de desenvolvimento">
-              {(report.development_needs || []).length === 0 ? (
-                <p className="text-sm text-muted-foreground">Nenhuma necessidade de desenvolvimento identificada.</p>
-              ) : (
-                <div className="space-y-3">
-                  {report.development_needs.map((d: any, i: number) => (
-                    <div key={i} className="rounded-lg border border-border p-3 text-sm">
-                      <p className="font-semibold text-foreground">{typeof d === "string" ? d : d.area}</p>
-                      {typeof d !== "string" && (
-                        <>
-                          <p className="mt-1 text-xs text-muted-foreground"><strong className="text-foreground">Evidência:</strong> {d.evidence}</p>
-                          <p className="mt-1 text-xs text-muted-foreground"><strong className="text-foreground">Impacto possível:</strong> {d.possible_impact}</p>
-                          <p className="mt-1 text-xs text-muted-foreground"><strong className="text-foreground">Ação de desenvolvimento:</strong> {d.development_action}</p>
-                          <p className="mt-1 text-xs text-muted-foreground"><strong className="text-foreground">Como verificar evolução:</strong> {d.how_to_verify_progress}</p>
-                        </>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Section>
+              <AccordionSection value="plano" icon={Flag} title="Plano de desenvolvimento" scrollTargets={scrollTargets} status={`${(report.development_needs || []).length} item(ns)`}>
+                {(report.development_needs || []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nenhuma necessidade de desenvolvimento identificada.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {report.development_needs.map((d: any, i: number) => (
+                      <div key={i} className="rounded-lg border border-border p-3 text-sm">
+                        <p className="font-semibold text-foreground">{typeof d === "string" ? d : d.area}</p>
+                        {typeof d !== "string" && (
+                          <>
+                            <p className="mt-1 text-xs text-muted-foreground"><strong className="text-foreground">Evidência:</strong> {d.evidence}</p>
+                            <p className="mt-1 text-xs text-muted-foreground"><strong className="text-foreground">Impacto possível:</strong> {d.possible_impact}</p>
+                            <p className="mt-1 text-xs text-muted-foreground"><strong className="text-foreground">Ação de desenvolvimento:</strong> {d.development_action}</p>
+                            <p className="mt-1 text-xs text-muted-foreground"><strong className="text-foreground">Como verificar evolução:</strong> {d.how_to_verify_progress}</p>
+                          </>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </AccordionSection>
 
-            <Section title="Limitações da evidência disponível">
-              <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                {(report.evidence_limitations || []).map((s: string, i: number) => <li key={i}>{s}</li>)}
-              </ul>
-            </Section>
+              <AccordionSection value="limitacoes" icon={HelpCircle} title="Limitações da avaliação" scrollTargets={scrollTargets} status={`${(report.evidence_limitations || []).length} item(ns)`}>
+                <ListBlock items={report.evidence_limitations} empty="Nenhuma limitação registrada." />
+              </AccordionSection>
 
-            <Section title="O que ainda precisa ser verificado">
-              <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                {(report.pending_verification || []).map((s: string, i: number) => <li key={i}>{s}</li>)}
-              </ul>
-            </Section>
+              <AccordionSection value="pendencias" icon={ListChecks} title="Pendências de verificação" scrollTargets={scrollTargets} status={`${(report.pending_verification || []).length} item(ns)`}>
+                <ListBlock items={report.pending_verification} empty="Nenhuma pendência registrada." />
+              </AccordionSection>
 
-            <Section title="Roteiro de conversa com o gestor">
-              <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                {(report.validation_questions || []).map((s: string, i: number) => <li key={i}>{s}</li>)}
-              </ul>
-            </Section>
+              <AccordionSection value="roteiro" icon={MessageSquare} title="Roteiro de conversa com o gestor" scrollTargets={scrollTargets} status={`${(report.validation_questions || []).length} pergunta(s)`}>
+                <ListBlock items={report.validation_questions} empty="Nenhuma pergunta sugerida." />
+              </AccordionSection>
+
+              <AccordionSection value="metodologia" icon={Calculator} title="Metodologia e memória de cálculo" scrollTargets={scrollTargets}>
+                {scoring ? (
+                  <div className="space-y-2 text-sm text-muted-foreground">
+                    <p>Fórmula versão {scoring.weights.version}. Pesos: A {Math.round(scoring.weights.technical_knowledge * 100)}% · B {Math.round(scoring.weights.practical_application * 100)}% · C {Math.round(scoring.weights.role_performance * 100)}%. Componente(s) obrigatório(s): {(scoring.weights.required || []).map((k: string) => ({ technical_knowledge: "A", practical_application: "B", role_performance: "C" }[k] || k)).join(", ") || "nenhum"}.</p>
+                    <p className="italic">{scoring.weights.note}</p>
+                    <p>Calculado em {new Date(scoring.calculated_at).toLocaleString("pt-BR")}.</p>
+                  </div>
+                ) : <p className="text-sm text-muted-foreground">Scores ainda não calculados para esta avaliação.</p>}
+              </AccordionSection>
+
+              <AccordionItem value="historico" className="rounded-xl border border-border bg-card px-4">
+                <AccordionTrigger className="py-3 text-sm hover:no-underline" ref={(el) => { scrollTargets.current["historico"] = el; }}>
+                  <span className="flex items-center gap-2"><History className="h-4 w-4 text-primary" /><span className="font-semibold text-foreground">Histórico de versões</span></span>
+                  <span className="ml-auto mr-2 text-xs text-muted-foreground">{history.length} versão(ões) anterior(es)</span>
+                </AccordionTrigger>
+                <AccordionContent>
+                  {history.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">Esta é a primeira versão do relatório.</p>
+                  ) : (
+                    <ul className="space-y-2 text-sm text-muted-foreground">
+                      {history.slice().reverse().map((h: any, i: number) => (
+                        <li key={i} className="rounded-lg border border-border p-2.5">
+                          v{h.version} · {h.generated_at ? new Date(h.generated_at).toLocaleString("pt-BR") : "N/D"} · motivo: {h.trigger_reason === "initial" ? "geração inicial" : h.trigger_reason === "reanalysis" ? "reanálise" : h.trigger_reason === "behavioral_catchup" ? "complementação comportamental" : h.trigger_reason === "scores_backfill" ? "recálculo de scores" : h.trigger_reason}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
           </TabsContent>
 
           <TabsContent value="scores">
             <p className="mb-4 flex items-start gap-1.5 rounded-lg bg-secondary/30 p-3 text-xs text-muted-foreground">
               <Info className="mt-0.5 h-3 w-3 shrink-0" />
-              Como cada etapa alimenta os scores: o questionário técnico (gabarito objetivo) vira o score A; as questões situacionais do mesmo questionário viram o score B; a avaliação estruturada do gestor vira o score C. Experiência, autoavaliação, comportamental e interesses <strong>não</strong> entram em nenhum score — servem só para a análise qualitativa (abas Resumo e Questionários), para não contar a mesma evidência duas vezes.
+              Como cada etapa alimenta os scores: o questionário técnico (gabarito objetivo) vira o score A; as questões situacionais do mesmo questionário viram o score B (julgamento em cenários hipotéticos, não execução comprovada); a avaliação estruturada do gestor vira o score C. Experiência, autoavaliação, comportamental e interesses <strong>não</strong> entram em nenhum score — servem só para a análise qualitativa, para não contar a mesma evidência duas vezes. Esse backfill recalcula só os scores (determinístico); as seções narrativas novas (análise por competência, análise integrada, interpretação de interesses) só são geradas numa reanálise.
             </p>
             {!scoring ? (
               <div className="rounded-xl border border-dashed border-border p-5 text-center">
-                <p className="mb-3 text-sm text-muted-foreground">Esta avaliação foi concluída antes do modelo de scores auditáveis. O cálculo é determinístico e usa só as respostas já salvas — não depende de gerar o texto do relatório de novo. Ele não gera as seções narrativas novas (análise por competência, análise integrada, interpretação de interesses); para isso, use "Reanalisar com os dados atuais" acima.</p>
+                <p className="mb-3 text-sm text-muted-foreground">Esta avaliação foi concluída antes do modelo de scores auditáveis. O cálculo é determinístico e usa só as respostas já salvas.</p>
                 <Button size="sm" onClick={handleCalculateScores} disabled={calculatingScores}>
                   {calculatingScores ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   Calcular scores
@@ -402,33 +457,47 @@ const RelatorioEquipe = () => {
               </div>
             ) : (
               <>
-                <Section title="D · Score consolidado de aderência">
-                  <div className="mb-2 flex items-center gap-2">
-                    <span className="text-3xl font-bold text-foreground">{scoring.consolidated.score !== null ? Math.round(scoring.consolidated.score) : "—"}</span>
-                    <span className="text-sm text-muted-foreground">/ 100</span>
-                    {scoring.consolidated.preliminary && <Badge variant="outline" className="bg-amber-400/10 text-amber-700">Preliminar</Badge>}
+                {scoringOutdated && (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-xs text-amber-800">
+                    <span>Calculado com a fórmula v{scoring.weights.version} (desatualizada). A versão atual exige o componente C para existir um índice consolidado.</span>
+                    <Button size="sm" variant="outline" onClick={handleCalculateScores} disabled={calculatingScores}>
+                      {calculatingScores ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
+                      Recalcular
+                    </Button>
                   </div>
-                  <p className="text-xs text-muted-foreground">{scoring.consolidated.note}</p>
-                  <p className="mt-2 text-xs text-muted-foreground">Cobertura: {Math.round(scoring.consolidated.coverage * 100)}% dos componentes disponíveis.</p>
-                  {scoring.consolidated.components_used?.length > 0 && (
-                    <div className="mt-2 space-y-1">
-                      {scoring.consolidated.components_used.map((c: any) => (
-                        <p key={c.key} className="text-xs text-muted-foreground">{SCORE_COMPONENT_LABEL[c.key]}: {Math.round(c.value)}/100 · peso usado {Math.round(c.weight * 100)}%</p>
-                      ))}
-                    </div>
+                )}
+
+                <Section title={scoring.consolidated.status === "complete" ? "D · Índice composto da avaliação" : "D · Consolidado pendente"}>
+                  {scoring.consolidated.status === "complete" ? (
+                    <>
+                      <div className="mb-2 flex items-center gap-2">
+                        <span className="text-3xl font-bold text-foreground">{Math.round(scoring.consolidated.score)}</span>
+                        <span className="text-sm text-muted-foreground">/ 100</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{scoring.consolidated.note}</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-semibold text-foreground">Consolidado pendente</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{scoring.consolidated.note}</p>
+                      {scoring.consolidated.partial_average !== null && (
+                        <p className="mt-2 rounded-lg bg-secondary/30 p-2 text-xs text-muted-foreground">
+                          Resultado parcial dos instrumentos respondidos: <strong className="text-foreground">{Math.round(scoring.consolidated.partial_average)}/100</strong> (não é um índice de aderência ao cargo).
+                        </p>
+                      )}
+                    </>
                   )}
-                  <p className="mt-2 text-[10px] italic text-muted-foreground">Pesos propostos (v{scoring.weights.version}): A {Math.round(scoring.weights.technical_knowledge * 100)}% · B {Math.round(scoring.weights.practical_application * 100)}% · C {Math.round(scoring.weights.role_performance * 100)}%. {scoring.weights.note} Este é um índice interno do produto, não uma medida validada externamente.</p>
+                  <div className="mt-3 grid grid-cols-3 gap-3 text-xs text-muted-foreground">
+                    <div><p className="font-semibold text-foreground">Cobertura ponderada</p><p>{Math.round(scoring.consolidated.weighted_coverage * 100)}% dos pesos previstos</p></div>
+                    <div><p className="font-semibold text-foreground">Componentes disponíveis</p><p>{scoring.consolidated.components_available} de {scoring.consolidated.components_total}</p></div>
+                    <div><p className="font-semibold text-foreground">Completude das etapas</p><p>{quizAnsweredCount > 0 ? "Questionário respondido" : "Questionário pendente"}{evaluation.manager_assessment ? " · Avaliação do gestor registrada" : " · Avaliação do gestor pendente"}</p></div>
+                  </div>
+                  <p className="mt-3 text-[10px] italic text-muted-foreground">Pesos (v{scoring.weights.version}): A {Math.round(scoring.weights.technical_knowledge * 100)}% · B {Math.round(scoring.weights.practical_application * 100)}% · C {Math.round(scoring.weights.role_performance * 100)}%. Índice interno do produto — não representa probabilidade de sucesso nem comprovação de adequação profissional, e não é uma medida de confiança estatística.</p>
                 </Section>
 
-                <Section title="A · Conhecimento técnico">
-                  <ScoreRow value={scoring.technical_knowledge.score} basis={scoring.technical_knowledge.basis} />
-                </Section>
-                <Section title="B · Aplicação prática e situacional">
-                  <ScoreRow value={scoring.practical_application.score} basis={scoring.practical_application.basis} />
-                </Section>
-                <Section title="C · Desempenho no cargo">
-                  <ScoreRow value={scoring.role_performance.score} basis={scoring.role_performance.basis} />
-                </Section>
+                <Section title="A · Conhecimento técnico"><ScoreRow value={scoring.technical_knowledge.score} basis={scoring.technical_knowledge.basis} /></Section>
+                <Section title="B · Julgamento situacional"><ScoreRow value={scoring.practical_application.score} basis={scoring.practical_application.basis} /></Section>
+                <Section title="C · Desempenho no cargo (avaliação do gestor)"><ScoreRow value={scoring.role_performance.score} basis={scoring.role_performance.basis} /></Section>
               </>
             )}
           </TabsContent>
@@ -447,6 +516,48 @@ const RelatorioEquipe = () => {
                 quizCompetencyAnalysis={report.quiz_competency_analysis || null}
                 quizPatterns={report.quiz_patterns || null}
               />
+            </Section>
+          </TabsContent>
+
+          <TabsContent value="interesses">
+            <Section title="Interesses profissionais">
+              <div className="space-y-4">
+                {(evaluation.interests?.responses || []).length > 0 ? (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-foreground">Respostas originais do colaborador</p>
+                    {evaluation.interests.responses.map((r: any, i: number) => (
+                      <div key={i} className="rounded-lg border border-border p-2.5 text-sm">
+                        <p className="text-xs text-muted-foreground">{r.question}</p>
+                        <p className="text-foreground">
+                          {r.unsure
+                            ? <span className="italic text-muted-foreground">Ainda não sei</span>
+                            : r.answer
+                            ? r.answer
+                            : <span className="italic text-muted-foreground">Não informado</span>}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="text-sm text-muted-foreground">Nenhuma resposta de interesses registrada nesta avaliação.</p>}
+
+                {(evaluation.interests?.work_style_preference || evaluation.interests?.open_to_training) && (
+                  <div className="rounded-lg border border-border p-2.5 text-sm">
+                    {evaluation.interests.work_style_preference && <p><strong className="text-foreground">Preferência técnica ou liderança:</strong> {evaluation.interests.work_style_preference.replace(/_/g, " ")}</p>}
+                    {evaluation.interests.open_to_training && <p><strong className="text-foreground">Disposição para capacitação/transição:</strong> {evaluation.interests.open_to_training.replace(/_/g, " ")}</p>}
+                  </div>
+                )}
+
+                {report.interests_analysis ? (
+                  <div className="space-y-2 rounded-lg bg-secondary/30 p-3 text-sm text-muted-foreground">
+                    <p><strong className="text-foreground">Interpretação contextualizada:</strong> {report.interests_analysis.summary}</p>
+                    <p><strong className="text-foreground">Relação com o cargo atual:</strong> {report.interests_analysis.relation_to_current_role}</p>
+                    <p><strong className="text-foreground">Oportunidades de desenvolvimento:</strong> {report.interests_analysis.development_opportunities}</p>
+                    <p className="flex items-start gap-1.5 text-xs italic"><Info className="mt-0.5 h-3 w-3 shrink-0" />{report.interests_analysis.caution_note}</p>
+                  </div>
+                ) : report.interests_notes ? (
+                  <p className="text-sm text-muted-foreground">{report.interests_notes}</p>
+                ) : null}
+              </div>
             </Section>
           </TabsContent>
 
@@ -483,17 +594,77 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
   </div>
 );
 
-const SkillList = ({ items }: { items: any[] }) => (
+const AccordionSection = ({
+  value, icon: Icon, title, status, children, scrollTargets,
+}: {
+  value: string; icon: any; title: string; status?: string; children: React.ReactNode;
+  scrollTargets: React.MutableRefObject<Record<string, HTMLElement | null>>;
+}) => (
+  <AccordionItem value={value} className="rounded-xl border border-border bg-card px-4">
+    <AccordionTrigger
+      className="py-3 text-sm hover:no-underline"
+      ref={(el) => { scrollTargets.current[value] = el; }}
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <Icon className="h-4 w-4 shrink-0 text-primary" />
+        <span className="truncate font-semibold text-foreground">{title}</span>
+      </span>
+      {status && <span className="ml-auto mr-2 shrink-0 text-xs text-muted-foreground">{status}</span>}
+    </AccordionTrigger>
+    <AccordionContent>{children}</AccordionContent>
+  </AccordionItem>
+);
+
+const ListBlock = ({ title, items, empty }: { title?: string; items?: string[]; empty: string }) => (
+  <div>
+    {title && <p className="mb-1 text-xs font-semibold text-foreground">{title}</p>}
+    {items?.length ? (
+      <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">{items.map((s, i) => <li key={i}>{s}</li>)}</ul>
+    ) : <p className="text-sm text-muted-foreground">{empty}</p>}
+  </div>
+);
+
+const SkillTable = ({ items }: { items: any[] }) => (
   <div className="space-y-2">
     {(items || []).map((s, i) => (
-      <div key={i} className="flex items-start justify-between gap-3 rounded-lg border border-border p-2.5 text-sm">
-        <div>
+      <div key={i} className="grid grid-cols-1 gap-1 rounded-lg border border-border p-2.5 text-sm sm:grid-cols-[1fr_auto]">
+        <div className="min-w-0">
           <p className="font-medium text-foreground">{s.name}</p>
-          <p className="text-xs text-muted-foreground">{s.note} <span className="italic">(base: {s.basis})</span></p>
+          <p className="text-xs text-muted-foreground">{s.note}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground"><strong className="text-foreground">Fonte:</strong> {s.basis}</p>
         </div>
-        <Badge variant="outline" className="shrink-0 text-[10px]">{EVIDENCE_LABEL[s.evidence_level] || s.evidence_level}</Badge>
+        <Badge variant="outline" className="h-fit shrink-0 text-[10px]">{EVIDENCE_LABEL[s.evidence_level] || s.evidence_level}</Badge>
       </div>
     ))}
+    {!items?.length && <p className="text-sm text-muted-foreground">Nenhuma competência avaliada.</p>}
+  </div>
+);
+
+const CompetencyTable = ({ rows }: { rows: any[] }) => (
+  <div className="overflow-x-auto">
+    <table className="w-full min-w-[520px] text-left text-xs">
+      <thead>
+        <tr className="border-b border-border text-muted-foreground">
+          <th className="py-1.5 pr-2 font-medium">Competência</th>
+          <th className="py-1.5 pr-2 font-medium">Questões</th>
+          <th className="py-1.5 pr-2 font-medium">Técnica (gabarito)</th>
+          <th className="py-1.5 pr-2 font-medium">Situacional</th>
+          <th className="py-1.5 font-medium">Amostra</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((c) => (
+          <tr key={c.competency} className="border-b border-border/50 last:border-0">
+            <td className="py-1.5 pr-2 text-foreground">{c.competency}</td>
+            <td className="py-1.5 pr-2 text-muted-foreground">{c.question_count}</td>
+            <td className="py-1.5 pr-2 text-muted-foreground">{c.practical_total > 0 ? `${c.practical_correct}/${c.practical_total} (${c.practical_percent}%)` : "—"}</td>
+            <td className="py-1.5 pr-2 text-muted-foreground">{c.situational_total > 0 ? `${c.situational_percent}% (${c.situational_total} questão(ões))` : "—"}</td>
+            <td className="py-1.5">{c.low_sample && <Badge variant="outline" className="bg-amber-400/10 text-[10px] text-amber-700">Pequena</Badge>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p className="mt-1 text-[10px] italic text-muted-foreground">Técnica e situacional nunca são somadas em uma nota única por competência — são evidências de naturezas diferentes.</p>
   </div>
 );
 
@@ -505,6 +676,16 @@ const ScoreRow = ({ value, basis }: { value: number | null; basis: string }) => 
     </div>
     {value !== null && <Progress value={value} className="mb-2" />}
     <p className="text-xs text-muted-foreground">{basis}</p>
+  </div>
+);
+
+const MetricCard = ({ icon: Icon, label, value, sub, suffix }: { icon: any; label: string; value?: number | null; sub?: string; suffix?: string }) => (
+  <div className="rounded-xl border border-border bg-card p-3">
+    <div className="flex items-center gap-2 text-xs text-muted-foreground"><Icon className="h-3.5 w-3.5 text-primary" />{label}</div>
+    <p className="mt-1 text-xl font-bold text-foreground">
+      {value === undefined ? "—" : value === null ? "Não avaliado" : <>{Math.round(value)}{suffix || <span className="text-xs font-normal text-muted-foreground">/100</span>}</>}
+    </p>
+    {sub && <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{sub}</p>}
   </div>
 );
 

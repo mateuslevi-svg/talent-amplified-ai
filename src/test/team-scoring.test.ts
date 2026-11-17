@@ -53,24 +53,48 @@ describe("computeRoleScoreFromManager", () => {
   });
 });
 
-describe("computeConsolidatedScore", () => {
-  it("marks the consolidated score preliminary when role performance is missing", () => {
-    const result = computeConsolidatedScore(80, 60, null);
-    expect(result.preliminary).toBe(true);
-    expect(result.coverage).toBeCloseTo(2 / 3);
-    expect(result.score).not.toBeNull();
+describe("computeConsolidatedScore (v2 — role_performance é obrigatório)", () => {
+  it("A=100,B=100,C ausente: consolidado pendente, cobertura ponderada 60% (pesos 30/30/40)", () => {
+    const result = computeConsolidatedScore(100, 100, null);
+    expect(result.status).toBe("pending");
+    expect(result.score).toBeNull();
+    expect(result.missing_required).toEqual(["role_performance"]);
+    expect(result.weighted_coverage).toBeCloseTo(0.6);
+    expect(result.components_available).toBe(2);
+    expect(result.components_total).toBe(3);
+    // A média parcial existe só como referência de detalhe, nunca como score.
+    expect(result.partial_average).toBeCloseTo(100);
   });
 
-  it("is not preliminary once all three components are available", () => {
-    const result = computeConsolidatedScore(80, 60, 50);
-    expect(result.preliminary).toBe(false);
-    expect(result.coverage).toBe(1);
+  it("A=100,B=100,C=40: índice composto 76", () => {
+    const result = computeConsolidatedScore(100, 100, 40);
+    expect(result.status).toBe("complete");
+    expect(result.score).toBeCloseTo(76);
+    expect(result.weighted_coverage).toBe(1);
   });
 
-  it("returns null (never zero) when no component is available", () => {
+  it("C=0 é incluído no cálculo (zero é um valor válido, não 'ausente')", () => {
+    const result = computeConsolidatedScore(100, 100, 0);
+    expect(result.status).toBe("complete");
+    expect(result.score).toBeCloseTo(60); // 100*.3 + 100*.3 + 0*.4
+    expect(result.missing_required).toEqual([]);
+  });
+
+  it("todos os componentes ausentes: sem nota e cobertura 0%", () => {
     const result = computeConsolidatedScore(null, null, null);
     expect(result.score).toBeNull();
-    expect(result.coverage).toBe(0);
+    expect(result.status).toBe("pending");
+    expect(result.weighted_coverage).toBe(0);
+    expect(result.components_available).toBe(0);
+    expect(result.partial_average).toBeNull();
+  });
+
+  it("A ausente, B e C presentes: ainda pendente seria incorreto (apenas C é obrigatório) — consolidado deve ser calculado", () => {
+    const result = computeConsolidatedScore(null, 100, 50);
+    expect(result.status).toBe("complete");
+    expect(result.missing_required).toEqual([]);
+    expect(result.weighted_coverage).toBeCloseTo(0.7);
+    expect(result.score).toBeCloseTo(71.43, 1); // (100*.3 + 50*.4) / .7, renormalizado
   });
 });
 

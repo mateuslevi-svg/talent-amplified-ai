@@ -70,6 +70,7 @@ serve(async (req) => {
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
@@ -85,21 +86,41 @@ serve(async (req) => {
       });
     }
 
-    const { role_title, sector, time_in_role, activities_description, context_notes } = await req.json();
+    const { role_title, sector, time_in_role, activities_description, context_notes, test_share_token } = await req.json();
     if (!role_title || typeof role_title !== "string" || !role_title.trim()) {
       return new Response(JSON.stringify({ error: "role_title é obrigatório" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const { data: profile } = await userClient.from("profiles").select("company_id").eq("id", user.id).single();
-    if (!profile?.company_id) {
-      return new Response(JSON.stringify({ error: "Usuário não pertence a nenhuma empresa" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    let companyId: string | null = null;
+    // Two callers use this function: RH preparing a "fixed role" test (derives
+    // the company from their own profile), and a participant typing their own
+    // role for a "self_reported" test (derives the company from the test
+    // itself — they don't need to belong to that company's staff).
+    if (test_share_token) {
+      const serviceClient = createClient(SUPABASE_URL, SERVICE_KEY);
+      const { data: test } = await serviceClient
+        .from("team_tests" as any).select("company_id, role_mode, status").eq("share_token", test_share_token).single() as any;
+      if (!test || test.role_mode !== "self_reported" || test.status !== "active") {
+        return new Response(JSON.stringify({ error: "Teste inválido ou não aceita cargo autoinformado" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      companyId = test.company_id;
+    } else {
+      const { data: profile } = await userClient.from("profiles").select("company_id").eq("id", user.id).single();
+      if (!profile?.company_id) {
+        return new Response(JSON.stringify({ error: "Usuário não pertence a nenhuma empresa" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      companyId = profile.company_id;
     }
-    const { data: company } = await userClient
-      .from("companies").select("name, industry, employee_count").eq("id", profile.company_id).single();
+
+    const serviceClient = createClient(SUPABASE_URL, SERVICE_KEY);
+    const { data: company } = await serviceClient
+      .from("companies").select("name, industry, employee_count").eq("id", companyId).single();
 
     const prompt = `Gere uma proposta de perfil de referência para o cargo informado por um gestor de RH, para uso em uma avaliação de um colaborador ATUAL da empresa (não é uma vaga aberta).
 

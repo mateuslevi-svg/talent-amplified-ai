@@ -21,15 +21,15 @@ const EVIDENCE_LABEL: Record<string, string> = {
 };
 
 const RelatorioEquipe = () => {
-  const { evaluationId } = useParams();
+  const { participationId } = useParams();
 
   const { data: evaluation, isLoading, isError } = useQuery({
-    queryKey: ["team-evaluation-report", evaluationId],
-    enabled: !!evaluationId,
+    queryKey: ["team-participation-report", participationId],
+    enabled: !!participationId,
     queryFn: async () => {
-      const { data, error } = await (supabase.from("team_evaluations" as any) as any)
-        .select("*, team_members(full_name, sector), team_job_profile_versions(role_title_input, reviewed_profile, created_at)")
-        .eq("id", evaluationId)
+      const { data, error } = await (supabase.from("team_test_participations" as any) as any)
+        .select("*, team_job_profile_versions(role_title_input, reviewed_profile, created_at)")
+        .eq("id", participationId)
         .single();
       if (error) throw error;
       return data;
@@ -59,7 +59,7 @@ const RelatorioEquipe = () => {
   }
 
   const report = evaluation.report;
-  const member = evaluation.team_members;
+  const member = { full_name: evaluation.full_name, sector: evaluation.sector };
   const version = evaluation.team_job_profile_versions;
   const quiz = report.quiz_scores;
   const behavioral = report.behavioral_indices;

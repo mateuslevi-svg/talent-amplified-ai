@@ -40,7 +40,7 @@ const likertLabel = (value: number | undefined) =>
 
 type BehavioralSource =
   | { type: "application"; jobId: string; userId: string }
-  | { type: "team"; evaluationId: string };
+  | { type: "team"; participationId: string };
 
 interface BehavioralAssessmentProps {
   source: BehavioralSource;
@@ -64,7 +64,7 @@ const BehavioralAssessment = ({ source, onComplete }: BehavioralAssessmentProps)
     setErrorMessage(null);
     try {
       const { data, error } = source.type === "team"
-        ? await (supabase.rpc as any)("start_team_behavioral_attempt", { p_evaluation_id: source.evaluationId })
+        ? await (supabase.rpc as any)("start_team_behavioral_attempt", { p_participation_id: source.participationId })
         : await (supabase.rpc as any)("start_behavioral_attempt", { p_job_id: source.jobId });
       if (error) throw error;
       const result = data as StartAttemptResult;

@@ -10,12 +10,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import BehavioralAssessment from "@/components/portal/BehavioralAssessment";
 import TeamTechnicalQuiz, { type TeamQuizState } from "./TeamTechnicalQuiz";
 
-interface EvaluationState {
-  evaluation_id: string;
+interface ParticipationState {
+  participation_id: string;
   status: string;
   company_name: string;
-  member: { full_name: string; sector: string | null };
-  job_profile: { role_title_input: string; reviewed_profile: any };
+  test_title: string;
+  participant: { full_name: string; sector: string | null; role_title_input: string };
+  job_profile: { role_title_input: string; reviewed_profile: any; generated_by: "gestor" | "colaborador"; assumptions: string[] };
   profile_confirmation: any;
   experience_confirmation: any;
   self_assessment: any;
@@ -53,12 +54,12 @@ const INTEREST_QUESTIONS = [
 ];
 
 interface TeamEvaluationFlowProps {
-  initialState: EvaluationState;
+  initialState: ParticipationState;
   userId: string;
 }
 
 const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) => {
-  const [state, setState] = useState<EvaluationState>(initialState);
+  const [state, setState] = useState<ParticipationState>(initialState);
   const [step, setStep] = useState<StepKey>(() => {
     if (!initialState.profile_confirmation?.confirmed) return "profile";
     if (!initialState.experience_confirmation) return "experience";
@@ -106,20 +107,20 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
   }, [step, userId]);
 
   const callSave = useCallback(async (stepName: string, data: any) => {
-    const { data: result, error } = await (supabase.rpc as any)("save_team_evaluation_step", {
-      p_evaluation_id: state.evaluation_id,
+    const { data: result, error } = await (supabase.rpc as any)("save_team_participation_step", {
+      p_participation_id: state.participation_id,
       p_step: stepName,
       p_data: data,
     });
     if (error) throw error;
-    setState(result as EvaluationState);
-    return result as EvaluationState;
-  }, [state.evaluation_id]);
+    setState(result as ParticipationState);
+    return result as ParticipationState;
+  }, [state.participation_id]);
 
   const generateQuiz = useCallback(async () => {
     setGeneratingQuiz(true);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-team-quiz", { body: { evaluation_id: state.evaluation_id } });
+      const { data, error } = await supabase.functions.invoke("generate-team-quiz", { body: { participation_id: state.participation_id } });
       if (error) throw error;
       setState((prev) => ({ ...prev, technical_quiz: data.technical_quiz }));
     } catch (err) {
@@ -128,7 +129,7 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
     } finally {
       setGeneratingQuiz(false);
     }
-  }, [state.evaluation_id]);
+  }, [state.participation_id]);
 
   useEffect(() => {
     if (step === "quiz" && !state.technical_quiz && !generatingQuiz) {
@@ -157,7 +158,7 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
     setUploadingResume(true);
     try {
       const ext = file.name.split(".").pop();
-      const path = `${userId}/team_${state.evaluation_id}_${Date.now()}.${ext}`;
+      const path = `${userId}/team_${state.participation_id}_${Date.now()}.${ext}`;
       const { error: uploadError } = await supabase.storage.from("resumes").upload(path, file, { upsert: false });
       if (uploadError) throw uploadError;
       await callSave("resume_url", { resume_url: path });
@@ -236,7 +237,7 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
       const result = await callSave("finalize", {});
       setState(result);
       try {
-        await supabase.functions.invoke("analyze-team-evaluation", { body: { evaluation_id: state.evaluation_id } });
+        await supabase.functions.invoke("analyze-team-evaluation", { body: { participation_id: state.participation_id } });
       } catch (analysisErr) {
         console.error("analyze-team-evaluation trigger failed (non-fatal):", analysisErr);
       }
@@ -267,7 +268,7 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
         </div>
         <h3 className="font-heading text-lg font-bold text-foreground">Avaliação enviada</h3>
         <p className="mx-auto max-w-sm text-sm text-muted-foreground">
-          Obrigado, {state.member.full_name}. Suas respostas foram registradas e {state.company_name} poderá consultar o relatório com a análise e as recomendações.
+          Obrigado, {state.participant.full_name}. Suas respostas foram registradas e {state.company_name} poderá consultar o relatório com a análise e as recomendações.
         </p>
       </div>
     );
@@ -302,6 +303,11 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
       {step === "profile" && (
         <div className="space-y-4">
           <h3 className="font-heading text-base font-bold text-foreground">Conferência do cargo atual</h3>
+          {state.job_profile.generated_by === "colaborador" && (
+            <p className="rounded-lg bg-secondary/40 p-2.5 text-xs text-muted-foreground">
+              Este perfil de referência foi interpretado por IA a partir do cargo e das atividades que você informou. Revise e confirme se faz sentido.
+            </p>
+          )}
           <div className="rounded-xl border border-border bg-card p-4 text-sm">
             <p className="font-semibold text-foreground">{state.job_profile.role_title_input}</p>
             <p className="mt-1 text-muted-foreground">{reviewedProfile.objective}</p>
@@ -311,6 +317,12 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
               </ul>
             )}
           </div>
+          {state.job_profile.generated_by === "colaborador" && state.job_profile.assumptions?.length > 0 && (
+            <div className="rounded-lg bg-amber-400/10 p-3 text-xs text-amber-700">
+              <p className="font-semibold">Premissas assumidas pela IA:</p>
+              <ul className="mt-1 list-disc pl-4">{state.job_profile.assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul>
+            </div>
+          )}
           <label className="flex items-start gap-2 text-sm text-foreground">
             <Checkbox
               checked={state.profile_confirmation?.confirmed === true || undefined}
@@ -430,7 +442,7 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
       {/* STEP 5: behavioral */}
       {step === "behavioral" && (
         state.behavioral_instrument_available ? (
-          <BehavioralAssessment source={{ type: "team", evaluationId: state.evaluation_id }} onComplete={() => goNext()} />
+          <BehavioralAssessment source={{ type: "team", participationId: state.participation_id }} onComplete={() => goNext()} />
         ) : (
           <div className="space-y-4 text-center">
             <AlertTriangle className="mx-auto h-8 w-8 text-amber-500" />

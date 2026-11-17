@@ -89,13 +89,13 @@ serve(async (req) => {
       });
     }
 
-    const { evaluation_id } = await req.json();
-    if (!evaluation_id) throw new Error("evaluation_id is required");
+    const { participation_id } = await req.json();
+    if (!participation_id) throw new Error("participation_id is required");
 
     const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
 
     const { data: evaluation, error: evalError } = await supabase
-      .from("team_evaluations").select("*").eq("id", evaluation_id).single();
+      .from("team_test_participations").select("*").eq("id", participation_id).single();
     if (evalError || !evaluation) throw new Error("Evaluation not found");
 
     // Authorization: the collaborator who answered, or RH staff of the same company.
@@ -120,9 +120,9 @@ serve(async (req) => {
 
     // Atomic claim to avoid concurrent duplicate analysis of the same evaluation.
     const { data: claimed, error: claimError } = await supabase
-      .from("team_evaluations")
+      .from("team_test_participations")
       .update({ status: "analyzing", analysis_locked_at: new Date().toISOString(), analysis_error: null })
-      .eq("id", evaluation_id)
+      .eq("id", participation_id)
       .in("status", ["responses_completed", "analysis_failed"])
       .select()
       .maybeSingle();
@@ -134,9 +134,8 @@ serve(async (req) => {
       });
     }
 
-    const [memberRes, versionRes, expRes, eduRes, skillsRes, behavioralResultRes] = await Promise.all([
-      supabase.from("team_members").select("full_name, sector").eq("id", claimed.team_member_id).single(),
-      supabase.from("team_job_profile_versions").select("role_title_input, reviewed_profile").eq("id", claimed.job_profile_version_id).single(),
+    const [versionRes, expRes, eduRes, skillsRes, behavioralResultRes] = await Promise.all([
+      supabase.from("team_job_profile_versions").select("role_title_input, reviewed_profile, generated_by, assumptions").eq("id", claimed.job_profile_version_id).single(),
       supabase.from("candidate_experience").select("title, company_name, description, start_date, end_date, is_current").eq("user_id", claimed.collaborator_user_id),
       supabase.from("candidate_education").select("degree, institution, field_of_study").eq("user_id", claimed.collaborator_user_id),
       supabase.from("candidate_skills").select("skill_name, proficiency_level").eq("user_id", claimed.collaborator_user_id),
@@ -145,7 +144,7 @@ serve(async (req) => {
         : Promise.resolve({ data: null }),
     ]);
 
-    const member = memberRes.data;
+    const member = { full_name: claimed.full_name, sector: claimed.sector };
     const version = versionRes.data;
     const reviewed: any = version?.reviewed_profile || {};
     const experience = expRes.data || [];
@@ -265,11 +264,11 @@ Retorne via tool calling.`;
     );
 
     if (!analysis) {
-      await supabase.from("team_evaluations").update({
+      await supabase.from("team_test_participations").update({
         status: "analysis_failed",
         analysis_error: "Serviço de IA temporariamente indisponível. Reprocesse quando disponível — as respostas já salvas serão reutilizadas.",
         analysis_locked_at: null,
-      }).eq("id", evaluation_id);
+      }).eq("id", participation_id);
 
       return new Response(JSON.stringify({ error: "AI_SERVICE_UNAVAILABLE" }), {
         status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -287,14 +286,14 @@ Retorne via tool calling.`;
       generated_at: new Date().toISOString(),
     };
 
-    await supabase.from("team_evaluations").update({
+    await supabase.from("team_test_participations").update({
       status: "report_ready",
       report,
       report_generated_at: new Date().toISOString(),
       report_input_snapshot: snapshot,
       analysis_error: null,
       analysis_locked_at: null,
-    }).eq("id", evaluation_id);
+    }).eq("id", participation_id);
 
     return new Response(JSON.stringify({ success: true, report }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -7,29 +7,30 @@ import PortalHeader from "@/components/portal/PortalHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import {
-  Loader2, Search, UserPlus, Copy, FileText, RefreshCw, Users, Clock, CheckCircle2, AlertTriangle,
+  Loader2, Search, Sparkles, Copy, FileText, RefreshCw, Users,
+  ExternalLink, Ban, History, ArrowLeft, Repeat, AlertTriangle, Building2,
 } from "lucide-react";
-import AddTeamMemberDialog from "@/components/team/AddTeamMemberDialog";
+import { useAuth } from "@/contexts/AuthContext";
+import CreateTeamTestDialog from "@/components/team/CreateTeamTestDialog";
 
-interface TeamEvaluationRow {
-  id: string;
-  status: string;
-  team_member_id: string;
-  completed_at: string | null;
-  report: any;
-  report_generated_at: string | null;
-  created_at: string;
-  team_members: { full_name: string; sector: string | null } | null;
-  team_job_profile_versions: { role_title_input: string } | null;
-  team_evaluation_invites: { token: string; status: string; expires_at: string }[] | null;
+interface TeamTest {
+  id: string; title: string; description: string | null; sector: string | null; deadline: string | null;
+  role_mode: "fixed" | "self_reported"; fixed_role_title: string | null; status: "active" | "closed";
+  share_token: string; created_at: string; job_profile_version_id: string | null;
+}
+
+interface Participation {
+  id: string; test_id: string; status: string; full_name: string; sector: string | null;
+  role_title_input: string; collaborator_user_id: string; email: string | null;
+  completed_at: string | null; report: any; report_generated_at: string | null; created_at: string;
 }
 
 const STATUS_LABEL: Record<string, { label: string; className: string }> = {
-  draft: { label: "Aguardando convite", className: "bg-muted text-muted-foreground" },
-  invite_sent: { label: "Aguardando resposta", className: "bg-amber-400/15 text-amber-700" },
   in_progress: { label: "Em andamento", className: "bg-primary/15 text-primary" },
   responses_completed: { label: "Processando análise", className: "bg-primary/15 text-primary" },
   analyzing: { label: "Processando análise", className: "bg-primary/15 text-primary" },
@@ -44,98 +45,162 @@ const RECOMMENDATION_LABEL: Record<string, string> = {
   evidencia_insuficiente: "Evidência insuficiente",
 };
 
+const PERIOD_OPTIONS = [
+  { value: "all", label: "Todo o período" },
+  { value: "30", label: "Últimos 30 dias" },
+  { value: "90", label: "Últimos 90 dias" },
+];
+
 const AnaliseEquipe = () => {
   const navigate = useNavigate();
-  const { data: companyId } = useCompanyId();
+  const { initialized: authInitialized } = useAuth();
+  const { data: companyId, isLoading: loadingCompanyId } = useCompanyId();
   const queryClient = useQueryClient();
 
+  const [tab, setTab] = useState("testes");
   const [search, setSearch] = useState("");
-  const [sectorFilter, setSectorFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [addOpen, setAddOpen] = useState(false);
+  const [selectedTestId, setSelectedTestId] = useState<string | null>(null);
   const [reprocessingId, setReprocessingId] = useState<string | null>(null);
+  const [testToClose, setTestToClose] = useState<TeamTest | null>(null);
+  const [historyFilters, setHistoryFilters] = useState({ person: "", testId: "all", period: "all", status: "all" });
 
-  const { data: evaluations, isLoading, isError, refetch } = useQuery({
-    queryKey: ["team-evaluations", companyId],
+  const {
+    data: tests, isLoading: loadingTests, isError: testsError, error: testsErrorDetail, refetch: refetchTests,
+  } = useQuery({
+    queryKey: ["team-tests", companyId],
     enabled: !!companyId,
+    retry: 1,
     queryFn: async () => {
-      const { data, error } = await (supabase.from("team_evaluations" as any) as any)
-        .select("id, status, team_member_id, completed_at, report, report_generated_at, created_at, team_members(full_name, sector), team_job_profile_versions(role_title_input), team_evaluation_invites(token, status, expires_at)")
+      const { data, error } = await (supabase.from("team_tests" as any) as any)
+        .select("id, title, description, sector, deadline, role_mode, fixed_role_title, status, share_token, created_at, job_profile_version_id")
         .eq("company_id", companyId)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data || []) as TeamEvaluationRow[];
+      return (data || []) as TeamTest[];
     },
   });
 
-  const sectors = useMemo(() => {
-    const set = new Set<string>();
-    (evaluations || []).forEach((e) => { if (e.team_members?.sector) set.add(e.team_members.sector); });
-    return Array.from(set);
-  }, [evaluations]);
+  const {
+    data: participations, isLoading: loadingParticipations, isError: participationsError, error: participationsErrorDetail, refetch: refetchParticipations,
+  } = useQuery({
+    queryKey: ["team-participations", companyId],
+    enabled: !!companyId,
+    retry: 1,
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("team_test_participations" as any) as any)
+        .select("id, test_id, status, full_name, sector, role_title_input, collaborator_user_id, email, completed_at, report, report_generated_at, created_at")
+        .eq("company_id", companyId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data || []) as Participation[];
+    },
+  });
 
-  const filtered = useMemo(() => {
-    return (evaluations || []).filter((e) => {
-      const name = e.team_members?.full_name?.toLowerCase() || "";
-      const role = e.team_job_profile_versions?.role_title_input?.toLowerCase() || "";
-      const matchesSearch = !search || name.includes(search.toLowerCase()) || role.includes(search.toLowerCase());
-      const matchesSector = sectorFilter === "all" || e.team_members?.sector === sectorFilter;
-      const matchesStatus = statusFilter === "all" || e.status === statusFilter;
-      return matchesSearch && matchesSector && matchesStatus;
+  const refetchAll = () => { refetchTests(); refetchParticipations(); };
+  const isError = testsError || participationsError;
+
+  const testsFiltered = useMemo(() => {
+    return (tests || []).filter((t) => !search || t.title.toLowerCase().includes(search.toLowerCase()));
+  }, [tests, search]);
+
+  const participationsByTest = useMemo(() => {
+    const map = new Map<string, Participation[]>();
+    (participations || []).forEach((p) => {
+      if (!map.has(p.test_id)) map.set(p.test_id, []);
+      map.get(p.test_id)!.push(p);
     });
-  }, [evaluations, search, sectorFilter, statusFilter]);
+    return map;
+  }, [participations]);
 
-  const stats = useMemo(() => {
-    const list = evaluations || [];
-    const uniqueMembers = new Set(list.map((e) => e.team_member_id)).size;
-    return {
-      members: uniqueMembers,
-      awaiting: list.filter((e) => ["draft", "invite_sent"].includes(e.status)).length,
-      inProgress: list.filter((e) => e.status === "in_progress").length,
-      completed: list.filter((e) => e.status === "report_ready").length,
-    };
-  }, [evaluations]);
+  const collaborators = useMemo(() => {
+    const map = new Map<string, { full_name: string; sector: string | null; count: number; lastTest: string; lastDate: string; userId: string }>();
+    (participations || []).forEach((p) => {
+      const existing = map.get(p.collaborator_user_id);
+      if (!existing || new Date(p.created_at) > new Date(existing.lastDate)) {
+        map.set(p.collaborator_user_id, {
+          full_name: p.full_name, sector: p.sector, count: (existing?.count || 0) + 1,
+          lastTest: tests?.find((t) => t.id === p.test_id)?.title || "", lastDate: p.created_at, userId: p.collaborator_user_id,
+        });
+      } else {
+        existing.count += 1;
+      }
+    });
+    return Array.from(map.values()).filter((c) => !search || c.full_name.toLowerCase().includes(search.toLowerCase()));
+  }, [participations, tests, search]);
 
-  const copyInviteLink = (evaluation: TeamEvaluationRow) => {
-    const invite = evaluation.team_evaluation_invites?.[0];
-    if (!invite || invite.status !== "active") {
-      toast.error("Nenhum convite ativo. Renove o convite para gerar um novo link.");
-      return;
-    }
-    const link = `${window.location.origin}/avaliacao-equipe?token=${invite.token}`;
+  const historyFiltered = useMemo(() => {
+    const now = Date.now();
+    return (participations || []).filter((p) => {
+      const matchesPerson = !historyFilters.person || p.full_name.toLowerCase().includes(historyFilters.person.toLowerCase());
+      const matchesTest = historyFilters.testId === "all" || p.test_id === historyFilters.testId;
+      const matchesStatus = historyFilters.status === "all" || p.status === historyFilters.status;
+      const matchesPeriod = historyFilters.period === "all" || (now - new Date(p.created_at).getTime()) <= Number(historyFilters.period) * 86400000;
+      return matchesPerson && matchesTest && matchesStatus && matchesPeriod;
+    });
+  }, [participations, historyFilters]);
+
+  const copyTestLink = (test: TeamTest) => {
+    const link = `${window.location.origin}/teste-equipe?token=${test.share_token}`;
     navigator.clipboard.writeText(link);
     toast.success("Link copiado!");
   };
 
-  const handleRenewInvite = async (evaluation: TeamEvaluationRow) => {
+  const handleDuplicate = async (test: TeamTest) => {
     try {
-      const { data, error } = await (supabase.rpc as any)("renew_team_evaluation_invite", { p_evaluation_id: evaluation.id });
+      const { error } = await (supabase.from("team_tests" as any) as any).insert({
+        title: `${test.title} (cópia)`, description: test.description, sector: test.sector, deadline: test.deadline,
+        role_mode: test.role_mode, fixed_role_title: test.fixed_role_title, job_profile_version_id: test.job_profile_version_id,
+      });
       if (error) throw error;
-      const link = `${window.location.origin}/avaliacao-equipe?token=${data.token}`;
-      navigator.clipboard.writeText(link);
-      toast.success("Convite renovado! Novo link copiado.");
-      refetch();
+      toast.success("Teste duplicado com um novo link.");
+      refetchAll();
     } catch (err) {
-      console.error("renew invite failed:", err);
-      toast.error("Não foi possível renovar o convite.");
+      console.error("duplicate test failed:", err);
+      toast.error("Não foi possível duplicar o teste.");
     }
   };
 
-  const handleReprocess = async (evaluationId: string) => {
-    setReprocessingId(evaluationId);
+  const handleClose = async () => {
+    if (!testToClose) return;
     try {
-      const { error } = await supabase.functions.invoke("analyze-team-evaluation", { body: { evaluation_id: evaluationId } });
+      const { error } = await (supabase.from("team_tests" as any) as any)
+        .update({ status: "closed", closed_at: new Date().toISOString() })
+        .eq("id", testToClose.id);
+      if (error) throw error;
+      toast.success("Teste encerrado.");
+      setTestToClose(null);
+      refetchAll();
+    } catch (err) {
+      console.error("close test failed:", err);
+      toast.error("Não foi possível encerrar o teste.");
+    }
+  };
+
+  const handleReprocess = async (participationId: string) => {
+    setReprocessingId(participationId);
+    try {
+      const { error } = await supabase.functions.invoke("analyze-team-evaluation", { body: { participation_id: participationId } });
       if (error) throw error;
       toast.success("Análise concluída.");
-      refetch();
+      refetchParticipations();
     } catch (err) {
       console.error("reprocess failed:", err);
       toast.error("A análise falhou novamente. Tente mais tarde.");
-      refetch();
+      refetchParticipations();
     } finally {
       setReprocessingId(null);
     }
   };
+
+  const selectedTest = tests?.find((t) => t.id === selectedTestId);
+  const selectedTestParticipants = selectedTestId ? (participationsByTest.get(selectedTestId) || []) : [];
+
+  const isLoading = loadingCompanyId || loadingTests || loadingParticipations;
+  // Resolved (auth settled, companyId query finished) but the user has no
+  // company association — distinct from "query failed": nothing was queried
+  // yet, so we must not render a false "zero" empty state here.
+  const companyUnavailable = authInitialized && !loadingCompanyId && !companyId;
 
   return (
     <div className="min-h-screen bg-background">
@@ -144,131 +209,229 @@ const AnaliseEquipe = () => {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-heading text-2xl font-bold text-foreground">Análise de Equipe</h1>
-            <p className="text-sm text-muted-foreground">Avalie colaboradores atuais com o mesmo rigor do processo seletivo.</p>
+            <p className="text-sm text-muted-foreground">Gere testes, compartilhe links e acompanhe participantes e histórico.</p>
           </div>
-          <Button onClick={() => setAddOpen(true)}><UserPlus className="mr-2 h-4 w-4" />Adicionar colaborador</Button>
+          <Button size="lg" onClick={() => setAddOpen(true)} disabled={companyUnavailable}>
+            <Sparkles className="mr-2 h-4 w-4" />Gerar teste
+          </Button>
         </div>
 
-        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatCard icon={Users} label="Colaboradores" value={stats.members} />
-          <StatCard icon={Clock} label="Aguardando resposta" value={stats.awaiting} />
-          <StatCard icon={RefreshCw} label="Em andamento" value={stats.inProgress} />
-          <StatCard icon={CheckCircle2} label="Concluídas" value={stats.completed} />
-        </div>
-
-        <div className="mb-4 flex flex-wrap gap-2">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input className="pl-9" placeholder="Buscar por nome ou cargo..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        {companyUnavailable ? (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-16 text-center">
+            <Building2 className="mb-3 h-8 w-8 text-muted-foreground" />
+            <p className="text-sm font-medium text-foreground">Nenhuma empresa selecionada</p>
+            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+              Sua conta não está associada a uma empresa. Se você é superadmin, acesse esta página a partir do contexto de uma empresa específica.
+            </p>
           </div>
-          <Select value={sectorFilter} onValueChange={setSectorFilter}>
-            <SelectTrigger className="w-44"><SelectValue placeholder="Setor" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os setores</SelectItem>
-              {sectors.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-48"><SelectValue placeholder="Status" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os status</SelectItem>
-              {Object.entries(STATUS_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {isLoading && (
+        ) : isLoading ? (
           <div className="flex flex-col items-center justify-center py-16">
             <Loader2 className="mb-3 h-8 w-8 animate-spin text-primary" />
-            <p className="text-sm text-muted-foreground">Carregando colaboradores...</p>
+            <p className="text-sm text-muted-foreground">Carregando...</p>
           </div>
-        )}
-
-        {isError && (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
+        ) : isError ? (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-destructive/40 py-16 text-center">
             <AlertTriangle className="mb-3 h-8 w-8 text-destructive" />
-            <p className="text-sm text-foreground">Não foi possível carregar a lista agora.</p>
-            <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Tentar novamente</Button>
+            <p className="text-sm font-medium text-foreground">Não foi possível carregar a lista agora</p>
+            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+              {(testsErrorDetail as any)?.message || (participationsErrorDetail as any)?.message || "Tente novamente em instantes."}
+            </p>
+            <Button variant="outline" size="sm" className="mt-4" onClick={refetchAll}>Tentar novamente</Button>
           </div>
-        )}
+        ) : selectedTest ? (
+          <div>
+            <button onClick={() => setSelectedTestId(null)} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+              <ArrowLeft className="h-4 w-4" />Voltar para Testes
+            </button>
+            <h2 className="mb-1 font-heading text-lg font-bold text-foreground">{selectedTest.title}</h2>
+            <p className="mb-4 text-sm text-muted-foreground">{selectedTestParticipants.length} participante(s)</p>
+            {selectedTestParticipants.length === 0 ? (
+              <EmptyState icon={Users} title="Nenhuma participação ainda" subtitle="Compartilhe o link para começar a receber respostas." />
+            ) : (
+              <div className="space-y-2">
+                {selectedTestParticipants.map((p) => (
+                  <ParticipantRow key={p.id} p={p} onOpenReport={() => navigate(`/equipe/relatorio/${p.id}`)} onReprocess={() => handleReprocess(p.id)} reprocessing={reprocessingId === p.id} />
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList>
+              <TabsTrigger value="testes">Testes</TabsTrigger>
+              <TabsTrigger value="colaboradores">Colaboradores</TabsTrigger>
+              <TabsTrigger value="historico">Histórico</TabsTrigger>
+            </TabsList>
 
-        {!isLoading && !isError && filtered.length === 0 && (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-16 text-center">
-            <Users className="mb-3 h-8 w-8 text-muted-foreground" />
-            <p className="text-sm font-medium text-foreground">Nenhum colaborador encontrado</p>
-            <p className="mt-1 text-xs text-muted-foreground">Adicione um colaborador para começar uma avaliação.</p>
-          </div>
-        )}
+            <div className="my-4 relative max-w-sm">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input className="pl-9" placeholder={tab === "testes" ? "Buscar por título..." : "Buscar por nome..."} value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
 
-        {!isLoading && !isError && filtered.length > 0 && (
-          <div className="space-y-2">
-            {filtered.map((ev) => {
-              const statusInfo = STATUS_LABEL[ev.status] || STATUS_LABEL.draft;
-              const recommendation = ev.report?.recommendation ? RECOMMENDATION_LABEL[ev.report.recommendation] : null;
-              const suggestedRole = ev.report?.alternative_roles?.[0]?.name || null;
-              const lastCompleted = ev.report_generated_at || ev.completed_at;
-              return (
-                <div key={ev.id} className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-4">
-                  <div className="min-w-[160px] flex-1">
-                    <p className="font-semibold text-foreground">{ev.team_members?.full_name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {ev.team_job_profile_versions?.role_title_input}
-                      {ev.team_members?.sector ? ` · ${ev.team_members.sector}` : ""}
-                    </p>
+            <TabsContent value="testes">
+                  {testsFiltered.length === 0 ? (
+                    <EmptyState icon={Sparkles} title="Nenhum teste criado" subtitle='Clique em "Gerar teste" para começar.' />
+                  ) : (
+                    <div className="space-y-2">
+                      {testsFiltered.map((t) => {
+                        const parts = participationsByTest.get(t.id) || [];
+                        const inProgress = parts.filter((p) => p.status === "in_progress").length;
+                        const completed = parts.filter((p) => p.status !== "in_progress").length;
+                        return (
+                          <div key={t.id} className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-4">
+                            <div className="min-w-[180px] flex-1">
+                              <div className="flex items-center gap-2">
+                                <p className="font-semibold text-foreground">{t.title}</p>
+                                <Badge variant="outline" className={t.status === "active" ? "bg-emerald-500/10 text-emerald-700" : "bg-muted text-muted-foreground"}>
+                                  {t.status === "active" ? "Ativo" : "Encerrado"}
+                                </Badge>
+                              </div>
+                              <p className="text-xs text-muted-foreground">Criado em {new Date(t.created_at).toLocaleDateString("pt-BR")}</p>
+                            </div>
+                            <div className="flex gap-4 text-xs text-muted-foreground">
+                              <span>{parts.length} participante(s)</span>
+                              <span>{inProgress} em andamento</span>
+                              <span>{completed} concluído(s)</span>
+                            </div>
+                            <div className="flex shrink-0 flex-wrap gap-1.5">
+                              <Button size="sm" variant="outline" onClick={() => copyTestLink(t)}><Copy className="mr-1.5 h-3.5 w-3.5" />Copiar link</Button>
+                              <Button size="sm" variant="outline" onClick={() => window.open(`/teste-equipe?token=${t.share_token}`, "_blank")}><ExternalLink className="mr-1.5 h-3.5 w-3.5" />Abrir</Button>
+                              <Button size="sm" variant="outline" onClick={() => setSelectedTestId(t.id)}><FileText className="mr-1.5 h-3.5 w-3.5" />Resultados</Button>
+                              <Button size="sm" variant="outline" onClick={() => handleDuplicate(t)}><Repeat className="mr-1.5 h-3.5 w-3.5" />Duplicar</Button>
+                              {t.status === "active" && (
+                                <Button size="sm" variant="ghost" onClick={() => setTestToClose(t)}><Ban className="mr-1.5 h-3.5 w-3.5" />Encerrar</Button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="colaboradores">
+                  {collaborators.length === 0 ? (
+                    <EmptyState icon={Users} title="Nenhum colaborador ainda" subtitle="Os participantes aparecem aqui após responderem um teste." />
+                  ) : (
+                    <div className="space-y-2">
+                      {collaborators.map((c) => (
+                        <div key={c.userId} className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-4">
+                          <div className="min-w-[180px] flex-1">
+                            <p className="font-semibold text-foreground">{c.full_name}</p>
+                            <p className="text-xs text-muted-foreground">{c.sector || "Setor não informado"} · {c.count} participação(ões)</p>
+                          </div>
+                          <Button size="sm" variant="outline" onClick={() => { setTab("historico"); setHistoryFilters((f) => ({ ...f, person: c.full_name })); }}>
+                            <History className="mr-1.5 h-3.5 w-3.5" />Ver histórico
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="historico">
+                  <div className="mb-4 flex flex-wrap gap-2">
+                    <Input className="w-48" placeholder="Pessoa..." value={historyFilters.person} onChange={(e) => setHistoryFilters((f) => ({ ...f, person: e.target.value }))} />
+                    <Select value={historyFilters.testId} onValueChange={(v) => setHistoryFilters((f) => ({ ...f, testId: v }))}>
+                      <SelectTrigger className="w-44"><SelectValue placeholder="Teste" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Todos os testes</SelectItem>
+                        {(tests || []).map((t) => <SelectItem key={t.id} value={t.id}>{t.title}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Select value={historyFilters.period} onValueChange={(v) => setHistoryFilters((f) => ({ ...f, period: v }))}>
+                      <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {PERIOD_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Select value={historyFilters.status} onValueChange={(v) => setHistoryFilters((f) => ({ ...f, status: v }))}>
+                      <SelectTrigger className="w-48"><SelectValue placeholder="Status" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Todos os status</SelectItem>
+                        {Object.entries(STATUS_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <Badge className={statusInfo.className} variant="outline">{statusInfo.label}</Badge>
-                  <div className="min-w-[140px] text-xs text-muted-foreground">
-                    {lastCompleted ? new Date(lastCompleted).toLocaleDateString("pt-BR") : "—"}
-                  </div>
-                  <div className="min-w-[180px] text-xs">
-                    {recommendation ? <span className="font-medium text-foreground">{recommendation}</span> : <span className="text-muted-foreground">—</span>}
-                    {suggestedRole && <p className="text-muted-foreground">Sugestão: {suggestedRole}</p>}
-                  </div>
-                  <div className="flex shrink-0 flex-wrap gap-1.5">
-                    {ev.status === "report_ready" && (
-                      <Button size="sm" variant="outline" onClick={() => navigate(`/equipe/relatorio/${ev.id}`)}>
-                        <FileText className="mr-1.5 h-3.5 w-3.5" />Relatório
-                      </Button>
-                    )}
-                    {ev.status === "analysis_failed" && (
-                      <Button size="sm" variant="outline" disabled={reprocessingId === ev.id} onClick={() => handleReprocess(ev.id)}>
-                        {reprocessingId === ev.id ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
-                        Reprocessar
-                      </Button>
-                    )}
-                    {["draft", "invite_sent", "in_progress"].includes(ev.status) && (
-                      <>
-                        <Button size="sm" variant="outline" onClick={() => copyInviteLink(ev)}>
-                          <Copy className="mr-1.5 h-3.5 w-3.5" />Copiar link
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => handleRenewInvite(ev)}>
-                          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Renovar
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  {historyFiltered.length === 0 ? (
+                    <EmptyState icon={History} title="Nenhum registro encontrado" subtitle="Ajuste os filtros para ver outras avaliações." />
+                  ) : (
+                    <div className="space-y-2">
+                      {historyFiltered.map((p) => (
+                        <ParticipantRow
+                          key={p.id} p={p}
+                          testTitle={tests?.find((t) => t.id === p.test_id)?.title}
+                          onOpenReport={() => navigate(`/equipe/relatorio/${p.id}`)}
+                          onReprocess={() => handleReprocess(p.id)}
+                          reprocessing={reprocessingId === p.id}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+          </Tabs>
         )}
       </div>
 
-      <AddTeamMemberDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        onCreated={() => queryClient.invalidateQueries({ queryKey: ["team-evaluations", companyId] })}
-      />
+      <CreateTeamTestDialog open={addOpen} onOpenChange={setAddOpen} onCreated={() => { queryClient.invalidateQueries({ queryKey: ["team-tests", companyId] }); }} />
+
+      <AlertDialog open={!!testToClose} onOpenChange={(open) => !open && setTestToClose(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Encerrar "{testToClose?.title}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Ninguém mais poderá iniciar ou enviar respostas por este link. Participações e resultados já salvos permanecem disponíveis.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleClose}>Encerrar teste</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
 
-const StatCard = ({ icon: Icon, label, value }: { icon: any; label: string; value: number }) => (
-  <div className="rounded-xl border border-border bg-card p-4">
-    <Icon className="mb-2 h-5 w-5 text-primary" />
-    <p className="text-2xl font-bold text-foreground">{value}</p>
-    <p className="text-xs text-muted-foreground">{label}</p>
+const EmptyState = ({ icon: Icon, title, subtitle }: { icon: any; title: string; subtitle: string }) => (
+  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-16 text-center">
+    <Icon className="mb-3 h-8 w-8 text-muted-foreground" />
+    <p className="text-sm font-medium text-foreground">{title}</p>
+    <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>
   </div>
 );
+
+const ParticipantRow = ({ p, testTitle, onOpenReport, onReprocess, reprocessing }: { p: Participation; testTitle?: string; onOpenReport: () => void; onReprocess: () => void; reprocessing: boolean }) => {
+  const statusInfo = STATUS_LABEL[p.status] || STATUS_LABEL.in_progress;
+  const recommendation = p.report?.recommendation ? RECOMMENDATION_LABEL[p.report.recommendation] : null;
+  const suggestedRole = p.report?.alternative_roles?.[0]?.name || null;
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-4">
+      <div className="min-w-[160px] flex-1">
+        <p className="font-semibold text-foreground">{p.full_name}</p>
+        <p className="text-xs text-muted-foreground">{p.role_title_input}{p.sector ? ` · ${p.sector}` : ""}{testTitle ? ` · ${testTitle}` : ""}</p>
+      </div>
+      <Badge className={statusInfo.className} variant="outline">{statusInfo.label}</Badge>
+      <div className="min-w-[120px] text-xs text-muted-foreground">
+        {p.report_generated_at || p.completed_at ? new Date(p.report_generated_at || p.completed_at!).toLocaleDateString("pt-BR") : "—"}
+      </div>
+      <div className="min-w-[180px] text-xs">
+        {recommendation ? <span className="font-medium text-foreground">{recommendation}</span> : <span className="text-muted-foreground">—</span>}
+        {suggestedRole && <p className="text-muted-foreground">Sugestão: {suggestedRole}</p>}
+      </div>
+      <div className="flex shrink-0 gap-1.5">
+        {p.status === "report_ready" && (
+          <Button size="sm" variant="outline" onClick={onOpenReport}><FileText className="mr-1.5 h-3.5 w-3.5" />Ver análise completa</Button>
+        )}
+        {p.status === "analysis_failed" && (
+          <Button size="sm" variant="outline" disabled={reprocessing} onClick={onReprocess}>
+            {reprocessing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
+            Reprocessar
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+};
 
 export default AnaliseEquipe;

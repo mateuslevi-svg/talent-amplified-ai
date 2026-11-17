@@ -69,15 +69,15 @@ serve(async (req) => {
       });
     }
 
-    const { evaluation_id } = await req.json();
-    if (!evaluation_id) throw new Error("evaluation_id is required");
+    const { participation_id } = await req.json();
+    if (!participation_id) throw new Error("participation_id is required");
 
     const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
 
     const { data: evaluation, error: evalError } = await supabase
-      .from("team_evaluations")
+      .from("team_test_participations")
       .select("id, company_id, collaborator_user_id, job_profile_version_id, technical_quiz")
-      .eq("id", evaluation_id)
+      .eq("id", participation_id)
       .single();
     if (evalError || !evaluation) throw new Error("Evaluation not found");
 
@@ -173,9 +173,9 @@ Retorne via tool calling.`;
     };
 
     const { error: updateError } = await supabase
-      .from("team_evaluations")
+      .from("team_test_participations")
       .update({ technical_quiz: quizPayload, updated_at: new Date().toISOString() })
-      .eq("id", evaluation_id);
+      .eq("id", participation_id);
     if (updateError) throw updateError;
 
     return new Response(JSON.stringify({ success: true, technical_quiz: quizPayload }), {

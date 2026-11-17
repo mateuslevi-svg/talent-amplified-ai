@@ -38,7 +38,7 @@ const AuditTrail = lazy(() => import("./pages/AuditTrail.tsx"));
 const GestaoAvaliacaoComportamental = lazy(() => import("./pages/GestaoAvaliacaoComportamental.tsx"));
 const AnaliseEquipe = lazy(() => import("./pages/AnaliseEquipe.tsx"));
 const RelatorioEquipe = lazy(() => import("./pages/RelatorioEquipe.tsx"));
-const AvaliacaoEquipeConvite = lazy(() => import("./pages/AvaliacaoEquipeConvite.tsx"));
+const TesteEquipeParticipacao = lazy(() => import("./pages/TesteEquipeParticipacao.tsx"));
 import SupportAIAgent from "./components/SupportAIAgent";
 
 const RouteFallback = () => (
@@ -77,7 +77,7 @@ const App = () => (
             <Route path="/aceitar-convite" element={<ErrorBoundary fallbackTitle="Erro ao carregar convite"><AceitarConvite /></ErrorBoundary>} />
             <Route path="/planos" element={<ErrorBoundary fallbackTitle="Erro ao carregar planos"><Planos /></ErrorBoundary>} />
             <Route path="/contato" element={<ErrorBoundary fallbackTitle="Erro ao carregar Contato"><Contato /></ErrorBoundary>} />
-            <Route path="/avaliacao-equipe" element={<ErrorBoundary fallbackTitle="Erro ao carregar avaliação"><AvaliacaoEquipeConvite /></ErrorBoundary>} />
+            <Route path="/teste-equipe" element={<ErrorBoundary fallbackTitle="Erro ao carregar teste"><TesteEquipeParticipacao /></ErrorBoundary>} />
             <Route
               path="/cadastro-empresa"
               element={
@@ -161,7 +161,7 @@ const App = () => (
               }
             />
             <Route
-              path="/equipe/relatorio/:evaluationId"
+              path="/equipe/relatorio/:participationId"
               element={
                 <ProtectedRoute allowedRoles={["empresa", "admin"]}>
                   <ErrorBoundary fallbackTitle="Erro ao carregar relatório">

@@ -7,6 +7,16 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+// Versão 1 dos pesos do score consolidado — proposta inicial para revisão do
+// gestor, não uma verdade absoluta. Documentado também dentro do relatório.
+const SCORING_WEIGHTS_V1 = {
+  version: 1,
+  technical_knowledge: 0.3,  // A — questões técnicas objetivas (gabarito)
+  practical_application: 0.3, // B — questões situacionais (critério explícito de pesos por alternativa)
+  role_performance: 0.4,     // C — avaliação do gestor (indicadores operacionais)
+  note: "Pesos iniciais (versão 1), propostos pelo produto e sujeitos a revisão do gestor da empresa. Quando o componente C (desempenho no cargo) não estiver disponível, A e B são renormalizados e o consolidado é marcado como preliminar.",
+};
+
 async function callAI(systemPrompt: string, userPrompt: string, tools: any[], toolChoice: any, timeoutMs = 120000): Promise<any | null> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) {
@@ -47,9 +57,10 @@ function gradeQuiz(quiz: any) {
   let practicalCorrect = 0, practicalTotal = 0, behavioralScore = 0, behavioralTotal = 0;
   const details = questions.map((q: any) => {
     const userAnswer = answers[q.id];
-    const detail: any = { id: q.id, text: q.text, type: q.type, competency: q.competency, answered: !!userAnswer };
+    const detail: any = { id: q.id, text: q.text, type: q.type, competency: q.competency, answered: !!userAnswer, user_answer: userAnswer ?? null };
     if (q.type === "practical") {
       practicalTotal++;
+      detail.correct_answer = q.correct_answer;
       detail.is_correct = userAnswer === q.correct_answer;
       if (detail.is_correct) practicalCorrect++;
     } else {
@@ -62,8 +73,46 @@ function gradeQuiz(quiz: any) {
   });
   return {
     details,
+    practical_correct: practicalCorrect,
+    practical_total: practicalTotal,
+    situational_total: behavioralTotal,
     practical_percent: practicalTotal > 0 ? Math.round((practicalCorrect / practicalTotal) * 100) : null,
     situational_percent: behavioralTotal > 0 ? Math.round(behavioralScore / behavioralTotal) : null,
+  };
+}
+
+// Score C: desempenho no cargo. Por ora, deriva diretamente da nota geral que
+// o próprio gestor atribui (0-100) dentro da avaliação estruturada — os
+// indicadores operacionais (leads, reuniões, conversões etc.) ficam
+// registrados como evidência de apoio àquela nota, não como uma fórmula
+// automática (metas/pesos desses indicadores variam por empresa e cargo e
+// devem ser definidos por ela — ver seção de limitações no relatório).
+function computeRoleScoreFromManager(managerAssessment: any): { score: number | null; basis: string } {
+  const rating = managerAssessment?.overall_rating;
+  if (typeof rating === "number" && rating >= 0 && rating <= 100) {
+    return { score: rating, basis: "Nota geral atribuída pelo gestor na avaliação estruturada, com base nos indicadores e exemplos registrados." };
+  }
+  return { score: null, basis: "Não avaliado — nenhuma avaliação estruturada do gestor com nota geral foi registrada." };
+}
+
+function computeConsolidatedScore(technical: number | null, practical: number | null, roleScore: number | null) {
+  const components: { key: string; value: number; weight: number }[] = [];
+  if (technical !== null) components.push({ key: "technical_knowledge", value: technical, weight: SCORING_WEIGHTS_V1.technical_knowledge });
+  if (practical !== null) components.push({ key: "practical_application", value: practical, weight: SCORING_WEIGHTS_V1.practical_application });
+  if (roleScore !== null) components.push({ key: "role_performance", value: roleScore, weight: SCORING_WEIGHTS_V1.role_performance });
+
+  if (components.length === 0) {
+    return { score: null, preliminary: true, components_used: [], coverage: 0 };
+  }
+  const totalWeight = components.reduce((s, c) => s + c.weight, 0);
+  const normalized = components.map((c) => ({ ...c, normalized_weight: c.weight / totalWeight }));
+  const raw = normalized.reduce((s, c) => s + c.value * c.normalized_weight, 0);
+  const coverage = components.length / 3;
+  return {
+    score: raw, // precisão interna preservada; arredondar só na apresentação
+    preliminary: roleScore === null,
+    components_used: normalized.map((c) => ({ key: c.key, value: c.value, weight: c.normalized_weight })),
+    coverage,
   };
 }
 
@@ -89,7 +138,7 @@ serve(async (req) => {
       });
     }
 
-    const { participation_id } = await req.json();
+    const { participation_id, force } = await req.json();
     if (!participation_id) throw new Error("participation_id is required");
 
     const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
@@ -111,19 +160,27 @@ serve(async (req) => {
       });
     }
 
-    // Idempotent: already done, just return the stored report.
-    if (evaluation.status === "report_ready") {
+    // Reanálise explícita: só o RH da empresa pode forçar, mesmo já concluído.
+    if (force && !isCompanyStaff) {
+      return new Response(JSON.stringify({ error: "Apenas o RH da empresa pode solicitar reanálise" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Idempotent: already done and not a forced reanalysis — just return the stored report.
+    if (evaluation.status === "report_ready" && !force) {
       return new Response(JSON.stringify({ success: true, already_done: true, report: evaluation.report }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     // Atomic claim to avoid concurrent duplicate analysis of the same evaluation.
+    const claimableStatuses = force ? ["responses_completed", "analysis_failed", "report_ready"] : ["responses_completed", "analysis_failed"];
     const { data: claimed, error: claimError } = await supabase
       .from("team_test_participations")
       .update({ status: "analyzing", analysis_locked_at: new Date().toISOString(), analysis_error: null })
       .eq("id", participation_id)
-      .in("status", ["responses_completed", "analysis_failed"])
+      .in("status", claimableStatuses)
       .select()
       .maybeSingle();
 
@@ -155,6 +212,36 @@ serve(async (req) => {
     const selfAssessment = claimed.self_assessment || {};
     const interests = claimed.interests || {};
     const experienceConfirmation = claimed.experience_confirmation || {};
+    const managerAssessment = claimed.manager_assessment || null;
+
+    const roleScore = computeRoleScoreFromManager(managerAssessment);
+    const consolidated = computeConsolidatedScore(quizGrading.practical_percent, quizGrading.situational_percent, roleScore.score);
+
+    const scoring = {
+      weights: SCORING_WEIGHTS_V1,
+      technical_knowledge: {
+        score: quizGrading.practical_percent,
+        basis: quizGrading.practical_total > 0
+          ? `Acertou ${quizGrading.practical_correct} de ${quizGrading.practical_total} questões técnicas com gabarito objetivo.`
+          : "Não avaliado — nenhuma questão técnica com gabarito foi respondida.",
+      },
+      practical_application: {
+        score: quizGrading.situational_percent,
+        basis: quizGrading.situational_total > 0
+          ? `Média ponderada de ${quizGrading.situational_total} questões situacionais (alternativas com peso 0-100 definido previamente).`
+          : "Não avaliado — nenhuma questão situacional foi respondida.",
+      },
+      role_performance: roleScore,
+      consolidated: {
+        score: consolidated.score,
+        preliminary: consolidated.preliminary,
+        coverage: consolidated.coverage,
+        components_used: consolidated.components_used,
+        note: consolidated.preliminary
+          ? "Preliminar: calculado só com os componentes disponíveis (conhecimento técnico e/ou aplicação prática). Falta a avaliação do gestor (desempenho no cargo) para o score consolidado deixar de ser preliminar."
+          : "Calculado com os três componentes disponíveis.",
+      },
+    };
 
     const snapshot = {
       job_profile_version_id: claimed.job_profile_version_id,
@@ -163,12 +250,29 @@ serve(async (req) => {
       self_assessment: selfAssessment,
       experience_confirmation: experienceConfirmation,
       interests,
+      manager_assessment: managerAssessment,
+      scoring,
       candidate_experience_snapshot: experience,
       candidate_education_snapshot: education,
       candidate_skills_snapshot: skills,
       behavioral_result_snapshot: behavioralResult,
       snapshotted_at: new Date().toISOString(),
     };
+
+    const managerSection = managerAssessment
+      ? `AVALIAÇÃO DO GESTOR (observação real da rotina de trabalho — trate como evidência operacional, em geral mais forte que o questionário teórico quando houver conflito):
+Período observado: ${managerAssessment.period_observed || "N/I"}
+Responsabilidades esperadas: ${managerAssessment.expected_responsibilities || "N/I"}
+Pontos fortes relatados: ${managerAssessment.strengths || "N/I"}
+Dificuldades relatadas: ${managerAssessment.difficulties || "N/I"}
+Exemplos concretos: ${managerAssessment.concrete_examples || "N/I"}
+Feedbacks/treinamentos já realizados: ${managerAssessment.feedback_given || "N/I"}
+Evolução observada: ${managerAssessment.observed_evolution || "N/I"}
+Métricas/indicadores operacionais informados: ${JSON.stringify(managerAssessment.metrics || {})}
+Contexto (origem/qualidade dos leads, tempo na função, oportunidades disponíveis): ${JSON.stringify(managerAssessment.context || {})}
+Nota geral atribuída pelo gestor (0-100): ${managerAssessment.overall_rating ?? "não informada"}
+Registrado por: ${managerAssessment.recorded_by_name || "N/I"} em ${managerAssessment.recorded_at || "N/I"}`
+      : `AVALIAÇÃO DO GESTOR: ainda não registrada. Trate o desempenho real no cargo como "não avaliado" — NÃO infira desempenho operacional a partir do questionário teórico.`;
 
     const prompt = `Você vai analisar a avaliação de um colaborador ATUAL de uma empresa, comparando com o perfil de referência do cargo que ele ocupa, para apoiar RH/gestor com uma recomendação sobre permanência, desenvolvimento ou exploração de outra função.
 
@@ -185,27 +289,36 @@ ${experience.map((e: any) => `${e.title} @ ${e.company_name}${e.is_current ? " (
 Formação: ${education.map((e: any) => `${e.degree} - ${e.institution}`).join("; ") || "Nenhuma"}
 Confirmação/observações do colaborador sobre a experiência: ${JSON.stringify(experienceConfirmation)}
 
-AUTOAVALIAÇÃO DE COMPETÊNCIAS (autodeclaração do colaborador — trate como autodeclaração, não como evidência objetiva):
+AUTOAVALIAÇÃO DE COMPETÊNCIAS (autodeclaração do colaborador — NUNCA trate como competência demonstrada, só como autodeclaração):
 ${JSON.stringify(selfAssessment)}
 
-QUESTIONÁRIO TÉCNICO E SITUACIONAL (evidência de respostas a questões práticas/situações de trabalho):
+QUESTIONÁRIO TÉCNICO E SITUACIONAL — ATENÇÃO: isto mede CONHECIMENTO TEÓRICO sobre o que é a resposta "certa" em alternativas de múltipla escolha, NÃO mede execução real no trabalho. Um acerto alto aqui significa apenas que a pessoa reconhece a resposta esperada quando apresentada entre 4 opções — isso NUNCA deve ser descrito como competência "demonstrada" na prática.
 ${quizGrading.details.map((d: any) => `[${d.type}] ${d.competency}: ${d.answered ? (d.type === "practical" ? (d.is_correct ? "correta" : "incorreta") : `score ${d.score}/100`) : "não respondida"}`).join("\n")}
-Percentual técnico (objetivo): ${quizGrading.practical_percent ?? "N/D"}% | Percentual situacional: ${quizGrading.situational_percent ?? "N/D"}%
+Score A (conhecimento técnico, objetivo): ${quizGrading.practical_percent ?? "N/D"}% (${quizGrading.practical_correct}/${quizGrading.practical_total} questões)
+Score B (aplicação prática/situacional, por critério de pesos): ${quizGrading.situational_percent ?? "N/D"}% (${quizGrading.situational_total} questões)
+Total de questões por competência é tipicamente baixo (1-2) — NÃO generalize uma conclusão ampla de competência a partir de 1-2 questões; diga explicitamente quando a amostra for pequena.
 
-AVALIAÇÃO COMPORTAMENTAL (instrumento próprio da empresa, inspirado em DISC — índices 0-100, dimensões independentes, não há "perfil predominante"):
+${managerSection}
+
+AVALIAÇÃO COMPORTAMENTAL (instrumento próprio da empresa, inspirado em DISC — índices 0-100, dimensões independentes, não há "perfil predominante". Serve para orientar HIPÓTESES de preferência comportamental e perguntas de entrevista, nunca para inferir competência técnica ou desempenho):
 ${behavioralResult ? `D=${behavioralResult.index_d} I=${behavioralResult.index_i} S=${behavioralResult.index_s} C=${behavioralResult.index_c}` : "Não disponível (instrumento não publicado ou avaliação não realizada) — trate como 'não avaliado'"}
 
 INTERESSES PROFISSIONAIS (relato do colaborador):
 ${JSON.stringify(interests)}
 
-REGRAS CRÍTICAS:
-1. Toda conclusão relevante deve indicar sua base: "autodeclaracao" (autoavaliação/relato), "experiencia_informada", "questoes_praticas", "situacoes_trabalho" (quiz situacional), "avaliacao_comportamental", ou "nao_avaliado" quando a evidência for insuficiente.
-2. NÃO invente percentuais de compatibilidade ou confiança que não vieram dos dados fornecidos.
-3. O resultado comportamental é uma hipótese para explorar na entrevista, nunca um veredito.
-4. Cargos alternativos sugeridos pela IA devem ser identificados como "source": "ia" (nunca apresente como vaga disponível) — você pode sugerir pelo nome, sem exigir catálogo prévio da empresa.
-5. A recomendação pode ser a permanência no próprio cargo atual quando fizer sentido.
-6. Se a evidência disponível for insuficiente para concluir algo, diga isso explicitamente (não force uma conclusão).
-7. Gere no máximo 3 cargos alternativos, e APENAS quando houver fundamento nos dados.
+SCORES JÁ CALCULADOS PELO SISTEMA (use-os, não recalcule por conta própria):
+${JSON.stringify(scoring)}
+
+REGRAS CRÍTICAS (violá-las é um erro grave):
+1. Toda conclusão relevante deve indicar sua base: "autodeclaracao", "experiencia_informada", "questoes_praticas" (teórico), "situacoes_trabalho" (situacional teórico), "avaliacao_gestor" (evidência operacional real), "avaliacao_comportamental", ou "nao_avaliado".
+2. NUNCA descreva acerto no questionário teórico como competência "demonstrada" na prática. "demonstrado" só pode ser usado quando a base for "avaliacao_gestor" (execução real observada) — para evidência só do questionário, use "parcial" (conhecimento teórico, execução não verificada) e deixe isso explícito na nota.
+3. Se a avaliação do gestor relatar desempenho insatisfatório, isso DEVE pesar mais na recomendação do que um bom resultado teórico — explique essa divergência explicitamente no resumo executivo (summary_exec) e na justificativa da recomendação. NUNCA recomende permanência simples ("permanencia") quando houver relato negativo do gestor sem plano de desenvolvimento — use "permanencia_com_plano" ou, se a lacuna for grave, "explorar_outra_funcao".
+4. NÃO invente percentuais de compatibilidade ou confiança que não vieram dos dados fornecidos.
+5. Poucas questões (1-2) por competência NUNCA sustentam uma conclusão ampla — mencione isso em evidence_limitations quando aplicável.
+6. Cargos alternativos sugeridos pela IA devem ser identificados como "source": "ia" (nunca como vaga disponível).
+7. Liste contradições explícitas entre fontes (teste vs. autoavaliação vs. gestor vs. métricas) no campo "contradictions".
+8. Liste o que ainda precisa ser verificado no campo "pending_verification".
+9. Gere no máximo 3 cargos alternativos, e APENAS quando houver fundamento nos dados — interesse declarado pelo colaborador em outra área deve ser tratado como interesse profissional, não como evidência de aptidão.
 
 Retorne via tool calling.`;
 
@@ -213,7 +326,7 @@ Retorne via tool calling.`;
       type: "function",
       function: {
         name: "team_evaluation_analysis",
-        description: "Análise comparativa do colaborador frente ao cargo atual",
+        description: "Análise crítica e comparativa do colaborador frente ao cargo atual",
         parameters: {
           type: "object",
           properties: {
@@ -230,8 +343,23 @@ Retorne via tool calling.`;
             behavioral_notes: { type: "string" },
             interests_notes: { type: "string" },
             strengths: { type: "array", items: { type: "string" } },
-            development_needs: { type: "array", items: { type: "string" } },
+            development_needs: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  area: { type: "string" },
+                  evidence: { type: "string" },
+                  possible_impact: { type: "string" },
+                  development_action: { type: "string" },
+                  how_to_verify_progress: { type: "string" },
+                },
+                required: ["area", "evidence", "possible_impact", "development_action", "how_to_verify_progress"],
+              },
+            },
+            contradictions: { type: "array", items: { type: "string" } },
             evidence_limitations: { type: "array", items: { type: "string" } },
+            pending_verification: { type: "array", items: { type: "string" } },
             validation_questions: { type: "array", items: { type: "string" } },
             recommendation: { type: "string", enum: ["permanencia", "permanencia_com_plano", "explorar_outra_funcao", "evidencia_insuficiente"] },
             recommendation_justification: { type: "string" },
@@ -241,6 +369,8 @@ Retorne via tool calling.`;
                 type: "object",
                 properties: {
                   name: { type: "string" },
+                  source: { type: "string", enum: ["ia"] },
+                  required_competencies: { type: "array", items: { type: "string" } },
                   core_activities: { type: "array", items: { type: "string" } },
                   reasons: { type: "string" },
                   evidence: { type: "array", items: { type: "string" } },
@@ -248,18 +378,18 @@ Retorne via tool calling.`;
                   gaps: { type: "array", items: { type: "string" } },
                   next_steps: { type: "array", items: { type: "string" } },
                 },
-                required: ["name", "core_activities", "reasons", "evidence", "transferable_skills", "gaps", "next_steps"],
+                required: ["name", "source", "required_competencies", "core_activities", "reasons", "evidence", "transferable_skills", "gaps", "next_steps"],
               },
             },
           },
-          required: ["summary_exec", "adherence_current_role", "hard_skills_assessment", "soft_skills_assessment", "behavioral_notes", "interests_notes", "strengths", "development_needs", "evidence_limitations", "validation_questions", "recommendation", "recommendation_justification", "alternative_roles"],
+          required: ["summary_exec", "adherence_current_role", "hard_skills_assessment", "soft_skills_assessment", "behavioral_notes", "interests_notes", "strengths", "development_needs", "contradictions", "evidence_limitations", "pending_verification", "validation_questions", "recommendation", "recommendation_justification", "alternative_roles"],
           additionalProperties: false,
         },
       },
     }];
 
     const analysis = await callAI(
-      "Você é um analista de RH especializado em desenvolvimento de pessoas. Baseie toda conclusão nos dados fornecidos, sem inventar informações ou percentuais, e distinga claramente autodeclaração de evidência observada.",
+      "Você é um analista de RH crítico e rigoroso. Nunca converte acerto em questionário teórico em competência demonstrada na prática. Dá peso maior à observação real do gestor do que a respostas de múltipla escolha. Sempre explicita a base de cada conclusão e assume lacunas de evidência explicitamente em vez de inventar certeza.",
       prompt, tools, { type: "function", function: { name: "team_evaluation_analysis" } },
     );
 
@@ -275,20 +405,38 @@ Retorne via tool calling.`;
       });
     }
 
+    const newVersion = (claimed.report_version || 0) + 1;
     const report = {
       ...analysis,
+      scoring,
       quiz_scores: { practical_percent: quizGrading.practical_percent, situational_percent: quizGrading.situational_percent, details: quizGrading.details },
       behavioral_indices: behavioralResult
         ? { index_d: behavioralResult.index_d, index_i: behavioralResult.index_i, index_s: behavioralResult.index_s, index_c: behavioralResult.index_c }
         : null,
+      manager_assessment_used: !!managerAssessment,
       member_full_name: member?.full_name,
       role_title_evaluated: version?.role_title_input,
+      report_version: newVersion,
       generated_at: new Date().toISOString(),
     };
+
+    // Preserva a versão anterior no histórico antes de sobrescrever (reanálise).
+    const existingHistory = Array.isArray(claimed.report_history) ? claimed.report_history : [];
+    const newHistory = claimed.report && claimed.report_version > 0
+      ? [...existingHistory, {
+          version: claimed.report_version,
+          report: claimed.report,
+          report_input_snapshot: claimed.report_input_snapshot,
+          generated_at: claimed.report_generated_at,
+          trigger_reason: force ? "reanalysis" : "initial",
+        }]
+      : existingHistory;
 
     await supabase.from("team_test_participations").update({
       status: "report_ready",
       report,
+      report_version: newVersion,
+      report_history: newHistory,
       report_generated_at: new Date().toISOString(),
       report_input_snapshot: snapshot,
       analysis_error: null,

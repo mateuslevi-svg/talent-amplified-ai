@@ -24,6 +24,7 @@ interface ParticipationState {
   interests: any;
   resume_url: string | null;
   behavioral: { attempt_id: string; status: string; completed_at: string | null } | null;
+  behavioral_status: "pending" | "completed" | "skipped_unavailable";
   behavioral_instrument_available: boolean;
   started_at: string | null;
   completed_at: string | null;
@@ -48,9 +49,25 @@ const SKILL_LEVELS = [
 ];
 
 const INTEREST_QUESTIONS = [
-  { key: "liked_activities", text: "Quais atividades do seu trabalho atual você mais gosta de fazer?" },
-  { key: "growth_areas", text: "Em quais áreas ou temas você gostaria de crescer profissionalmente?" },
-  { key: "other_interest", text: "Há alguma outra função ou área da empresa que te interessaria explorar? (opcional)" },
+  { key: "liked_activities", text: "Quais atividades do seu trabalho atual você mais gosta de fazer?", required: true },
+  { key: "avoided_activities", text: "Há atividades que você prefere evitar ou tem menos afinidade? (opcional)", required: false },
+  { key: "skills_to_develop", text: "Quais habilidades você gostaria de desenvolver? (opcional)", required: false },
+  { key: "explore_roles_or_areas", text: "Há outra função ou área da empresa que te interessaria explorar? (opcional)", required: false },
+  { key: "career_goals", text: "Quais são seus objetivos profissionais, no curto ou longo prazo? (opcional)", required: false },
+] as const;
+
+const WORK_STYLE_OPTIONS = [
+  { value: "tecnica", label: "Atuação técnica/especialista" },
+  { value: "lideranca", label: "Liderança/gestão de pessoas" },
+  { value: "ambas", label: "As duas, dependendo do contexto" },
+  { value: "ainda_nao_sei", label: "Ainda não sei" },
+];
+
+const TRAINING_OPENNESS_OPTIONS = [
+  { value: "sim", label: "Sim, topo me capacitar ou migrar de função" },
+  { value: "parcialmente", label: "Parcialmente, depende da oportunidade" },
+  { value: "nao", label: "Não, prefiro seguir na função atual" },
+  { value: "ainda_nao_sei", label: "Ainda não sei" },
 ];
 
 interface TeamEvaluationFlowProps {
@@ -84,11 +101,15 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
       return initial;
     }
   );
-  const [interestAnswers, setInterestAnswers] = useState<Record<string, string>>(() => {
-    const initial: Record<string, string> = {};
-    (state.interests?.responses || []).forEach((r: any) => { initial[r.question_key] = r.answer; });
+  const [interestAnswers, setInterestAnswers] = useState<Record<string, { answer: string; unsure: boolean }>>(() => {
+    const initial: Record<string, { answer: string; unsure: boolean }> = {};
+    (state.interests?.responses || []).forEach((r: any) => { initial[r.question_key] = { answer: r.answer || "", unsure: !!r.unsure }; });
     return initial;
   });
+  const [workStylePreference, setWorkStylePreference] = useState<string>(state.interests?.work_style_preference || "");
+  const [openToTraining, setOpenToTraining] = useState<string>(state.interests?.open_to_training || "");
+  const [behavioralCatchup, setBehavioralCatchup] = useState(false);
+  const [behavioralCatchupDone, setBehavioralCatchupDone] = useState(false);
 
   const reviewedProfile = state.job_profile.reviewed_profile || {};
   const allSkills = useMemo(
@@ -220,13 +241,31 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
     setSaving(true);
     try {
       await callSave("interests", {
-        responses: INTEREST_QUESTIONS.map((q) => ({ question_key: q.key, question: q.text, answer: interestAnswers[q.key] || "" })),
+        responses: INTEREST_QUESTIONS.map((q) => ({
+          question_key: q.key,
+          question: q.text,
+          answer: interestAnswers[q.key]?.unsure ? "" : (interestAnswers[q.key]?.answer || ""),
+          unsure: !!interestAnswers[q.key]?.unsure,
+        })),
+        work_style_preference: workStylePreference || null,
+        open_to_training: openToTraining || null,
       });
       goNext();
     } catch {
       toast.error("Não foi possível salvar. Tente novamente.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleBehavioralCatchupComplete = async () => {
+    try {
+      await (supabase.rpc as any)("record_team_behavioral_catchup", { p_participation_id: state.participation_id });
+      setBehavioralCatchupDone(true);
+      toast.success("Etapa comportamental registrada. O RH poderá reanalisar com esse novo dado.");
+    } catch (err) {
+      console.error("record_team_behavioral_catchup failed:", err);
+      toast.error("Não foi possível registrar a etapa agora. Tente novamente.");
     }
   };
 
@@ -261,6 +300,7 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
 
   // ───────────────────────────── Already finished ─────────────────────────────
   if (["responses_completed", "analyzing", "report_ready", "analysis_failed"].includes(state.status)) {
+    const canCatchUpBehavioral = state.behavioral_status === "skipped_unavailable" && state.behavioral_instrument_available && !behavioralCatchupDone;
     return (
       <div className="space-y-4 text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
@@ -270,6 +310,25 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
         <p className="mx-auto max-w-sm text-sm text-muted-foreground">
           Obrigado, {state.participant.full_name}. Suas respostas foram registradas e {state.company_name} poderá consultar o relatório com a análise e as recomendações.
         </p>
+        {behavioralCatchupDone && (
+          <p className="mx-auto max-w-sm rounded-lg bg-primary/10 p-3 text-xs text-primary">
+            Etapa comportamental concluída. O RH pode reanalisar sua avaliação para incorporar esse resultado.
+          </p>
+        )}
+        {canCatchUpBehavioral && (
+          behavioralCatchup ? (
+            <div className="mx-auto max-w-md text-left">
+              <BehavioralAssessment source={{ type: "team", participationId: state.participation_id }} onComplete={handleBehavioralCatchupComplete} />
+            </div>
+          ) : (
+            <div className="mx-auto max-w-sm space-y-2 rounded-lg border border-dashed border-border p-3">
+              <p className="text-xs text-muted-foreground">
+                A etapa de avaliação comportamental, que não estava disponível quando você respondeu, já pode ser completada — sem necessidade de refazer o restante.
+              </p>
+              <Button size="sm" variant="outline" onClick={() => setBehavioralCatchup(true)}>Completar agora</Button>
+            </div>
+          )
+        )}
       </div>
     );
   }
@@ -459,16 +518,50 @@ const TeamEvaluationFlow = ({ initialState, userId }: TeamEvaluationFlowProps) =
       {step === "interests" && (
         <div className="space-y-4">
           <h3 className="font-heading text-base font-bold text-foreground">Interesses profissionais</h3>
-          {INTEREST_QUESTIONS.map((q) => (
-            <div key={q.key}>
-              <Label className="text-sm text-foreground">{q.text}</Label>
-              <Textarea className="mt-1" value={interestAnswers[q.key] || ""} onChange={(e) => setInterestAnswers((prev) => ({ ...prev, [q.key]: e.target.value }))} />
-            </div>
-          ))}
+          <p className="text-sm text-muted-foreground">
+            Isto reflete seu desejo e percepção — não é avaliado como competência ou desempenho. Pode marcar "ainda não sei" quando não tiver uma resposta formada.
+          </p>
+          {INTEREST_QUESTIONS.map((q) => {
+            const current = interestAnswers[q.key] || { answer: "", unsure: false };
+            return (
+              <div key={q.key}>
+                <Label className="text-sm text-foreground">{q.text}</Label>
+                <Textarea
+                  className="mt-1"
+                  value={current.answer}
+                  disabled={current.unsure}
+                  onChange={(e) => setInterestAnswers((prev) => ({ ...prev, [q.key]: { answer: e.target.value, unsure: false } }))}
+                />
+                {!q.required && (
+                  <label className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                    <Checkbox
+                      checked={current.unsure}
+                      onCheckedChange={(v) => setInterestAnswers((prev) => ({ ...prev, [q.key]: { answer: v ? "" : prev[q.key]?.answer || "", unsure: !!v } }))}
+                    />
+                    Ainda não sei
+                  </label>
+                )}
+              </div>
+            );
+          })}
+          <div>
+            <Label className="text-sm text-foreground">Você se vê mais em uma atuação técnica/especialista ou em liderança? (opcional)</Label>
+            <Select value={workStylePreference} onValueChange={setWorkStylePreference}>
+              <SelectTrigger className="mt-1"><SelectValue placeholder="Selecione (opcional)" /></SelectTrigger>
+              <SelectContent>{WORK_STYLE_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-sm text-foreground">Você estaria aberto(a) a se capacitar ou migrar de função, se fizesse sentido? (opcional)</Label>
+            <Select value={openToTraining} onValueChange={setOpenToTraining}>
+              <SelectTrigger className="mt-1"><SelectValue placeholder="Selecione (opcional)" /></SelectTrigger>
+              <SelectContent>{TRAINING_OPENNESS_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
           <div className="flex justify-end">
             <Button
               onClick={handleInterestsContinue}
-              disabled={saving || !interestAnswers[INTEREST_QUESTIONS[0].key] || !interestAnswers[INTEREST_QUESTIONS[1].key]}
+              disabled={saving || !(interestAnswers[INTEREST_QUESTIONS[0].key]?.answer || "").trim()}
             >
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Continuar

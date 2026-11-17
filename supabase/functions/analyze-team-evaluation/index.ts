@@ -138,12 +138,17 @@ serve(async (req) => {
     const interests = claimed.interests || {};
     const experienceConfirmation = claimed.experience_confirmation || {};
     const managerAssessment = claimed.manager_assessment || null;
+    const behavioralStatusNote = claimed.behavioral_status === "skipped_unavailable"
+      ? "Etapa pulada: não havia instrumento publicado quando o colaborador chegou nela (não é recusa nem omissão). Pode ser completada depois pelo mesmo link, caso o instrumento seja publicado — trate como 'não avaliado', não como lacuna do colaborador."
+      : "Não disponível — trate como 'não avaliado'.";
 
     const { quizGrading, scoring } = buildScoring(claimed.technical_quiz, managerAssessment);
 
     const snapshot = {
       job_profile_version_id: claimed.job_profile_version_id,
       behavioral_attempt_id: claimed.behavioral_attempt_id,
+      time_in_role: claimed.time_in_role,
+      activities_description: claimed.activities_description,
       technical_quiz: claimed.technical_quiz,
       self_assessment: selfAssessment,
       experience_confirmation: experienceConfirmation,
@@ -181,6 +186,8 @@ Hard skills esperadas: ${(reviewed.hard_skills || []).map((s: any) => `${s.name}
 Soft skills esperadas: ${(reviewed.soft_skills || []).map((s: any) => `${s.name} (${s.importance})`).join("; ") || "N/D"}
 
 COLABORADOR: ${member?.full_name || "N/I"} | Setor: ${member?.sector || "N/I"}
+Tempo no cargo informado pelo colaborador: ${claimed.time_in_role || "N/I"}
+Atividades descritas pelo próprio colaborador ao entrar na avaliação: ${claimed.activities_description || "N/I"}
 
 EXPERIÊNCIA (banco de perfil, reaproveitada e confirmada pelo colaborador):
 ${experience.map((e: any) => `${e.title} @ ${e.company_name}${e.is_current ? " (atual)" : ""}`).join("; ") || "Nenhuma registrada"}
@@ -196,12 +203,15 @@ Score A (conhecimento técnico, objetivo): ${quizGrading.practical_percent ?? "N
 Score B (aplicação prática/situacional, por critério de pesos): ${quizGrading.situational_percent ?? "N/D"}% (${quizGrading.situational_total} questões)
 Total de questões por competência é tipicamente baixo (1-2) — NÃO generalize uma conclusão ampla de competência a partir de 1-2 questões; diga explicitamente quando a amostra for pequena.
 
+QUEBRA POR COMPETÊNCIA (já apurada pelo sistema — use exatamente estas competências em "quiz_competency_analysis", não invente outras nem some competências):
+${JSON.stringify(quizGrading.by_competency)}
+
 ${managerSection}
 
 AVALIAÇÃO COMPORTAMENTAL (instrumento próprio da empresa, inspirado em DISC — índices 0-100, dimensões independentes, não há "perfil predominante". Serve para orientar HIPÓTESES de preferência comportamental e perguntas de entrevista, nunca para inferir competência técnica ou desempenho):
-${behavioralResult ? `D=${behavioralResult.index_d} I=${behavioralResult.index_i} S=${behavioralResult.index_s} C=${behavioralResult.index_c}` : "Não disponível (instrumento não publicado ou avaliação não realizada) — trate como 'não avaliado'"}
+${behavioralResult ? `D=${behavioralResult.index_d} I=${behavioralResult.index_i} S=${behavioralResult.index_s} C=${behavioralResult.index_c}` : behavioralStatusNote}
 
-INTERESSES PROFISSIONAIS (relato do colaborador):
+INTERESSES PROFISSIONAIS (relato do colaborador — desejo/preferência, NUNCA competência; "sem resposta"/"ainda_nao_sei" é uma resposta legítima, não trate como omissão):
 ${JSON.stringify(interests)}
 
 SCORES JÁ CALCULADOS PELO SISTEMA (use-os, não recalcule por conta própria):
@@ -217,6 +227,9 @@ REGRAS CRÍTICAS (violá-las é um erro grave):
 7. Liste contradições explícitas entre fontes (teste vs. autoavaliação vs. gestor vs. métricas) no campo "contradictions".
 8. Liste o que ainda precisa ser verificado no campo "pending_verification".
 9. Gere no máximo 3 cargos alternativos, e APENAS quando houver fundamento nos dados — interesse declarado pelo colaborador em outra área deve ser tratado como interesse profissional, não como evidência de aptidão.
+10. Em "quiz_competency_analysis", cubra exatamente as competências listadas em "QUEBRA POR COMPETÊNCIA" acima (nem mais, nem menos). Para cada uma, diga o que a(s) questão(ões) buscava(m) avaliar, a resposta/pontuação já apurada, a justificativa da correção, o conhecimento demonstrado, lacunas/erros, aplicação possível na rotina e a limitação da evidência (ex.: amostra pequena). Em "quiz_patterns", aponte padrões entre respostas (ex.: acerto em conceitos mas dificuldade em questões situacionais; inconsistência entre competências correlatas; divergência entre autoavaliação e questionário) — liste só padrões reais, não invente se não houver.
+11. Em "interests_analysis", separe claramente: resumo do que foi relatado (sem usá-lo como prova de competência), relação com o cargo atual (satisfação/desalinhamento), oportunidades de desenvolvimento sugeridas pelos interesses, e uma nota de cautela explícita de que desejo por uma função não implica domínio dela.
+12. Em "integrated_analysis", cruze as fontes disponíveis (experiência x questionário, autoavaliação x questionário, interesse x competência transferível, questionário x avaliação do gestor, comportamental x atividades descritas). Para cada convergência ou divergência, aponte as evidências usadas (fonte + origem). Para divergências, explique a causa provável e proponha uma forma de esclarecer, considerando período/contexto/origem de cada evidência. Liste hipóteses que ainda precisam ser verificadas.
 
 Retorne via tool calling.`;
 
@@ -259,6 +272,42 @@ Retorne via tool calling.`;
             evidence_limitations: { type: "array", items: { type: "string" } },
             pending_verification: { type: "array", items: { type: "string" } },
             validation_questions: { type: "array", items: { type: "string" } },
+            quiz_competency_analysis: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  competency: { type: "string" },
+                  what_it_assessed: { type: "string" },
+                  correction_rationale: { type: "string" },
+                  demonstrated_knowledge: { type: "string" },
+                  gaps_identified: { type: "string" },
+                  practical_application_note: { type: "string" },
+                  evidence_limitation: { type: "string" },
+                },
+                required: ["competency", "what_it_assessed", "correction_rationale", "demonstrated_knowledge", "gaps_identified", "practical_application_note", "evidence_limitation"],
+              },
+            },
+            quiz_patterns: { type: "array", items: { type: "string" } },
+            interests_analysis: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                relation_to_current_role: { type: "string" },
+                development_opportunities: { type: "string" },
+                caution_note: { type: "string" },
+              },
+              required: ["summary", "relation_to_current_role", "development_opportunities", "caution_note"],
+            },
+            integrated_analysis: {
+              type: "object",
+              properties: {
+                convergences: { type: "array", items: { type: "string" } },
+                divergences: { type: "array", items: { type: "string" } },
+                hypotheses_to_verify: { type: "array", items: { type: "string" } },
+              },
+              required: ["convergences", "divergences", "hypotheses_to_verify"],
+            },
             recommendation: { type: "string", enum: ["permanencia", "permanencia_com_plano", "explorar_outra_funcao", "evidencia_insuficiente"] },
             recommendation_justification: { type: "string" },
             alternative_roles: {
@@ -280,7 +329,7 @@ Retorne via tool calling.`;
               },
             },
           },
-          required: ["summary_exec", "adherence_current_role", "hard_skills_assessment", "soft_skills_assessment", "behavioral_notes", "interests_notes", "strengths", "development_needs", "contradictions", "evidence_limitations", "pending_verification", "validation_questions", "recommendation", "recommendation_justification", "alternative_roles"],
+          required: ["summary_exec", "adherence_current_role", "hard_skills_assessment", "soft_skills_assessment", "behavioral_notes", "interests_notes", "strengths", "development_needs", "contradictions", "evidence_limitations", "pending_verification", "validation_questions", "recommendation", "recommendation_justification", "alternative_roles", "quiz_competency_analysis", "quiz_patterns", "interests_analysis", "integrated_analysis"],
           additionalProperties: false,
         },
       },
@@ -307,10 +356,11 @@ Retorne via tool calling.`;
     const report = {
       ...analysis,
       scoring,
-      quiz_scores: { practical_percent: quizGrading.practical_percent, situational_percent: quizGrading.situational_percent, details: quizGrading.details },
+      quiz_scores: { practical_percent: quizGrading.practical_percent, situational_percent: quizGrading.situational_percent, details: quizGrading.details, by_competency: quizGrading.by_competency },
       behavioral_indices: behavioralResult
         ? { index_d: behavioralResult.index_d, index_i: behavioralResult.index_i, index_s: behavioralResult.index_s, index_c: behavioralResult.index_c }
         : null,
+      behavioral_status: claimed.behavioral_status,
       manager_assessment_used: !!managerAssessment,
       member_full_name: member?.full_name,
       role_title_evaluated: version?.role_title_input,

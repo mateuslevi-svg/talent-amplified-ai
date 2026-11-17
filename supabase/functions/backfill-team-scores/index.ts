@@ -51,7 +51,7 @@ serve(async (req) => {
     const computeAndSave = async (row: any) => {
       try {
         const managerAssessment = row.manager_assessment || null;
-        const { scoring } = buildScoring(row.technical_quiz, managerAssessment);
+        const { scoring, quizGrading } = buildScoring(row.technical_quiz, managerAssessment);
 
         // Avaliação comportamental: só os índices agregados são necessários
         // e eles sobrevivem independente da idade da tentativa.
@@ -72,6 +72,13 @@ serve(async (req) => {
           ...previousReport,
           scoring,
           behavioral_indices: behavioralIndices,
+          quiz_scores: {
+            ...(previousReport.quiz_scores || {}),
+            practical_percent: quizGrading.practical_percent,
+            situational_percent: quizGrading.situational_percent,
+            details: quizGrading.details,
+            by_competency: quizGrading.by_competency,
+          },
         };
 
         const existingHistory = Array.isArray(row.report_history) ? row.report_history : [];

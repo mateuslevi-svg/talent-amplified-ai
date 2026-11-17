@@ -11,9 +11,13 @@ interface QuestionnaireViewerProps {
   behavioralResponses: Record<string, number> | null;
   behavioralVersionNumber: number | null;
   calculationRule: string | null;
+  behavioralStatus?: "pending" | "completed" | "skipped_unavailable";
+  quizByCompetency?: any[] | null;
+  quizCompetencyAnalysis?: any[] | null;
+  quizPatterns?: string[] | null;
 }
 
-const QuestionnaireViewer = ({ technicalQuiz, selfAssessment, behavioralItems, behavioralResponses, behavioralVersionNumber, calculationRule }: QuestionnaireViewerProps) => {
+const QuestionnaireViewer = ({ technicalQuiz, selfAssessment, behavioralItems, behavioralResponses, behavioralVersionNumber, calculationRule, behavioralStatus, quizByCompetency, quizCompetencyAnalysis, quizPatterns }: QuestionnaireViewerProps) => {
   const questions = technicalQuiz?.questions || [];
   const answers = technicalQuiz?.answers || {};
   const answeredCount = questions.filter((q: any) => answers[q.id] !== undefined).length;
@@ -65,6 +69,47 @@ const QuestionnaireViewer = ({ technicalQuiz, selfAssessment, behavioralItems, b
         )}
       </div>
 
+      {(quizByCompetency?.length || quizCompetencyAnalysis?.length) ? (
+        <div>
+          <h3 className="mb-2 font-heading text-sm font-bold text-foreground">Análise por competência</h3>
+          <div className="space-y-3">
+            {(quizByCompetency || []).map((c: any) => {
+              const narrative = (quizCompetencyAnalysis || []).find((a: any) => a.competency === c.competency);
+              return (
+                <div key={c.competency} className="rounded-lg border border-border p-3 text-sm">
+                  <div className="mb-1 flex flex-wrap items-center gap-2">
+                    <p className="font-semibold text-foreground">{c.competency}</p>
+                    {c.low_sample && <Badge variant="outline" className="bg-amber-400/10 text-[10px] text-amber-700">Amostra pequena ({c.question_count} questão(ões))</Badge>}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {c.practical_total > 0 && <>Técnica: {c.practical_correct}/{c.practical_total} corretas ({c.practical_percent}%). </>}
+                    {c.situational_total > 0 && <>Situacional: {c.situational_percent}% (média ponderada de {c.situational_total} questão(ões)).</>}
+                  </p>
+                  {narrative && (
+                    <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                      <p><strong className="text-foreground">O que avaliava:</strong> {narrative.what_it_assessed}</p>
+                      <p><strong className="text-foreground">Justificativa da correção:</strong> {narrative.correction_rationale}</p>
+                      <p><strong className="text-foreground">Conhecimento demonstrado:</strong> {narrative.demonstrated_knowledge}</p>
+                      <p><strong className="text-foreground">Lacunas/erros:</strong> {narrative.gaps_identified}</p>
+                      <p><strong className="text-foreground">Aplicação possível na rotina:</strong> {narrative.practical_application_note}</p>
+                      <p className="italic"><strong className="text-foreground not-italic">Limitação da evidência:</strong> {narrative.evidence_limitation}</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {quizPatterns?.length ? (
+            <div className="mt-3 rounded-lg bg-secondary/30 p-3">
+              <p className="mb-1 text-xs font-semibold text-foreground">Padrões identificados entre as respostas</p>
+              <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+                {quizPatterns.map((p, i) => <li key={i}>{p}</li>)}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       <div>
         <h3 className="mb-2 font-heading text-sm font-bold text-foreground">Autoavaliação de competências</h3>
         {!selfAssessment?.skill_ratings?.length ? (
@@ -84,7 +129,11 @@ const QuestionnaireViewer = ({ technicalQuiz, selfAssessment, behavioralItems, b
       <div>
         <h3 className="mb-2 font-heading text-sm font-bold text-foreground">Avaliação comportamental {behavioralVersionNumber ? `(versão ${behavioralVersionNumber})` : ""}</h3>
         {!behavioralItems?.length ? (
-          <p className="text-sm text-muted-foreground">Não disponível — instrumento não respondido ou não publicado no momento desta avaliação.</p>
+          <p className="text-sm text-muted-foreground">
+            {behavioralStatus === "skipped_unavailable"
+              ? "Etapa pulada: não havia instrumento publicado quando o colaborador chegou nela. Pode ser completada depois pelo mesmo link, assim que um instrumento for publicado."
+              : "Não disponível — instrumento não respondido no momento desta avaliação."}
+          </p>
         ) : (
           <div className="space-y-2">
             {calculationRule && <p className="mb-2 text-xs italic text-muted-foreground">Regra de cálculo: {calculationRule}</p>}

@@ -41,6 +41,38 @@ export function gradeQuiz(quiz: any) {
   };
 }
 
+// Agrupa os detalhes já corrigidos do questionário por competência, para
+// alimentar a análise por competência (seção "Análise do questionário") sem
+// que a IA precise recalcular nada — ela só narra o que já foi apurado aqui.
+export function groupQuizByCompetency(details: any[]) {
+  const byCompetency = new Map<string, { competency: string; practical_total: number; practical_correct: number; situational_total: number; situational_score_sum: number; questions: any[] }>();
+  for (const d of details || []) {
+    const key = d.competency || "Não especificada";
+    if (!byCompetency.has(key)) {
+      byCompetency.set(key, { competency: key, practical_total: 0, practical_correct: 0, situational_total: 0, situational_score_sum: 0, questions: [] });
+    }
+    const entry = byCompetency.get(key)!;
+    entry.questions.push({ text: d.text, type: d.type, answered: d.answered });
+    if (d.type === "practical") {
+      entry.practical_total++;
+      if (d.is_correct) entry.practical_correct++;
+    } else {
+      entry.situational_total++;
+      entry.situational_score_sum += d.score || 0;
+    }
+  }
+  return Array.from(byCompetency.values()).map((e) => ({
+    competency: e.competency,
+    question_count: e.questions.length,
+    practical_total: e.practical_total,
+    practical_correct: e.practical_total > 0 ? e.practical_correct : null,
+    practical_percent: e.practical_total > 0 ? Math.round((e.practical_correct / e.practical_total) * 100) : null,
+    situational_total: e.situational_total,
+    situational_percent: e.situational_total > 0 ? Math.round(e.situational_score_sum / e.situational_total) : null,
+    low_sample: e.questions.length <= 2,
+  }));
+}
+
 export function computeRoleScoreFromManager(managerAssessment: any): { score: number | null; basis: string } {
   const rating = managerAssessment?.overall_rating;
   if (typeof rating === "number" && rating >= 0 && rating <= 100) {
@@ -73,7 +105,8 @@ export function computeConsolidatedScore(technical: number | null, practical: nu
 // Monta o bloco "scoring" completo (A/B/C/D) a partir dos dados brutos já
 // salvos de uma participação — puramente determinístico, sem IA.
 export function buildScoring(technicalQuiz: any, managerAssessment: any) {
-  const quizGrading = gradeQuiz(technicalQuiz);
+  const quizGrading: any = gradeQuiz(technicalQuiz);
+  quizGrading.by_competency = groupQuizByCompetency(quizGrading.details);
   const roleScore = computeRoleScoreFromManager(managerAssessment);
   const consolidated = computeConsolidatedScore(quizGrading.practical_percent, quizGrading.situational_percent, roleScore.score);
 

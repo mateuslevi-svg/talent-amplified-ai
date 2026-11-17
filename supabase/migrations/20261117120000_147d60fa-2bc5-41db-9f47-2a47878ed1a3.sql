@@ -167,6 +167,14 @@ CREATE TABLE IF NOT EXISTS public.behavioral_assessment_attempts (
 
 CREATE INDEX IF NOT EXISTS idx_baa_candidate ON public.behavioral_assessment_attempts(candidate_id);
 
+-- Vínculo da candidatura com a tentativa usada (precisa existir já aqui, pois
+-- as policies de "RH da empresa" abaixo e na seção de resultados consultam
+-- applications.behavioral_attempt_id).
+ALTER TABLE public.applications
+  ADD COLUMN IF NOT EXISTS behavioral_attempt_id uuid REFERENCES public.behavioral_assessment_attempts(id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS idx_applications_behavioral_attempt ON public.applications(behavioral_attempt_id);
+
 ALTER TABLE public.behavioral_assessment_attempts ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "baa_select_self" ON public.behavioral_assessment_attempts;
@@ -274,13 +282,9 @@ CREATE POLICY "bares_superadmin_all" ON public.behavioral_assessment_results
   WITH CHECK (public.has_role(auth.uid(), 'super_admin'));
 
 -- ----------------------------------------------------------------------------
--- 8. Vínculo da candidatura com a tentativa usada
+-- 8. Guarda do vínculo candidatura ↔ tentativa (a coluna em si foi adicionada
+--    já na seção 5, antes das policies de RH que dependem dela)
 -- ----------------------------------------------------------------------------
-ALTER TABLE public.applications
-  ADD COLUMN IF NOT EXISTS behavioral_attempt_id uuid REFERENCES public.behavioral_assessment_attempts(id) ON DELETE SET NULL;
-
-CREATE INDEX IF NOT EXISTS idx_applications_behavioral_attempt ON public.applications(behavioral_attempt_id);
-
 -- Mesmo que a candidatura seja inserida diretamente pelo cliente, o vínculo
 -- só é aceito se a tentativa referenciada pertencer de fato ao candidato e
 -- estiver concluída (defesa em profundidade além da policy de INSERT já

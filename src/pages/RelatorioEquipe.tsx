@@ -17,6 +17,26 @@ import {
 import ManagerAssessmentForm from "@/components/team/ManagerAssessmentForm";
 import QuestionnaireViewer from "@/components/team/QuestionnaireViewer";
 import RoleComparisonTab from "@/components/team/RoleComparisonTab";
+import { buildScoring, computeConsolidatedScore, SCORING_WEIGHTS_CURRENT } from "../../supabase/functions/_shared/team-scoring";
+
+const normalizeScoringForDisplay = (s: any) => {
+  const a = s.technical_knowledge?.score ?? null;
+  const b = s.practical_application?.score ?? null;
+  const c = s.role_performance?.score ?? null;
+  const consolidated = computeConsolidatedScore(a, b, c);
+  const isCurrent = s.weights?.version === SCORING_WEIGHTS_CURRENT.version;
+  return {
+    ...s,
+    weights: isCurrent ? s.weights : { ...SCORING_WEIGHTS_CURRENT, version: SCORING_WEIGHTS_CURRENT.version },
+    role_performance: s.role_performance || { score: null, basis: "Não avaliado — nenhuma avaliação estruturada do gestor com nota geral foi registrada." },
+    consolidated: {
+      ...consolidated,
+      note: consolidated.status === "complete"
+        ? "Índice interno do produto, calculado com os três componentes previstos pelo modelo. Não representa probabilidade de sucesso nem comprovação de adequação profissional."
+        : "Falta a avaliação do gestor (desempenho no cargo), componente obrigatório para o índice composto. Sem ela, não se calcula um número de aderência — a média parcial dos instrumentos já respondidos fica disponível só como referência, nos detalhes.",
+    },
+  };
+};
 
 const RECOMMENDATION_LABEL: Record<string, string> = {
   permanencia: "Permanência no cargo atual",
@@ -154,10 +174,20 @@ const RelatorioEquipe = () => {
   const report = evaluation.report;
   const member = { full_name: evaluation.full_name, sector: evaluation.sector };
   const version = evaluation.team_job_profile_versions;
-  const quiz = report.quiz_scores;
+  const quizReport = report.quiz_scores;
   const behavioral = report.behavioral_indices;
-  const scoring = report.scoring;
-  const scoringOutdated = scoring && scoring.weights?.version !== 2;
+  const rawScoring = report.scoring;
+  const scoringOutdated = !!rawScoring && rawScoring.weights?.version !== SCORING_WEIGHTS_CURRENT.version;
+  // Relatórios calculados com a fórmula antiga (v1) têm outro formato de
+  // "consolidated". Para nunca exibir NaN/undefined nem um consolidado
+  // enganoso, os três componentes salvos (A/B/C — dados, não fórmula) são
+  // reaplicados no mesmo módulo determinístico da v2 só para exibição; o
+  // banner de "desatualizado" continua pedindo o recálculo persistido.
+  const liveScoring = rawScoring && scoringOutdated && evaluation.technical_quiz?.questions?.length
+    ? buildScoring(evaluation.technical_quiz, evaluation.manager_assessment)
+    : null;
+  const scoring = liveScoring ? liveScoring.scoring : rawScoring ? normalizeScoringForDisplay(rawScoring) : null;
+  const quizView = liveScoring ? liveScoring.quizGrading : quizReport;
   const history = Array.isArray(evaluation.report_history) ? evaluation.report_history : [];
   const isInsufficientEvidence = report.recommendation === "evidencia_insuficiente";
 
@@ -239,12 +269,12 @@ const RelatorioEquipe = () => {
               <MetricCard
                 icon={Code2} label="Conhecimento técnico"
                 value={scoring?.technical_knowledge.score}
-                sub={quiz?.details ? `${quiz.details.filter((d: any) => d.type === "practical" && d.is_correct).length}/${quiz.details.filter((d: any) => d.type === "practical").length} acertos` : undefined}
+                sub={quizView?.details ? `${quizView.details.filter((d: any) => d.type === "practical" && d.is_correct).length}/${quizView.details.filter((d: any) => d.type === "practical").length} acertos` : undefined}
               />
               <MetricCard
                 icon={ListOrdered} label="Julgamento situacional"
                 value={scoring?.practical_application.score}
-                sub={quiz?.details ? `${quiz.details.filter((d: any) => d.type !== "practical").length} questões` : undefined}
+                sub={quizView?.details ? `${quizView.details.filter((d: any) => d.type !== "practical").length} questões` : undefined}
               />
               <MetricCard
                 icon={Target} label="Desempenho observado"
@@ -334,9 +364,9 @@ const RelatorioEquipe = () => {
                 value="questionario" icon={ClipboardList} title="Análise do questionário" scrollTargets={scrollTargets}
                 status={quizTotalCount > 0 ? `${quizAnsweredCount} de ${quizTotalCount} questões respondidas` : undefined}
               >
-                {quiz?.by_competency?.length ? (
+                {quizView?.by_competency?.length ? (
                   <div className="space-y-2">
-                    <CompetencyTable rows={quiz.by_competency} />
+                    <CompetencyTable rows={quizView.by_competency} />
                     <Button size="sm" variant="ghost" className="text-xs" onClick={() => goToEvidence("questionarios")}>Ver perguntas e respostas completas »</Button>
                   </div>
                 ) : <p className="text-sm text-muted-foreground">Sem dados de questionário disponíveis.</p>}
@@ -512,7 +542,7 @@ const RelatorioEquipe = () => {
                 behavioralVersionNumber={behavioralDetail?.versionNumber || null}
                 calculationRule={behavioralDetail?.calculationRule || null}
                 behavioralStatus={evaluation.behavioral_status}
-                quizByCompetency={quiz?.by_competency || null}
+                quizByCompetency={quizView?.by_competency || null}
                 quizCompetencyAnalysis={report.quiz_competency_analysis || null}
                 quizPatterns={report.quiz_patterns || null}
               />
@@ -658,7 +688,7 @@ const CompetencyTable = ({ rows }: { rows: any[] }) => (
             <td className="py-1.5 pr-2 text-foreground">{c.competency}</td>
             <td className="py-1.5 pr-2 text-muted-foreground">{c.question_count}</td>
             <td className="py-1.5 pr-2 text-muted-foreground">{c.practical_total > 0 ? `${c.practical_correct}/${c.practical_total} (${c.practical_percent}%)` : "—"}</td>
-            <td className="py-1.5 pr-2 text-muted-foreground">{c.situational_total > 0 ? `${c.situational_percent}% (${c.situational_total} questão(ões))` : "—"}</td>
+            <td className="py-1.5 pr-2 text-muted-foreground">{c.situational_total > 0 ? (c.situational_percent !== null && c.situational_percent !== undefined ? `${c.situational_percent}% (${c.situational_scorable ?? c.situational_total} questão(ões))` : "Não pontuável") : "—"}</td>
             <td className="py-1.5">{c.low_sample && <Badge variant="outline" className="bg-amber-400/10 text-[10px] text-amber-700">Pequena</Badge>}</td>
           </tr>
         ))}

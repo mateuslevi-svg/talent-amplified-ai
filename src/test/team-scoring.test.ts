@@ -106,3 +106,25 @@ describe("buildScoring", () => {
     expect(a.quizGrading.by_competency).toEqual(b.quizGrading.by_competency);
   });
 });
+
+describe("gradeQuiz — peso ausente nunca vira zero", () => {
+  const quiz = {
+    questions: [
+      { id: 1, type: "behavioral", competency: "X", options: [{ value: "a" }, { value: "b" }] },
+      { id: 2, type: "behavioral", competency: "X", answer_weights: { a: 0, b: 80 } },
+    ],
+    answers: { 1: "a", 2: "a" },
+  };
+  it("questão sem answer_weights fica fora da média; peso 0 explícito vale zero", () => {
+    const g = gradeQuiz(quiz);
+    expect(g.situational_total).toBe(2);
+    expect(g.situational_scorable).toBe(1);
+    expect(g.situational_percent).toBe(0); // só a questão 2 (peso 0 explícito)
+    expect(g.details[0].score).toBeNull();
+  });
+  it("todas sem peso: situacional null (Não avaliado), não 0", () => {
+    const g = gradeQuiz({ questions: [quiz.questions[0]], answers: { 1: "a" } });
+    expect(g.situational_percent).toBeNull();
+    expect(buildScoring({ questions: [quiz.questions[0]], answers: { 1: "a" } }, null).scoring.practical_application.score).toBeNull();
+  });
+});

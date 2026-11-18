@@ -58,7 +58,7 @@ const QuestionnaireViewer = ({ technicalQuiz, selfAssessment, behavioralItems, b
                     </p>
                   ) : (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Pontuação da alternativa escolhida: <strong className="text-foreground">{userAnswer ? `${q.answer_weights?.[userAnswer] ?? 0}/100` : "sem resposta (0/100)"}</strong> — critério: peso pré-definido por alternativa (0-100), sem IA na correção.
+                      Pontuação da alternativa escolhida: <strong className="text-foreground">{!userAnswer ? "sem resposta" : typeof q.answer_weights?.[userAnswer] === "number" ? `${q.answer_weights[userAnswer]}/100` : "sem peso definido — não pontuada"}</strong> — critério: peso pré-definido por alternativa (0-100), sem IA na correção.
                     </p>
                   )}
                   {q.grading_criteria && <p className="mt-1 text-xs italic text-muted-foreground">Critério de correção: {q.grading_criteria}</p>}
@@ -83,7 +83,7 @@ const QuestionnaireViewer = ({ technicalQuiz, selfAssessment, behavioralItems, b
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {c.practical_total > 0 && <>Técnica: {c.practical_correct}/{c.practical_total} corretas ({c.practical_percent}%). </>}
-                    {c.situational_total > 0 && <>Situacional: {c.situational_percent}% (média ponderada de {c.situational_total} questão(ões)).</>}
+                    {c.situational_total > 0 && (c.situational_percent !== null && c.situational_percent !== undefined ? <>Situacional: {c.situational_percent}% (média ponderada de {c.situational_scorable ?? c.situational_total} questão(ões)).</> : <>Situacional: não pontuável (sem pesos definidos).</>)}
                   </p>
                   {narrative && (
                     <div className="mt-2 space-y-1 text-xs text-muted-foreground">

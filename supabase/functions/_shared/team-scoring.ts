@@ -34,7 +34,7 @@ export const SCORING_WEIGHTS_CURRENT = SCORING_WEIGHTS_V2;
 export function gradeQuiz(quiz: any) {
   const questions = quiz?.questions || [];
   const answers = quiz?.answers || {};
-  let practicalCorrect = 0, practicalTotal = 0, behavioralScore = 0, behavioralTotal = 0;
+  let practicalCorrect = 0, practicalTotal = 0, behavioralScore = 0, behavioralTotal = 0, behavioralScorable = 0;
   const details = questions.map((q: any) => {
     const userAnswer = answers[q.id];
     const detail: any = { id: q.id, text: q.text, type: q.type, competency: q.competency, answered: !!userAnswer, user_answer: userAnswer ?? null };
@@ -45,9 +45,19 @@ export function gradeQuiz(quiz: any) {
       if (detail.is_correct) practicalCorrect++;
     } else {
       behavioralTotal++;
-      const score = userAnswer ? (q.answer_weights?.[userAnswer] ?? 0) : 0;
-      detail.score = score;
-      behavioralScore += score;
+      // Peso ausente != peso zero: se a questão não tem peso definido para a
+      // alternativa escolhida (ex.: a IA que gerou o questionário omitiu
+      // answer_weights), a questão não é pontuável — fica de fora da média
+      // em vez de virar um 0 fabricado. Um peso 0 explícito continua valendo.
+      const weight = userAnswer ? q.answer_weights?.[userAnswer] : undefined;
+      if (typeof weight === "number") {
+        detail.score = weight;
+        behavioralScore += weight;
+        behavioralScorable++;
+      } else {
+        detail.score = null;
+        detail.unscorable_reason = userAnswer ? "sem peso definido para a alternativa escolhida" : "não respondida";
+      }
     }
     return detail;
   });
@@ -56,8 +66,9 @@ export function gradeQuiz(quiz: any) {
     practical_correct: practicalCorrect,
     practical_total: practicalTotal,
     situational_total: behavioralTotal,
+    situational_scorable: behavioralScorable,
     practical_percent: practicalTotal > 0 ? Math.round((practicalCorrect / practicalTotal) * 100) : null,
-    situational_percent: behavioralTotal > 0 ? Math.round(behavioralScore / behavioralTotal) : null,
+    situational_percent: behavioralScorable > 0 ? Math.round(behavioralScore / behavioralScorable) : null,
   };
 }
 
@@ -65,11 +76,11 @@ export function gradeQuiz(quiz: any) {
 // alimentar a análise por competência (seção "Análise do questionário") sem
 // que a IA precise recalcular nada — ela só narra o que já foi apurado aqui.
 export function groupQuizByCompetency(details: any[]) {
-  const byCompetency = new Map<string, { competency: string; practical_total: number; practical_correct: number; situational_total: number; situational_score_sum: number; questions: any[] }>();
+  const byCompetency = new Map<string, { competency: string; practical_total: number; practical_correct: number; situational_total: number; situational_scorable: number; situational_score_sum: number; questions: any[] }>();
   for (const d of details || []) {
     const key = d.competency || "Não especificada";
     if (!byCompetency.has(key)) {
-      byCompetency.set(key, { competency: key, practical_total: 0, practical_correct: 0, situational_total: 0, situational_score_sum: 0, questions: [] });
+      byCompetency.set(key, { competency: key, practical_total: 0, practical_correct: 0, situational_total: 0, situational_scorable: 0, situational_score_sum: 0, questions: [] });
     }
     const entry = byCompetency.get(key)!;
     entry.questions.push({ text: d.text, type: d.type, answered: d.answered });
@@ -78,7 +89,10 @@ export function groupQuizByCompetency(details: any[]) {
       if (d.is_correct) entry.practical_correct++;
     } else {
       entry.situational_total++;
-      entry.situational_score_sum += d.score || 0;
+      if (typeof d.score === "number") {
+        entry.situational_scorable++;
+        entry.situational_score_sum += d.score;
+      }
     }
   }
   return Array.from(byCompetency.values()).map((e) => ({
@@ -88,7 +102,8 @@ export function groupQuizByCompetency(details: any[]) {
     practical_correct: e.practical_total > 0 ? e.practical_correct : null,
     practical_percent: e.practical_total > 0 ? Math.round((e.practical_correct / e.practical_total) * 100) : null,
     situational_total: e.situational_total,
-    situational_percent: e.situational_total > 0 ? Math.round(e.situational_score_sum / e.situational_total) : null,
+    situational_scorable: e.situational_scorable,
+    situational_percent: e.situational_scorable > 0 ? Math.round(e.situational_score_sum / e.situational_scorable) : null,
     low_sample: e.questions.length <= 2,
   }));
 }
@@ -180,8 +195,10 @@ export function buildScoring(technicalQuiz: any, managerAssessment: any) {
       },
       practical_application: {
         score: quizGrading.situational_percent,
-        basis: quizGrading.situational_total > 0
-          ? `Média ponderada de ${quizGrading.situational_total} questões situacionais (julgamento em cenários hipotéticos de múltipla escolha — não é execução prática comprovada).`
+        basis: quizGrading.situational_scorable > 0
+          ? `Média ponderada de ${quizGrading.situational_scorable} de ${quizGrading.situational_total} questões situacionais (julgamento em cenários hipotéticos de múltipla escolha — não é execução prática comprovada).`
+          : quizGrading.situational_total > 0
+          ? `Não avaliado — as ${quizGrading.situational_total} questões situacionais não têm peso definido para as alternativas escolhidas (não é possível pontuá-las sem inventar valores).`
           : "Não avaliado — nenhuma questão situacional foi respondida.",
       },
       role_performance: roleScore,

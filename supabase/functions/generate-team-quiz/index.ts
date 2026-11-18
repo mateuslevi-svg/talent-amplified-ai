@@ -164,12 +164,24 @@ Retorne via tool calling.`;
       prompt, toolsSchema, { type: "function", function: { name: "generate_team_quiz" } },
     );
 
-    const questions = (result?.questions?.length >= 5) ? result.questions : fallbackQuestions(profileVersion.role_title_input);
+    // Só aceita questões que o motor de correção consegue pontuar: técnica
+    // precisa de gabarito entre as alternativas; situacional precisa de peso
+    // numérico para TODAS as alternativas. Sem isso o score viraria 0
+    // fabricado (ou ficaria impossível de calcular) depois da resposta.
+    const isScorable = (q: any) => {
+      const values = (q?.options || []).map((o: any) => o.value);
+      if (values.length < 2) return false;
+      if (q.type === "practical") return values.includes(q.correct_answer);
+      return values.every((v: string) => typeof q.answer_weights?.[v] === "number");
+    };
+    const validQuestions = Array.isArray(result?.questions) ? result.questions.filter(isScorable) : [];
+    const useAi = validQuestions.length >= 5 && validQuestions.some((q: any) => q.type !== "practical");
+    const questions = useAi ? validQuestions : fallbackQuestions(profileVersion.role_title_input);
     const quizPayload = {
       questions,
       answers: evaluation.technical_quiz?.answers || {},
       generated_at: new Date().toISOString(),
-      fallback: !(result?.questions?.length >= 5),
+      fallback: !useAi,
     };
 
     const { error: updateError } = await supabase

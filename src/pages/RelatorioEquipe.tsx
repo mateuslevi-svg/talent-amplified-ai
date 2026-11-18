@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -68,6 +68,8 @@ const RelatorioEquipe = () => {
   const [calculatingScores, setCalculatingScores] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>("visaogeral");
   const [openItems, setOpenItems] = useState<string[]>([]);
+  const [autoRecalcError, setAutoRecalcError] = useState<string | null>(null);
+  const autoRecalcTried = useRef<string | null>(null);
   const scrollTargets = useRef<Record<string, HTMLElement | null>>({});
 
   const { data: evaluation, isLoading, isError } = useQuery({
@@ -135,23 +137,27 @@ const RelatorioEquipe = () => {
 
   // force=true recalcula mesmo que a versão gravada já seja a atual (ex.: depois
   // de salvar a avaliação do gestor). É idempotente: sem mudança, nada é gravado.
-  const handleCalculateScores = async (): Promise<boolean> => {
+  const handleCalculateScores = async (silent = false): Promise<boolean> => {
     if (!participationId) return false;
     setCalculatingScores(true);
+    setAutoRecalcError(null);
     try {
       const { data, error } = await supabase.functions.invoke("backfill-team-scores", { body: { participation_id: participationId, force: true } });
       if (error) throw error;
       if (data?.success === false || data?.error) throw new Error(data?.error || "falha no cálculo");
       if (publishedFormulaMismatch(data)) {
-        toast.error(MISMATCH_MSG);
+        setAutoRecalcError(MISMATCH_MSG);
+        if (!silent) toast.error(MISMATCH_MSG);
         return false;
       }
-      toast.success(data?.result?.status === "unchanged" ? "Os scores gravados já estavam corretos." : "Scores recalculados a partir das respostas originais.");
+      if (!silent) toast.success(data?.result?.status === "unchanged" ? "Os scores gravados já estavam corretos." : "Scores atualizados a partir das respostas originais.");
       refreshReport();
       return true;
     } catch (err) {
       console.error("calculate scores failed:", err);
-      toast.error("Não foi possível recalcular os scores agora. Nada foi marcado como concluído.");
+      const msg = `Não foi possível atualizar os scores gravados: ${err instanceof Error ? err.message : "erro desconhecido"}. Nada foi marcado como concluído.`;
+      setAutoRecalcError(msg);
+      if (!silent) toast.error(msg);
       return false;
     } finally {
       setCalculatingScores(false);
@@ -177,6 +183,26 @@ const RelatorioEquipe = () => {
       }, 80);
     }
   };
+
+  // Recalculo automático: ao abrir um relatório cujos scores gravados estão
+  // ausentes, em versão antiga/ilegível ou divergentes dos dados atuais, o app
+  // grava o recálculo sozinho (uma tentativa por relatório por abertura).
+  useEffect(() => {
+    if (!evaluation || !participationId || evaluation.status !== "report_ready" || !evaluation.report) return;
+    if (autoRecalcTried.current === participationId) return;
+    const state = scoringVersionState(evaluation.report.scoring);
+    if (state === "newer") return;
+    let differs = false;
+    if (state === "current" && evaluation.technical_quiz?.questions?.length) {
+      const liveNow = buildScoring(evaluation.technical_quiz, evaluation.manager_assessment).scoring;
+      const strip = (x: any) => JSON.stringify(x ? { ...x, calculated_at: undefined } : null);
+      differs = strip(liveNow) !== strip(evaluation.report.scoring);
+    }
+    if (state === "current" && !differs) return;
+    autoRecalcTried.current = participationId;
+    handleCalculateScores(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [evaluation, participationId]);
 
   if (isLoading) {
     return (
@@ -226,10 +252,10 @@ const RelatorioEquipe = () => {
   const practicalScored = practicalDetails.filter((d: any) => d.status === "scored");
   const bannerMessage =
     versionState === "absent" ? "Os scores deste relatório ainda não foram gravados. Os números abaixo foram calculados agora, a partir das respostas originais."
-    : versionState === "outdated" ? `Os scores gravados usam a fórmula v${rawScoring?.weights?.version ?? "?"} (a atual é v${SCORING_VERSION}). Os números abaixo já usam a fórmula atual; grave o recálculo para atualizar o relatório.`
-    : versionState === "invalid" ? "A versão da fórmula gravada neste relatório está ilegível. Os números abaixo foram recalculados agora; grave o recálculo para corrigir o registro."
+    : versionState === "outdated" ? `Os scores gravados usam a fórmula v${rawScoring?.weights?.version ?? "?"} (a atual é v${SCORING_VERSION}). Os números abaixo já usam a fórmula atual; a atualização do relatório é feita automaticamente.`
+    : versionState === "invalid" ? "A versão da fórmula gravada neste relatório está ilegível. Os números abaixo foram recalculados agora; o registro é corrigido automaticamente."
     : versionState === "newer" ? `Este relatório foi calculado por uma fórmula mais nova (v${rawScoring?.weights?.version}) do que a esperada por esta tela (v${SCORING_VERSION}). Atualize a página; se persistir, a publicação do front está desatualizada.`
-    : "Os dados mudaram desde o último cálculo gravado (por exemplo, a avaliação do gestor). Os números abaixo já refletem os dados atuais; grave o recálculo para atualizar o relatório.";
+    : "Os dados mudaram desde o último cálculo gravado (por exemplo, a avaliação do gestor). Os números abaixo já refletem os dados atuais; a atualização do relatório é feita automaticamente.";
   const history = Array.isArray(evaluation.report_history) ? evaluation.report_history : [];
   const isInsufficientEvidence = report.recommendation === "evidencia_insuficiente";
 
@@ -267,12 +293,16 @@ const RelatorioEquipe = () => {
                 ? <>Novos dados disponíveis — reanálise necessária. O relatório abaixo é o <strong>anterior</strong> à complementação mais recente.</>
                 : bannerMessage}
             </span>
-            {!(evaluation.status === "report_ready" && versionState === "newer") && (
-              <Button size="sm" variant="outline" onClick={evaluation.status !== "report_ready" ? handleReanalyze : () => handleCalculateScores()} disabled={reanalyzing || calculatingScores}>
-                {(reanalyzing || calculatingScores) ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
-                {evaluation.status !== "report_ready" ? "Reanalisar agora" : "Gravar recálculo"}
+            {evaluation.status !== "report_ready" ? (
+              <Button size="sm" variant="outline" onClick={handleReanalyze} disabled={reanalyzing}>
+                {reanalyzing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
+                Reanalisar agora
               </Button>
-            )}
+            ) : calculatingScores ? (
+              <span className="flex items-center gap-1.5 text-xs"><Loader2 className="h-3.5 w-3.5 animate-spin" />Atualizando automaticamente…</span>
+            ) : autoRecalcError ? (
+              <span className="max-w-xl text-xs font-medium text-destructive">{autoRecalcError}</span>
+            ) : null}
           </div>
         )}
         {report.narrative_outdated && evaluation.status === "report_ready" && (
@@ -532,11 +562,7 @@ const RelatorioEquipe = () => {
             </p>
             {!scoring ? (
               <div className="rounded-xl border border-dashed border-border p-5 text-center">
-                <p className="mb-3 text-sm text-muted-foreground">Esta avaliação foi concluída antes do modelo de scores auditáveis. O cálculo é determinístico e usa só as respostas já salvas.</p>
-                <Button size="sm" onClick={() => handleCalculateScores()} disabled={calculatingScores}>
-                  {calculatingScores ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  Calcular scores
-                </Button>
+                <p className="text-sm text-muted-foreground">Esta avaliação não tem questionário salvo, então não há scores a calcular.</p>
               </div>
             ) : (
               <>

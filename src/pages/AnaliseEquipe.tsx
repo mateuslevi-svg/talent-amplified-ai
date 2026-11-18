@@ -1,5 +1,5 @@
 import { SCORING_VERSION } from "../../supabase/functions/_shared/team-scoring";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -195,20 +195,25 @@ const AnaliseEquipe = () => {
     }
   };
 
-  const handleBackfillScores = async () => {
-    setBackfillProgress({ running: true, processed: 0, failed: 0, remaining: null });
+  // Atualização automática dos scores: ao abrir a tela, o app reivindica em
+  // lotes (idempotente, isolado por empresa) as avaliações sem scoring ou com
+  // fórmula antiga e as recalcula. Sem botão: se a função publicada no
+  // servidor não fala a fórmula esperada, o erro real é mostrado na tela e
+  // nada é marcado como atualizado.
+  const autoBackfillStarted = useRef(false);
+  const [autoBackfillError, setAutoBackfillError] = useState<string | null>(null);
+
+  const runAutoBackfill = async () => {
+    setAutoBackfillError(null);
     let totalProcessed = 0;
     let totalFailed = 0;
     try {
-      // Processa em lotes até não restar mais nenhuma avaliação pendente —
-      // cada chamada reivindica (FOR UPDATE SKIP LOCKED) só o que ainda não
-      // foi calculado, então repetir ou interromper nunca duplica trabalho.
       while (true) {
         const { data, error } = await supabase.functions.invoke("backfill-team-scores", { body: { batch: true, limit: 20 } });
         if (error) throw error;
         if (data?.error) throw new Error(data.error);
         if (data?.formula_version !== SCORING_VERSION) {
-          toast.error(`A função publicada no servidor ainda não usa a fórmula v${SCORING_VERSION}. Publique as Edge Functions novamente; nada foi atualizado.`);
+          setAutoBackfillError(`A função publicada no servidor ainda não usa a fórmula v${SCORING_VERSION}; os scores antigos não foram atualizados.`);
           return;
         }
         totalProcessed += data.processed || 0;
@@ -216,16 +221,26 @@ const AnaliseEquipe = () => {
         setBackfillProgress({ running: true, processed: totalProcessed, failed: totalFailed, remaining: data.remaining ?? 0 });
         if (!data.processed || (data.remaining ?? 0) <= 0) break;
       }
-      toast.success(`Cálculo retroativo concluído: ${totalProcessed} calculadas${totalFailed > 0 ? `, ${totalFailed} com falha` : ""}.`);
-      refetchParticipations();
-      queryClient.invalidateQueries({ queryKey: ["team-participation-report"] });
+      if (totalProcessed > 0) {
+        refetchParticipations();
+        queryClient.invalidateQueries({ queryKey: ["team-participation-report"] });
+      }
+      if (totalFailed > 0) setAutoBackfillError(`${totalFailed} avaliação(ões) não puderam ser recalculadas; serão tentadas novamente na próxima abertura.`);
     } catch (err) {
-      console.error("backfill scores failed:", err);
-      toast.error("Não foi possível concluir o cálculo retroativo.");
+      console.error("auto backfill scores failed:", err);
+      setAutoBackfillError(`Atualização automática dos scores indisponível: ${err instanceof Error ? err.message : "erro desconhecido"}.`);
     } finally {
       setBackfillProgress((p) => ({ ...p, running: false }));
     }
   };
+
+  useEffect(() => {
+    if (!companyId || autoBackfillStarted.current) return;
+    autoBackfillStarted.current = true;
+    setBackfillProgress({ running: true, processed: 0, failed: 0, remaining: null });
+    runAutoBackfill();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId]);
 
   const selectedTest = tests?.find((t) => t.id === selectedTestId);
   const selectedTestParticipants = selectedTestId ? (participationsByTest.get(selectedTestId) || []) : [];
@@ -246,21 +261,17 @@ const AnaliseEquipe = () => {
             <p className="text-sm text-muted-foreground">Gere testes, compartilhe links e acompanhe participantes e histórico.</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              size="sm" variant="outline" onClick={handleBackfillScores} disabled={backfillProgress.running || companyUnavailable}
-              title="Calcula só os scores numéricos (A/B/C/D) de avaliações antigas, a partir das respostas já salvas. Não gera as seções narrativas novas (análise por competência, análise integrada, interpretação de interesses) — para isso, use 'Reanalisar com os dados atuais' em cada relatório."
-            >
-              {backfillProgress.running ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
-              Calcular scores pendentes
-            </Button>
             <Button size="lg" onClick={() => setAddOpen(true)} disabled={companyUnavailable}>
               <Sparkles className="mr-2 h-4 w-4" />Gerar teste
             </Button>
           </div>
         </div>
+        {autoBackfillError && (
+          <p className="mb-3 rounded-lg border border-amber-400/40 bg-amber-400/10 p-2 text-xs text-amber-800">{autoBackfillError}</p>
+        )}
         {backfillProgress.running && (
           <p className="mb-3 text-xs text-muted-foreground">
-            Processando em lote... {backfillProgress.processed} calculadas{backfillProgress.failed > 0 ? `, ${backfillProgress.failed} com falha` : ""}
+            Atualizando scores automaticamente... {backfillProgress.processed} calculadas{backfillProgress.failed > 0 ? `, ${backfillProgress.failed} com falha` : ""}
             {backfillProgress.remaining !== null ? ` · ${backfillProgress.remaining} restantes` : ""}
           </p>
         )}

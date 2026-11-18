@@ -232,16 +232,12 @@ const RelatorioEquipe = () => {
   const quizReport = report.quiz_scores;
   const behavioral = report.behavioral_indices;
   const rawScoring = report.scoring;
-  const versionState = scoringVersionState(rawScoring);
   // Os números exibidos são sempre apurados agora, de forma determinística,
   // a partir das respostas originais e da avaliação do gestor atuais (mesmo
   // módulo do backend). O que está gravado no relatório é comparado a eles
   // só para avisar quando está ausente, desatualizado ou divergente.
   const hasQuiz = !!evaluation.technical_quiz?.questions?.length;
   const live = hasQuiz ? buildScoring(evaluation.technical_quiz, evaluation.manager_assessment) : null;
-  const stableJson = (x: any) => JSON.stringify(x ? { ...x, calculated_at: undefined } : null);
-  const persistedDiffers = !!rawScoring && versionState === "current" && !!live && stableJson(rawScoring) !== stableJson(live.scoring);
-  const scoringOutdated = versionState !== "current" || persistedDiffers;
   const scoring = live ? live.scoring : rawScoring ? normalizeScoringForDisplay(rawScoring) : null;
   const quizView = live ? live.quizGrading : quizReport;
   const roleStatus: "missing" | "incomplete" | "complete" = scoring?.role_performance?.status ?? (scoring?.role_performance?.score != null ? "complete" : "missing");
@@ -250,12 +246,6 @@ const RelatorioEquipe = () => {
   const situationalAnswered = situationalDetails.filter((d: any) => d.answered).length;
   const situationalScored = situationalDetails.filter((d: any) => d.status === "scored").length;
   const practicalScored = practicalDetails.filter((d: any) => d.status === "scored");
-  const bannerMessage =
-    versionState === "absent" ? "Os scores deste relatório ainda não foram gravados. Os números abaixo foram calculados agora, a partir das respostas originais."
-    : versionState === "outdated" ? `Os scores gravados usam a fórmula v${rawScoring?.weights?.version ?? "?"} (a atual é v${SCORING_VERSION}). Os números abaixo já usam a fórmula atual; a atualização do relatório é feita automaticamente.`
-    : versionState === "invalid" ? "A versão da fórmula gravada neste relatório está ilegível. Os números abaixo foram recalculados agora; o registro é corrigido automaticamente."
-    : versionState === "newer" ? `Este relatório foi calculado por uma fórmula mais nova (v${rawScoring?.weights?.version}) do que a esperada por esta tela (v${SCORING_VERSION}). Atualize a página; se persistir, a publicação do front está desatualizada.`
-    : "Os dados mudaram desde o último cálculo gravado (por exemplo, a avaliação do gestor). Os números abaixo já refletem os dados atuais; a atualização do relatório é feita automaticamente.";
   const history = Array.isArray(evaluation.report_history) ? evaluation.report_history : [];
   const isInsufficientEvidence = report.recommendation === "evidencia_insuficiente";
 
@@ -285,30 +275,20 @@ const RelatorioEquipe = () => {
           </div>
         </div>
 
-        {(evaluation.status !== "report_ready" || scoringOutdated) && (
+        {(evaluation.status !== "report_ready" || !!autoRecalcError) && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-800">
             <span className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               {evaluation.status !== "report_ready"
                 ? <>Novos dados disponíveis — reanálise necessária. O relatório abaixo é o <strong>anterior</strong> à complementação mais recente.</>
-                : bannerMessage}
+                : autoRecalcError}
             </span>
             {evaluation.status !== "report_ready" ? (
               <Button size="sm" variant="outline" onClick={handleReanalyze} disabled={reanalyzing}>
                 {reanalyzing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
                 Reanalisar agora
               </Button>
-            ) : calculatingScores ? (
-              <span className="flex items-center gap-1.5 text-xs"><Loader2 className="h-3.5 w-3.5 animate-spin" />Atualizando automaticamente…</span>
-            ) : autoRecalcError ? (
-              <span className="max-w-xl text-xs font-medium text-destructive">{autoRecalcError}</span>
             ) : null}
-          </div>
-        )}
-        {report.narrative_outdated && evaluation.status === "report_ready" && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/40 p-3 text-sm text-muted-foreground">
-            <span className="flex items-center gap-2"><Info className="h-4 w-4 shrink-0" />Resultados atualizados — a análise narrativa abaixo foi escrita com base nos números anteriores. Reanálise recomendada.</span>
-            <Button size="sm" variant="outline" onClick={handleReanalyze} disabled={reanalyzing}>Reanalisar</Button>
           </div>
         )}
 

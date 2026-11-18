@@ -58,30 +58,27 @@ serve(async (req) => {
     const counts: Record<string, number> = { pending: 0, processing: 0, completed: 0, failed: 0, missing: 0 };
 
     // Missing analysis (never run)
-    let missingQ = supabase.from("applications").select("id", { count: "exact", head: true }).is("ai_analysis", null);
-    if (companyFilter) {
-      // join via job
-      missingQ = supabase
+    const missingQ = companyFilter
+      ? supabase
         .from("applications")
         .select("id, jobs!inner(company_id)", { count: "exact", head: true })
         .is("ai_analysis", null)
-        .eq("jobs.company_id", companyFilter);
-    }
+        .eq("jobs.company_id", companyFilter)
+      : supabase.from("applications").select("id", { count: "exact", head: true }).is("ai_analysis", null);
     const { count: missingCount } = await missingQ;
     counts.missing = missingCount ?? 0;
 
     for (const status of ["pending", "processing", "completed", "failed"]) {
-      let q = supabase
-        .from("applications")
-        .select("id", { count: "exact", head: true })
-        .eq("ai_analysis->>ai_status", status);
-      if (companyFilter) {
-        q = supabase
+      const q = companyFilter
+        ? supabase
           .from("applications")
           .select("id, jobs!inner(company_id)", { count: "exact", head: true })
           .eq("ai_analysis->>ai_status", status)
-          .eq("jobs.company_id", companyFilter);
-      }
+          .eq("jobs.company_id", companyFilter)
+        : supabase
+          .from("applications")
+          .select("id", { count: "exact", head: true })
+          .eq("ai_analysis->>ai_status", status);
       const { count } = await q;
       counts[status] = count ?? 0;
     }

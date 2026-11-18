@@ -45,6 +45,15 @@ async function callAI(systemPrompt: string, userPrompt: string, tools: any[], to
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
+  // Sonda de versão (sem dados sensíveis): permite verificar de fora qual
+  // implementação está realmente publicada, antes da checagem de autenticação.
+  const peek = await req.clone().json().catch(() => null);
+  if (peek?.ping === true) {
+    return new Response(JSON.stringify({ function: "analyze-team-evaluation", formula_version: SCORING_VERSION }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;

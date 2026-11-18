@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { gradeQuiz, groupQuizByCompetency, computeRoleScoreFromManager, computeConsolidatedScore, buildScoring } from "../../supabase/functions/_shared/team-scoring.ts";
+import { gradeQuiz, groupQuizByCompetency, computeRoleScoreFromManager, computeConsolidatedScore, buildScoring, scoringVersionState, SCORING_VERSION } from "../../supabase/functions/_shared/team-scoring.ts";
 
 const sampleQuiz = {
   questions: [
@@ -44,7 +44,8 @@ describe("computeRoleScoreFromManager", () => {
   it("returns null with an explicit basis when there is no manager rating", () => {
     const result = computeRoleScoreFromManager(null);
     expect(result.score).toBeNull();
-    expect(result.basis).toMatch(/não avaliado/i);
+    expect(result.status).toBe("missing");
+    expect(result.basis).toMatch(/aguardando avaliação do gestor/i);
   });
 
   it("uses the manager's overall_rating when present", () => {
@@ -126,5 +127,82 @@ describe("gradeQuiz — peso ausente nunca vira zero", () => {
     const g = gradeQuiz({ questions: [quiz.questions[0]], answers: { 1: "a" } });
     expect(g.situational_percent).toBeNull();
     expect(buildScoring({ questions: [quiz.questions[0]], answers: { 1: "a" } }, null).scoring.practical_application.score).toBeNull();
+  });
+});
+
+describe("situacional: memória de cálculo e casos de dado", () => {
+  const q = (id: number, weights: any, extra: any = {}) => ({ id, type: "behavioral", competency: "X", grading_criteria: "crit", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }], answer_weights: weights, ...extra });
+
+  it("resposta com peso 0 explícito vale zero (não null) e cobertura B conta como válida", () => {
+    const g = gradeQuiz({ questions: [q(1, { a: 0, b: 100 })], answers: { 1: "a" } });
+    expect(g.situational_percent).toBe(0);
+    expect(g.details[0].status).toBe("scored");
+    expect(g.details[0].points).toBe(0);
+    expect(g.details[0].possible).toBe(100);
+    const sc = buildScoring({ questions: [q(1, { a: 0, b: 100 })], answers: { 1: "a" } }, null).scoring;
+    expect(sc.practical_application.score).toBe(0);
+    expect(sc.consolidated.components_available).toBe(1);
+    expect(sc.consolidated.weighted_coverage).toBeCloseTo(0.3);
+  });
+
+  it("peso como string numérica e chave em maiúscula são lidos, sem inventar valor", () => {
+    expect(gradeQuiz({ questions: [q(1, { a: "80", b: "20" })], answers: { 1: "a" } }).situational_percent).toBe(80);
+    expect(gradeQuiz({ questions: [q(1, { A: 60, B: 10 })], answers: { 1: "a" } }).situational_percent).toBe(60);
+  });
+
+  it("critério ausente: status explícito 'unscorable' com motivo, sem nota máxima de fallback", () => {
+    const g = gradeQuiz({ questions: [q(1, undefined)], answers: { 1: "a" } });
+    expect(g.details[0].status).toBe("unscorable");
+    expect(g.details[0].reason).toMatch(/Pontuação indisponível/);
+    expect(g.situational_percent).toBeNull();
+  });
+
+  it("questão sem resposta não conta como respondida nem como zero", () => {
+    const g = gradeQuiz({ questions: [q(1, { a: 100, b: 0 })], answers: {} });
+    expect(g.details[0].status).toBe("unanswered");
+    expect(g.questions_answered).toBe(0);
+    expect(g.situational_percent).toBeNull();
+  });
+
+  it("alternativa escolhida inexistente é sinalizada, não pontuada", () => {
+    const g = gradeQuiz({ questions: [q(1, { a: 100, b: 0 })], answers: { 1: "z" } });
+    expect(g.details[0].status).toBe("unscorable");
+  });
+});
+
+describe("cobertura e componente C", () => {
+  it("cobertura 30% -> 60% -> 100% conforme os componentes válidos", () => {
+    expect(computeConsolidatedScore(100, null, null).weighted_coverage).toBeCloseTo(0.3);
+    expect(computeConsolidatedScore(100, 50, null).weighted_coverage).toBeCloseTo(0.6);
+    expect(computeConsolidatedScore(100, 50, 40).weighted_coverage).toBeCloseTo(1);
+  });
+
+  it("avaliação do gestor: ausente, incompleta e completa são estados distintos", () => {
+    expect(computeRoleScoreFromManager(null).status).toBe("missing");
+    expect(computeRoleScoreFromManager({ strengths: "boa entrega" }).status).toBe("incomplete");
+    expect(computeRoleScoreFromManager({ strengths: "boa", overall_rating: 55 })).toMatchObject({ status: "complete", score: 55 });
+    expect(computeRoleScoreFromManager({ overall_rating: 0 })).toMatchObject({ status: "complete", score: 0 });
+  });
+
+  it("avaliação do gestor salva muda o card C e o consolidado", () => {
+    const quiz = { questions: [{ id: 1, type: "practical", correct_answer: "a", options: [{ value: "a" }, { value: "b" }] }, { id: 2, type: "behavioral", options: [{ value: "a" }], answer_weights: { a: 100 } }], answers: { 1: "a", 2: "a" } };
+    const before = buildScoring(quiz, null).scoring;
+    const after = buildScoring(quiz, { overall_rating: 40 }).scoring;
+    expect(before.consolidated.status).toBe("pending");
+    expect(after.consolidated.status).toBe("complete");
+    expect(after.consolidated.score).toBeCloseTo(76);
+    expect(after.consolidated.weighted_coverage).toBe(1);
+  });
+});
+
+describe("versão da fórmula", () => {
+  it("buildScoring já nasce com a versão atual e scoringVersionState distingue os casos", () => {
+    const sc = buildScoring({ questions: [], answers: {} }, null).scoring;
+    expect(sc.formula_version).toBe(SCORING_VERSION);
+    expect(scoringVersionState(sc)).toBe("current");
+    expect(scoringVersionState(undefined)).toBe("absent");
+    expect(scoringVersionState({ weights: { version: 1 } })).toBe("outdated");
+    expect(scoringVersionState({ weights: { version: SCORING_VERSION + 1 } })).toBe("newer");
+    expect(scoringVersionState({ weights: {} })).toBe("invalid");
   });
 });

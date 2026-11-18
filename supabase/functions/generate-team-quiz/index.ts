@@ -120,7 +120,7 @@ Ferramentas/conhecimentos: ${tools || "N/D"}
 REGRAS:
 1. Gere EXATAMENTE 8 perguntas de múltipla escolha (4 alternativas a/b/c/d cada).
 2. 5 perguntas "practical" (técnicas, objetivas, com "correct_answer").
-3. 3 perguntas "behavioral" (situacionais, sem resposta certa única — use "answer_weights" de 0 a 100 por alternativa).
+3. 3 perguntas "behavioral" (situacionais, sem resposta certa única). OBRIGATÓRIO: cada uma deve trazer "answer_weights" com os quatro pesos NUMÉRICOS (a, b, c, d) de 0 a 100 — sem esse campo a questão é descartada. Cada pergunta "practical" deve trazer "correct_answer" ("a", "b", "c" ou "d").
 4. Cada pergunta deve indicar em "competency" qual competência do perfil ela avalia (use o nome exato de uma hard ou soft skill listada, quando aplicável) e em "grading_criteria" o que diferencia uma resposta forte de uma fraca.
 5. As perguntas devem ser específicas ao cargo e às atividades descritas, não genéricas.
 6. Evite perguntas triviais ou com resposta óbvia.

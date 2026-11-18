@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { buildScoring } from "../_shared/team-scoring.ts";
+import { buildScoring, SCORING_VERSION } from "../_shared/team-scoring.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -95,7 +95,7 @@ serve(async (req) => {
 
     // Idempotent: already done and not a forced reanalysis — just return the stored report.
     if (evaluation.status === "report_ready" && !force) {
-      return new Response(JSON.stringify({ success: true, already_done: true, report: evaluation.report }), {
+      return new Response(JSON.stringify({ success: true, already_done: true, report: evaluation.report, formula_version: SCORING_VERSION }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -401,7 +401,7 @@ Retorne via tool calling.`;
       analysis_locked_at: null,
     }).eq("id", participation_id);
 
-    return new Response(JSON.stringify({ success: true, report }), {
+    return new Response(JSON.stringify({ success: true, report, formula_version: SCORING_VERSION }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {

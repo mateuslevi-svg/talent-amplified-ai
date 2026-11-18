@@ -1,3 +1,4 @@
+import { SCORING_VERSION } from "../../supabase/functions/_shared/team-scoring";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -205,6 +206,11 @@ const AnaliseEquipe = () => {
       while (true) {
         const { data, error } = await supabase.functions.invoke("backfill-team-scores", { body: { batch: true, limit: 20 } });
         if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        if (data?.formula_version !== SCORING_VERSION) {
+          toast.error(`A função publicada no servidor ainda não usa a fórmula v${SCORING_VERSION}. Publique as Edge Functions novamente; nada foi atualizado.`);
+          return;
+        }
         totalProcessed += data.processed || 0;
         totalFailed += data.failed || 0;
         setBackfillProgress({ running: true, processed: totalProcessed, failed: totalFailed, remaining: data.remaining ?? 0 });
@@ -212,6 +218,7 @@ const AnaliseEquipe = () => {
       }
       toast.success(`Cálculo retroativo concluído: ${totalProcessed} calculadas${totalFailed > 0 ? `, ${totalFailed} com falha` : ""}.`);
       refetchParticipations();
+      queryClient.invalidateQueries({ queryKey: ["team-participation-report"] });
     } catch (err) {
       console.error("backfill scores failed:", err);
       toast.error("Não foi possível concluir o cálculo retroativo.");

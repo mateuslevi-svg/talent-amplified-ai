@@ -17,7 +17,7 @@ import {
 import ManagerAssessmentForm from "@/components/team/ManagerAssessmentForm";
 import QuestionnaireViewer from "@/components/team/QuestionnaireViewer";
 import RoleComparisonTab from "@/components/team/RoleComparisonTab";
-import { buildScoring, computeConsolidatedScore, SCORING_WEIGHTS_CURRENT } from "../../supabase/functions/_shared/team-scoring";
+import { buildScoring, computeConsolidatedScore, scoringVersionState, SCORING_VERSION, SCORING_WEIGHTS_CURRENT } from "../../supabase/functions/_shared/team-scoring";
 
 const normalizeScoringForDisplay = (s: any) => {
   const a = s.technical_knowledge?.score ?? null;
@@ -102,14 +102,29 @@ const RelatorioEquipe = () => {
     },
   });
 
+  const refreshReport = () => {
+    queryClient.invalidateQueries({ queryKey: ["team-participation-report", participationId] });
+    queryClient.invalidateQueries({ queryKey: ["team-participations"] });
+  };
+
+  // A função publicada precisa falar a mesma versão de fórmula que esta
+  // tela espera; senão "deploy concluído" seria só o front atualizado.
+  const publishedFormulaMismatch = (data: any) => data?.formula_version !== SCORING_VERSION;
+  const MISMATCH_MSG = `A função publicada no servidor ainda não usa a fórmula v${SCORING_VERSION} (as Edge Functions precisam ser publicadas novamente). Nada foi marcado como atualizado.`;
+
   const handleReanalyze = async () => {
     if (!participationId) return;
     setReanalyzing(true);
     try {
-      const { error } = await supabase.functions.invoke("analyze-team-evaluation", { body: { participation_id: participationId, force: true } });
+      const { data, error } = await supabase.functions.invoke("analyze-team-evaluation", { body: { participation_id: participationId, force: true } });
       if (error) throw error;
-      toast.success("Reanálise concluída. A versão anterior foi preservada no histórico.");
-      queryClient.invalidateQueries({ queryKey: ["team-participation-report", participationId] });
+      if (data?.error) throw new Error(data.error);
+      if (publishedFormulaMismatch(data)) {
+        toast.error(MISMATCH_MSG);
+      } else {
+        toast.success("Reanálise concluída. A versão anterior foi preservada no histórico.");
+      }
+      refreshReport();
     } catch (err) {
       console.error("reanalyze failed:", err);
       toast.error("Não foi possível reanalisar agora.");
@@ -118,21 +133,35 @@ const RelatorioEquipe = () => {
     }
   };
 
-  const handleCalculateScores = async () => {
-    if (!participationId) return;
+  // force=true recalcula mesmo que a versão gravada já seja a atual (ex.: depois
+  // de salvar a avaliação do gestor). É idempotente: sem mudança, nada é gravado.
+  const handleCalculateScores = async (): Promise<boolean> => {
+    if (!participationId) return false;
     setCalculatingScores(true);
     try {
-      const { data, error } = await supabase.functions.invoke("backfill-team-scores", { body: { participation_id: participationId } });
+      const { data, error } = await supabase.functions.invoke("backfill-team-scores", { body: { participation_id: participationId, force: true } });
       if (error) throw error;
       if (data?.success === false || data?.error) throw new Error(data?.error || "falha no cálculo");
-      toast.success("Scores calculados a partir das respostas já salvas.");
-      queryClient.invalidateQueries({ queryKey: ["team-participation-report", participationId] });
+      if (publishedFormulaMismatch(data)) {
+        toast.error(MISMATCH_MSG);
+        return false;
+      }
+      toast.success(data?.result?.status === "unchanged" ? "Os scores gravados já estavam corretos." : "Scores recalculados a partir das respostas originais.");
+      refreshReport();
+      return true;
     } catch (err) {
       console.error("calculate scores failed:", err);
-      toast.error("Não foi possível calcular os scores agora. Nada foi marcado como concluído.");
+      toast.error("Não foi possível recalcular os scores agora. Nada foi marcado como concluído.");
+      return false;
     } finally {
       setCalculatingScores(false);
     }
+  };
+
+  const handleManagerSaved = async () => {
+    refreshReport();
+    const ok = await handleCalculateScores();
+    if (!ok) toast.warning("Avaliação do gestor salva, mas os scores gravados ainda não foram atualizados. Os números exibidos já refletem a avaliação.");
   };
 
   // "Ver evidências": muda de aba e, se o item existir no accordion da
@@ -177,17 +206,30 @@ const RelatorioEquipe = () => {
   const quizReport = report.quiz_scores;
   const behavioral = report.behavioral_indices;
   const rawScoring = report.scoring;
-  const scoringOutdated = !!rawScoring && rawScoring.weights?.version !== SCORING_WEIGHTS_CURRENT.version;
-  // Relatórios calculados com a fórmula antiga (v1) têm outro formato de
-  // "consolidated". Para nunca exibir NaN/undefined nem um consolidado
-  // enganoso, os três componentes salvos (A/B/C — dados, não fórmula) são
-  // reaplicados no mesmo módulo determinístico da v2 só para exibição; o
-  // banner de "desatualizado" continua pedindo o recálculo persistido.
-  const liveScoring = rawScoring && scoringOutdated && evaluation.technical_quiz?.questions?.length
-    ? buildScoring(evaluation.technical_quiz, evaluation.manager_assessment)
-    : null;
-  const scoring = liveScoring ? liveScoring.scoring : rawScoring ? normalizeScoringForDisplay(rawScoring) : null;
-  const quizView = liveScoring ? liveScoring.quizGrading : quizReport;
+  const versionState = scoringVersionState(rawScoring);
+  // Os números exibidos são sempre apurados agora, de forma determinística,
+  // a partir das respostas originais e da avaliação do gestor atuais (mesmo
+  // módulo do backend). O que está gravado no relatório é comparado a eles
+  // só para avisar quando está ausente, desatualizado ou divergente.
+  const hasQuiz = !!evaluation.technical_quiz?.questions?.length;
+  const live = hasQuiz ? buildScoring(evaluation.technical_quiz, evaluation.manager_assessment) : null;
+  const stableJson = (x: any) => JSON.stringify(x ? { ...x, calculated_at: undefined } : null);
+  const persistedDiffers = !!rawScoring && versionState === "current" && !!live && stableJson(rawScoring) !== stableJson(live.scoring);
+  const scoringOutdated = versionState !== "current" || persistedDiffers;
+  const scoring = live ? live.scoring : rawScoring ? normalizeScoringForDisplay(rawScoring) : null;
+  const quizView = live ? live.quizGrading : quizReport;
+  const roleStatus: "missing" | "incomplete" | "complete" = scoring?.role_performance?.status ?? (scoring?.role_performance?.score != null ? "complete" : "missing");
+  const situationalDetails = (quizView?.details || []).filter((d: any) => d.type !== "practical");
+  const practicalDetails = (quizView?.details || []).filter((d: any) => d.type === "practical");
+  const situationalAnswered = situationalDetails.filter((d: any) => d.answered).length;
+  const situationalScored = situationalDetails.filter((d: any) => d.status === "scored").length;
+  const practicalScored = practicalDetails.filter((d: any) => d.status === "scored");
+  const bannerMessage =
+    versionState === "absent" ? "Os scores deste relatório ainda não foram gravados. Os números abaixo foram calculados agora, a partir das respostas originais."
+    : versionState === "outdated" ? `Os scores gravados usam a fórmula v${rawScoring?.weights?.version ?? "?"} (a atual é v${SCORING_VERSION}). Os números abaixo já usam a fórmula atual; grave o recálculo para atualizar o relatório.`
+    : versionState === "invalid" ? "A versão da fórmula gravada neste relatório está ilegível. Os números abaixo foram recalculados agora; grave o recálculo para corrigir o registro."
+    : versionState === "newer" ? `Este relatório foi calculado por uma fórmula mais nova (v${rawScoring?.weights?.version}) do que a esperada por esta tela (v${SCORING_VERSION}). Atualize a página; se persistir, a publicação do front está desatualizada.`
+    : "Os dados mudaram desde o último cálculo gravado (por exemplo, a avaliação do gestor). Os números abaixo já refletem os dados atuais; grave o recálculo para atualizar o relatório.";
   const history = Array.isArray(evaluation.report_history) ? evaluation.report_history : [];
   const isInsufficientEvidence = report.recommendation === "evidencia_insuficiente";
 
@@ -223,12 +265,20 @@ const RelatorioEquipe = () => {
               <AlertTriangle className="h-4 w-4 shrink-0" />
               {evaluation.status !== "report_ready"
                 ? <>Novos dados disponíveis — reanálise necessária. O relatório abaixo é o <strong>anterior</strong> à complementação mais recente.</>
-                : <>Os scores abaixo foram calculados com uma versão anterior da fórmula. Recalcule para atualizar.</>}
+                : bannerMessage}
             </span>
-            <Button size="sm" variant="outline" onClick={evaluation.status !== "report_ready" ? handleReanalyze : handleCalculateScores} disabled={reanalyzing || calculatingScores}>
-              {(reanalyzing || calculatingScores) ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
-              {evaluation.status !== "report_ready" ? "Reanalisar agora" : "Recalcular scores"}
-            </Button>
+            {!(evaluation.status === "report_ready" && versionState === "newer") && (
+              <Button size="sm" variant="outline" onClick={evaluation.status !== "report_ready" ? handleReanalyze : () => handleCalculateScores()} disabled={reanalyzing || calculatingScores}>
+                {(reanalyzing || calculatingScores) ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
+                {evaluation.status !== "report_ready" ? "Reanalisar agora" : "Gravar recálculo"}
+              </Button>
+            )}
+          </div>
+        )}
+        {report.narrative_outdated && evaluation.status === "report_ready" && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/40 p-3 text-sm text-muted-foreground">
+            <span className="flex items-center gap-2"><Info className="h-4 w-4 shrink-0" />Resultados atualizados — a análise narrativa abaixo foi escrita com base nos números anteriores. Reanálise recomendada.</span>
+            <Button size="sm" variant="outline" onClick={handleReanalyze} disabled={reanalyzing}>Reanalisar</Button>
           </div>
         )}
 
@@ -269,23 +319,26 @@ const RelatorioEquipe = () => {
               <MetricCard
                 icon={Code2} label="Conhecimento técnico"
                 value={scoring?.technical_knowledge.score}
-                sub={quizView?.details ? `${quizView.details.filter((d: any) => d.type === "practical" && d.is_correct).length}/${quizView.details.filter((d: any) => d.type === "practical").length} acertos` : undefined}
+                sub={quizView?.practical_scorable !== undefined ? `${quizView.practical_correct}/${quizView.practical_scorable} acertos` : undefined}
               />
               <MetricCard
                 icon={ListOrdered} label="Julgamento situacional"
                 value={scoring?.practical_application.score}
-                sub={quizView?.details ? `${quizView.details.filter((d: any) => d.type !== "practical").length} questões` : undefined}
+                valueLabel={scoring?.practical_application.score == null ? (situationalDetails.length > 0 && situationalScored === 0 ? "Pontuação indisponível" : "Não avaliado") : undefined}
+                sub={`${situationalDetails.length} questões · ${situationalAnswered} respondidas · ${situationalScored} corrigíveis`}
               />
               <MetricCard
                 icon={Target} label="Desempenho observado"
-                value={scoring?.role_performance?.score ?? null}
-                sub={evaluation.manager_assessment ? "Avaliação do gestor" : undefined}
+                value={roleStatus === "complete" ? scoring?.role_performance?.score : null}
+                valueLabel={roleStatus === "complete" ? undefined : roleStatus === "incomplete" ? "Avaliação do gestor incompleta" : "Aguardando avaliação do gestor"}
+                sub={roleStatus === "complete" ? "Avaliação do gestor" : undefined}
+                action={roleStatus === "complete" ? undefined : { label: "Abrir avaliação do gestor", onClick: () => setActiveTab("gestor") }}
               />
               <MetricCard
                 icon={CheckCircle2} label="Cobertura do score"
                 value={scoring ? Math.round(scoring.consolidated.weighted_coverage * 100) : null}
                 suffix={scoring ? "%" : undefined}
-                sub={scoring ? `${scoring.consolidated.components_available} de ${scoring.consolidated.components_total} componentes` : "Calcule os scores na aba Scores"}
+                sub={scoring ? `${scoring.consolidated.components_available} de ${scoring.consolidated.components_total} componentes · ${quizView?.questions_answered ?? 0} respondidas / ${practicalScored.length + situationalScored} corrigíveis` : "Sem questionário para calcular"}
               />
             </div>
 
@@ -480,23 +533,13 @@ const RelatorioEquipe = () => {
             {!scoring ? (
               <div className="rounded-xl border border-dashed border-border p-5 text-center">
                 <p className="mb-3 text-sm text-muted-foreground">Esta avaliação foi concluída antes do modelo de scores auditáveis. O cálculo é determinístico e usa só as respostas já salvas.</p>
-                <Button size="sm" onClick={handleCalculateScores} disabled={calculatingScores}>
+                <Button size="sm" onClick={() => handleCalculateScores()} disabled={calculatingScores}>
                   {calculatingScores ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   Calcular scores
                 </Button>
               </div>
             ) : (
               <>
-                {scoringOutdated && (
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-xs text-amber-800">
-                    <span>Calculado com a fórmula v{scoring.weights.version} (desatualizada). A versão atual exige o componente C para existir um índice consolidado.</span>
-                    <Button size="sm" variant="outline" onClick={handleCalculateScores} disabled={calculatingScores}>
-                      {calculatingScores ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
-                      Recalcular
-                    </Button>
-                  </div>
-                )}
-
                 <Section title={scoring.consolidated.status === "complete" ? "D · Índice composto da avaliação" : "D · Consolidado pendente"}>
                   {scoring.consolidated.status === "complete" ? (
                     <>
@@ -520,7 +563,7 @@ const RelatorioEquipe = () => {
                   <div className="mt-3 grid grid-cols-3 gap-3 text-xs text-muted-foreground">
                     <div><p className="font-semibold text-foreground">Cobertura ponderada</p><p>{Math.round(scoring.consolidated.weighted_coverage * 100)}% dos pesos previstos</p></div>
                     <div><p className="font-semibold text-foreground">Componentes disponíveis</p><p>{scoring.consolidated.components_available} de {scoring.consolidated.components_total}</p></div>
-                    <div><p className="font-semibold text-foreground">Completude das etapas</p><p>{quizAnsweredCount > 0 ? "Questionário respondido" : "Questionário pendente"}{evaluation.manager_assessment ? " · Avaliação do gestor registrada" : " · Avaliação do gestor pendente"}</p></div>
+                    <div><p className="font-semibold text-foreground">Questões</p><p>{quizView?.questions_answered ?? 0} respondidas de {quizView?.questions_total ?? 0} · {practicalScored.length + situationalScored} corrigíveis</p></div>
                   </div>
                   <p className="mt-3 text-[10px] italic text-muted-foreground">Pesos (v{scoring.weights.version}): A {Math.round(scoring.weights.technical_knowledge * 100)}% · B {Math.round(scoring.weights.practical_application * 100)}% · C {Math.round(scoring.weights.role_performance * 100)}%. Índice interno do produto — não representa probabilidade de sucesso nem comprovação de adequação profissional, e não é uma medida de confiança estatística.</p>
                 </Section>
@@ -528,6 +571,40 @@ const RelatorioEquipe = () => {
                 <Section title="A · Conhecimento técnico"><ScoreRow value={scoring.technical_knowledge.score} basis={scoring.technical_knowledge.basis} /></Section>
                 <Section title="B · Julgamento situacional"><ScoreRow value={scoring.practical_application.score} basis={scoring.practical_application.basis} /></Section>
                 <Section title="C · Desempenho no cargo (avaliação do gestor)"><ScoreRow value={scoring.role_performance.score} basis={scoring.role_performance.basis} /></Section>
+
+                <Section title="Memória de cálculo por questão">
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[640px] text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-border text-muted-foreground">
+                          <th className="py-1.5 pr-2 font-medium">#</th>
+                          <th className="py-1.5 pr-2 font-medium">Tipo</th>
+                          <th className="py-1.5 pr-2 font-medium">Competência</th>
+                          <th className="py-1.5 pr-2 font-medium">Resposta escolhida</th>
+                          <th className="py-1.5 pr-2 font-medium">Pontos (obtidos / possíveis)</th>
+                          <th className="py-1.5 font-medium">Critério / situação</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(quizView?.details || []).map((d: any, i: number) => (
+                          <tr key={d.id ?? i} className="border-b border-border/50 align-top last:border-0">
+                            <td className="py-1.5 pr-2 text-muted-foreground">{i + 1}</td>
+                            <td className="py-1.5 pr-2 text-muted-foreground">{d.type === "practical" ? "Técnica (gabarito)" : "Situacional (pesos)"}</td>
+                            <td className="py-1.5 pr-2 text-foreground">{d.competency || "N/I"}</td>
+                            <td className="py-1.5 pr-2 text-muted-foreground">{d.answered ? `${String(d.user_answer).toUpperCase()}${d.chosen_label ? ` — ${d.chosen_label}` : ""}` : "Sem resposta"}</td>
+                            <td className="py-1.5 pr-2 text-foreground">{d.status === "scored" ? `${d.points} / ${d.possible}` : `— / ${d.possible}`}</td>
+                            <td className="py-1.5 text-muted-foreground">
+                              {d.status === "scored"
+                                ? (d.type === "practical" ? `Gabarito ${String(d.correct_answer).toUpperCase()}: ${d.is_correct ? "correta" : "incorreta"}` : `Peso da alternativa escolhida${d.criterion ? ` · ${d.criterion}` : ""}`)
+                                : <span className="text-amber-700">{d.reason}</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <p className="mt-2 text-[10px] italic text-muted-foreground">Pontuação indisponível ou questão sem resposta é um problema de dado/processamento, nunca falta de capacidade da pessoa — e nunca vira nota zero ou máxima por padrão.</p>
+                  </div>
+                </Section>
               </>
             )}
           </TabsContent>
@@ -601,7 +678,7 @@ const RelatorioEquipe = () => {
               <ManagerAssessmentForm
                 participationId={participationId!}
                 initialData={evaluation.manager_assessment}
-                onSaved={() => queryClient.invalidateQueries({ queryKey: ["team-participation-report", participationId] })}
+                onSaved={handleManagerSaved}
               />
             </Section>
           </TabsContent>
@@ -709,13 +786,18 @@ const ScoreRow = ({ value, basis }: { value: number | null; basis: string }) => 
   </div>
 );
 
-const MetricCard = ({ icon: Icon, label, value, sub, suffix }: { icon: any; label: string; value?: number | null; sub?: string; suffix?: string }) => (
+const MetricCard = ({ icon: Icon, label, value, valueLabel, sub, suffix, action }: { icon: any; label: string; value?: number | null; valueLabel?: string; sub?: string; suffix?: string; action?: { label: string; onClick: () => void } }) => (
   <div className="rounded-xl border border-border bg-card p-3">
     <div className="flex items-center gap-2 text-xs text-muted-foreground"><Icon className="h-3.5 w-3.5 text-primary" />{label}</div>
-    <p className="mt-1 text-xl font-bold text-foreground">
-      {value === undefined ? "—" : value === null ? "Não avaliado" : <>{Math.round(value)}{suffix || <span className="text-xs font-normal text-muted-foreground">/100</span>}</>}
-    </p>
-    {sub && <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{sub}</p>}
+    {valueLabel ? (
+      <p className="mt-1 text-sm font-bold leading-tight text-foreground">{valueLabel}</p>
+    ) : (
+      <p className="mt-1 text-xl font-bold text-foreground">
+        {value === undefined ? "—" : value === null ? "Não avaliado" : <>{Math.round(value)}{suffix || <span className="text-xs font-normal text-muted-foreground">/100</span>}</>}
+      </p>
+    )}
+    {sub && <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{sub}</p>}
+    {action && <Button size="sm" variant="outline" className="mt-2 h-7 px-2 text-[11px]" onClick={action.onClick}>{action.label}</Button>}
   </div>
 );
 

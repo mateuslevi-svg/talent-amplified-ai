@@ -266,6 +266,9 @@ const ApplicationModal = ({
 
     setSubmitting(true);
     setSubmissionError(null);
+    // Passo em execução, para o erro (e o log de auditoria) dizerem exatamente
+    // onde a falha de rede/servidor aconteceu.
+    let currentStep = "duplicate_check";
     try {
       // 1. Check duplicate
       const { data: existing } = await supabase
@@ -282,11 +285,21 @@ const ApplicationModal = ({
       }
 
       // 2. Upload resume
+      currentStep = "resume_upload";
       const fileExt = resumeFile!.name.split(".").pop() || "pdf";
       const filePath = `${userId}/${jobId}_${Date.now()}.${fileExt}`;
+      // Lê o arquivo para a memória antes de enviar: em celulares, um arquivo
+      // escolhido de Downloads/Drive/WhatsApp pode deixar de ser legível no
+      // meio do envio e o navegador reporta apenas "Failed to fetch".
+      let resumeBody: Blob;
+      try {
+        resumeBody = new Blob([await resumeFile!.arrayBuffer()], { type: resumeFile!.type || "application/octet-stream" });
+      } catch {
+        throw new Error("Não foi possível ler o arquivo do currículo. Selecione o arquivo novamente (de preferência salvo no próprio celular) e tente de novo.");
+      }
       const { error: uploadError } = await supabase.storage
         .from("resumes")
-        .upload(filePath, resumeFile!, { upsert: false });
+        .upload(filePath, resumeBody, { upsert: false, contentType: resumeFile!.type || undefined });
       if (uploadError) throw new Error("Erro ao enviar currículo: " + uploadError.message);
 
       // 3. Build skill responses
@@ -312,6 +325,7 @@ const ApplicationModal = ({
       };
 
       // 6. Get default initial stage for this company
+      currentStep = "stage_lookup";
       const { data: jobData } = await supabase.from("jobs").select("company_id").eq("id", jobId).single();
       const { data: initialStage } = await supabase
         .from("pipeline_stages")
@@ -323,6 +337,7 @@ const ApplicationModal = ({
         .single();
 
       // 7. Insert application
+      currentStep = "application_insert";
       const insertData: any = {
         job_id: jobId,
         candidate_id: userId,
@@ -415,7 +430,7 @@ const ApplicationModal = ({
             job_id: jobId,
             status: "retrying",
             step: "submission_process",
-            metadata: { retry_count: nextRetry, error: err.message }
+            metadata: { retry_count: nextRetry, error: err.message, failed_step: currentStep }
           });
         } catch (lErr) {}
 
@@ -433,6 +448,7 @@ const ApplicationModal = ({
           error_message: err.message || "Unknown error",
           metadata: { 
             error_stack: err.stack,
+            failed_step: currentStep,
             step_at_failure: step,
             total_retries: retryCount
           }
@@ -448,6 +464,14 @@ const ApplicationModal = ({
         errorMessage = "Você já se candidatou a esta vaga anteriormente.";
       } else if (err.message?.includes("storage")) {
         errorMessage = "Erro ao enviar o arquivo do currículo. Verifique sua conexão.";
+      } else if (/failed to fetch|networkerror|load failed/i.test(err.message || "")) {
+        const where: Record<string, string> = {
+          duplicate_check: "ao verificar sua candidatura",
+          resume_upload: "ao enviar o currículo",
+          stage_lookup: "ao preparar a candidatura",
+          application_insert: "ao salvar a candidatura",
+        };
+        errorMessage = `Falha de conexão ${where[currentStep] || "ao enviar"}. Verifique sua internet e tente novamente${currentStep === "resume_upload" ? "; se persistir, tente anexar o currículo em outro formato ou salvo no celular" : ""}. Suas respostas da avaliação foram mantidas.`;
       } else if (err.message) {
         errorMessage = `Erro: ${err.message}`;
       }

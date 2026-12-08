@@ -8,6 +8,13 @@
       "when": 1794925745757,
       "tag": "0000_tighten_open_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796760634645,
+      "tag": "0001_scope_catalog_reads",
+      "breakpoints": true
     }
   ]
 }

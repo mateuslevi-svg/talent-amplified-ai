@@ -165,7 +165,7 @@ const ATSPipeline = () => {
     },
   });
 
-  const { data: applications = [], isLoading: isLoadingApps } = useQuery({
+  const { data: rawApplications = [], isLoading: isLoadingApps } = useQuery({
     queryKey: ["ats-applications", companyId],
     enabled: isEmpresa && !!companyId,
     queryFn: async () => {
@@ -257,6 +257,23 @@ const ATSPipeline = () => {
       });
     },
   });
+
+  // Candidaturas cuja etapa não corresponde a nenhuma etapa do funil da empresa
+  // (stage_id vazio ou de outro funil, por exemplo quando a etapa inicial não
+  // pôde ser resolvida no momento da candidatura) ficavam fora de todas as
+  // colunas — a candidatura existia, mas "sumia" do quadro. Elas passam a ser
+  // exibidas na etapa inicial padrão; ao mover o card, o stage_id é gravado.
+  const applications = useMemo(() => {
+    if (!stages.length) return rawApplications;
+    const stageIds = new Set(stages.map((st) => st.id));
+    const initialStage = stages.find((st) => st.is_default_initial) ?? stages[0];
+    const slug = (v: string) => v.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, "_");
+    return rawApplications.map((a) => {
+      if (stageIds.has(a.stage as string)) return a;
+      const byName = stages.find((st) => slug(st.name) === slug(String(a.stage)));
+      return { ...a, stage: (byName ?? initialStage).id as StageId };
+    });
+  }, [rawApplications, stages]);
 
   // Fetch full candidate details + fresh evaluation_data when a candidate is selected
   const { data: candidateDetails } = useQuery({

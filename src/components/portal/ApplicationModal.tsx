@@ -326,15 +326,23 @@ const ApplicationModal = ({
 
       // 6. Get default initial stage for this company
       currentStep = "stage_lookup";
-      const { data: jobData } = await supabase.from("jobs").select("company_id").eq("id", jobId).single();
-      const { data: initialStage } = await supabase
-        .from("pipeline_stages")
-        .select("id, name")
-        .eq("company_id", jobData?.company_id)
-        .order("is_default_initial", { ascending: false })
-        .order("order_index", { ascending: true })
-        .limit(1)
-        .single();
+      // Se a consulta falhar (rede instável), tenta de novo em vez de seguir
+      // em silêncio sem etapa; se ainda assim falhar, o banco define a etapa
+      // inicial (trigger fn_set_application_default_stage).
+      let initialStage: { id: string; name: string } | null = null;
+      for (let attempt = 0; attempt < 3 && !initialStage; attempt++) {
+        const { data: jobData } = await supabase.from("jobs").select("company_id").eq("id", jobId).single();
+        if (!jobData?.company_id) continue;
+        const { data: stageRow } = await supabase
+          .from("pipeline_stages")
+          .select("id, name")
+          .eq("company_id", jobData.company_id)
+          .order("is_default_initial", { ascending: false })
+          .order("order_index", { ascending: true })
+          .limit(1)
+          .single();
+        if (stageRow) initialStage = stageRow as any;
+      }
 
       // 7. Insert application
       currentStep = "application_insert";
